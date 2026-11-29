@@ -54,20 +54,28 @@ export default class FolderBoardPlugin extends Plugin {
 
     this.addSettingTab(new FolderBoardSettingTab(this.app, this));
 
-    // [ID 6.6.11] 좌측 기본 파일 탐색기 상단 툴바(.nav-buttons-container)에 Folder Board 바로가기 버튼 주입
+    // [ID 6.6.11] 좌측 기본 파일 탐색기 상단 툴바 + 일반 노트 헤더(← → 옆) 복귀 버튼 주입
     this.app.workspace.onLayoutReady(() => {
       this.injectFileExplorerLaunchButtons();
+      this.syncLeafReturnButtons();
       this.scheduleLeftSidebarSync();
     });
     this.registerEvent(
       this.app.workspace.on("layout-change", () => {
         this.injectFileExplorerLaunchButtons();
+        this.syncLeafReturnButtons();
         this.scheduleLeftSidebarSync();
       })
     );
     this.registerEvent(
       this.app.workspace.on("active-leaf-change", () => {
+        this.syncLeafReturnButtons();
         this.scheduleLeftSidebarSync();
+      })
+    );
+    this.registerEvent(
+      this.app.workspace.on("file-open", () => {
+        this.syncLeafReturnButtons();
       })
     );
   }
@@ -194,6 +202,72 @@ export default class FolderBoardPlugin extends Plugin {
     document.querySelectorAll(".fb-explorer-launch-btn").forEach((el) => el.remove());
   }
 
+  // [ID 6.6.17] 일반 노트 상단 헤더 좌측(← → 바로 옆) Folder Board 1클릭 복귀 버튼 동기화
+  // -> 본문을 1px도 가리지 않으며, 사이드바·보드 탭·Space 우측 분할 편집기(quickEditLeaf)에는 표시하지 않음.
+  syncLeafReturnButtons(): void {
+    if (!this.settings.showReturnButtonInNoteHeader) {
+      this.removeLeafReturnButtons();
+      return;
+    }
+
+    const quickEditLeaves = new Set<WorkspaceLeaf>();
+    for (const boardLeaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FOLDER_BOARD)) {
+      if (boardLeaf.view instanceof FolderBoardView) {
+        const qe = boardLeaf.view.getQuickEditLeaf();
+        if (qe) quickEditLeaves.add(qe);
+      }
+    }
+
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      const containerEl = leaf.view?.containerEl;
+      if (!containerEl) return;
+
+      const isRootTab = leaf.getRoot() === this.app.workspace.rootSplit;
+      const isBoard = leaf.view.getViewType() === VIEW_TYPE_FOLDER_BOARD;
+      const isQuickEdit = quickEditLeaves.has(leaf);
+
+      if (!isRootTab || isBoard || isQuickEdit) {
+        containerEl.querySelectorAll(".fb-leaf-return-btn").forEach((el) => el.remove());
+        return;
+      }
+
+      const navHost =
+        containerEl.querySelector<HTMLElement>(".view-header .view-header-nav-buttons") ||
+        containerEl.querySelector<HTMLElement>(".view-header .view-header-left");
+      if (!navHost) return;
+
+      const existing = navHost.querySelector<HTMLElement>(".fb-leaf-return-btn");
+      if (existing) {
+        existing.setAttr("aria-label", i18n.noteHeaderReturnAria());
+        return;
+      }
+
+      const btn = navHost.createEl("button", {
+        cls: "clickable-icon view-action fb-leaf-return-btn",
+        attr: { "aria-label": i18n.noteHeaderReturnAria() }
+      });
+      setIcon(btn, "layout-grid");
+      btn.addEventListener("click", (e: MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.metaKey || e.ctrlKey) {
+          const leafFile =
+            (leaf.view as { file?: { parent?: { isRoot?: () => boolean; path?: string } | null } | null }).file ??
+            this.app.workspace.getActiveFile();
+          const parent = leafFile?.parent;
+          const folderPath = parent && !parent.isRoot?.() && parent.path ? parent.path : "";
+          void this.activateBoardView(folderPath);
+        } else {
+          void this.activateBoardView();
+        }
+      });
+    });
+  }
+
+  private removeLeafReturnButtons(): void {
+    document.querySelectorAll(".fb-leaf-return-btn").forEach((el) => el.remove());
+  }
+
   // [ID 6.6.9] 커맨드 팔레트(Cmd+P) 사용자 지정 문구 및 언어 즉시 반영 (핫키 ID 보존)
   // -> 한국어 환경에서는 기본 한글 별칭("폴더 보드 열기")을 자동 부가하고, 영문 환경에서는 깔끔한 영문 라벨을 표시함.
   private buildOpenCommandLabel(inCurrentFolder: boolean): string {
@@ -231,6 +305,9 @@ export default class FolderBoardPlugin extends Plugin {
     document.querySelectorAll<HTMLElement>(".fb-explorer-launch-btn").forEach((el) => {
       el.setAttr("aria-label", i18n.explorerLaunchAria());
     });
+    document.querySelectorAll<HTMLElement>(".fb-leaf-return-btn").forEach((el) => {
+      el.setAttr("aria-label", i18n.noteHeaderReturnAria());
+    });
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FOLDER_BOARD)) {
       if (leaf.view instanceof FolderBoardView) {
         leaf.view.syncLocaleLabels();
@@ -249,6 +326,7 @@ export default class FolderBoardPlugin extends Plugin {
       this.leftSidebarCollapsedByBoard = false;
     }
     this.removeFileExplorerLaunchButtons();
+    this.removeLeafReturnButtons();
     this.app.workspace.detachLeavesOfType(VIEW_TYPE_FOLDER_BOARD);
   }
 
@@ -430,6 +508,9 @@ export default class FolderBoardPlugin extends Plugin {
     }
     if (typeof this.settings.autoCollapseLeftSidebar !== "boolean") {
       this.settings.autoCollapseLeftSidebar = DEFAULT_SETTINGS.autoCollapseLeftSidebar;
+    }
+    if (typeof this.settings.showReturnButtonInNoteHeader !== "boolean") {
+      this.settings.showReturnButtonInNoteHeader = DEFAULT_SETTINGS.showReturnButtonInNoteHeader;
     }
     this.expandedSet = new Set(this.settings.expandedFolders || []);
     this.collapsedFlowSet = new Set(this.settings.collapsedFlowSections || []);

@@ -61,6 +61,8 @@ export const i18n = {
   // Explorer launch & Command Palette
   explorerLaunchAria: () =>
     tr("Folder Board 열기 (⌘/Ctrl+클릭: 현재 폴더)", "Open Folder Board (⌘/Ctrl+click: current folder)"),
+  noteHeaderReturnAria: () =>
+    tr("Folder Board로 돌아가기 (⌘/Ctrl+클릭: 이 노트의 폴더)", "Return to Folder Board (⌘/Ctrl+click: this note's folder)"),
   defaultCommandAlias: () => tr("폴더 보드 열기", ""),
   currentFolderSuffix: () => tr("현재 폴더", "current folder"),
 
@@ -238,6 +240,14 @@ export const i18n = {
     tr(
       "폴더 보드를 볼 때 좌측 탐색기 패널을 자동으로 접어 화면을 넓히고, 다른 노트로 이동하면 다시 펼칩니다. (수동으로 접어둔 상태 및 Space 분할 편집 중에는 유지)",
       "Automatically collapses the left sidebar while viewing Folder Board and restores it when leaving. (Respects manually collapsed sidebars and stays collapsed during Space Quick Edit.)"
+    ),
+
+  settingNoteHeaderReturnName: () =>
+    tr("노트 상단 헤더에 보드 복귀 버튼 표시", "Show return-to-board button in note header"),
+  settingNoteHeaderReturnDesc: () =>
+    tr(
+      "글쓰기 화면 좌측 상단(← → 옆)에 Folder Board로 즉시 돌아가는 버튼을 표시합니다. (⌘/Ctrl+클릭 시 해당 노트의 폴더 열기)",
+      "Shows a 1-click return button next to ← → in note headers to jump straight back to Folder Board. (⌘/Ctrl+click opens the note's folder.)"
     ),
 
   settingEdgeBehaviorName: () => tr("카드 상하 끝에서 ↑/↓ 동작", "↑/↓ behavior at card top/bottom edge"),

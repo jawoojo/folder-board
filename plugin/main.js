@@ -77,6 +77,7 @@ var i18n = {
   shelfEmptyHint: () => tr("\uC784\uC2DC \uBCF4\uAD00", "Shelf"),
   // Explorer launch & Command Palette
   explorerLaunchAria: () => tr("Folder Board \uC5F4\uAE30 (\u2318/Ctrl+\uD074\uB9AD: \uD604\uC7AC \uD3F4\uB354)", "Open Folder Board (\u2318/Ctrl+click: current folder)"),
+  noteHeaderReturnAria: () => tr("Folder Board\uB85C \uB3CC\uC544\uAC00\uAE30 (\u2318/Ctrl+\uD074\uB9AD: \uC774 \uB178\uD2B8\uC758 \uD3F4\uB354)", "Return to Folder Board (\u2318/Ctrl+click: this note's folder)"),
   defaultCommandAlias: () => tr("\uD3F4\uB354 \uBCF4\uB4DC \uC5F4\uAE30", ""),
   currentFolderSuffix: () => tr("\uD604\uC7AC \uD3F4\uB354", "current folder"),
   // Toolbar & Buttons
@@ -217,6 +218,11 @@ var i18n = {
   settingAutoCollapseDesc: () => tr(
     "\uD3F4\uB354 \uBCF4\uB4DC\uB97C \uBCFC \uB54C \uC88C\uCE21 \uD0D0\uC0C9\uAE30 \uD328\uB110\uC744 \uC790\uB3D9\uC73C\uB85C \uC811\uC5B4 \uD654\uBA74\uC744 \uB113\uD788\uACE0, \uB2E4\uB978 \uB178\uD2B8\uB85C \uC774\uB3D9\uD558\uBA74 \uB2E4\uC2DC \uD3BC\uCE69\uB2C8\uB2E4. (\uC218\uB3D9\uC73C\uB85C \uC811\uC5B4\uB454 \uC0C1\uD0DC \uBC0F Space \uBD84\uD560 \uD3B8\uC9D1 \uC911\uC5D0\uB294 \uC720\uC9C0)",
     "Automatically collapses the left sidebar while viewing Folder Board and restores it when leaving. (Respects manually collapsed sidebars and stays collapsed during Space Quick Edit.)"
+  ),
+  settingNoteHeaderReturnName: () => tr("\uB178\uD2B8 \uC0C1\uB2E8 \uD5E4\uB354\uC5D0 \uBCF4\uB4DC \uBCF5\uADC0 \uBC84\uD2BC \uD45C\uC2DC", "Show return-to-board button in note header"),
+  settingNoteHeaderReturnDesc: () => tr(
+    "\uAE00\uC4F0\uAE30 \uD654\uBA74 \uC88C\uCE21 \uC0C1\uB2E8(\u2190 \u2192 \uC606)\uC5D0 Folder Board\uB85C \uC989\uC2DC \uB3CC\uC544\uAC00\uB294 \uBC84\uD2BC\uC744 \uD45C\uC2DC\uD569\uB2C8\uB2E4. (\u2318/Ctrl+\uD074\uB9AD \uC2DC \uD574\uB2F9 \uB178\uD2B8\uC758 \uD3F4\uB354 \uC5F4\uAE30)",
+    "Shows a 1-click return button next to \u2190 \u2192 in note headers to jump straight back to Folder Board. (\u2318/Ctrl+click opens the note's folder.)"
   ),
   settingEdgeBehaviorName: () => tr("\uCE74\uB4DC \uC0C1\uD558 \uB05D\uC5D0\uC11C \u2191/\u2193 \uB3D9\uC791", "\u2191/\u2193 behavior at card top/bottom edge"),
   settingEdgeBehaviorDesc: () => tr(
@@ -1028,6 +1034,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
   refresh() {
     if (this.shellEl) this.renderAll();
   }
+  getQuickEditLeaf() {
+    return this.isQuickEditLeafAlive() ? this.quickEditLeaf : null;
+  }
   isLeafPinned() {
     const pinnedProp = this.leaf.pinned;
     return Boolean(pinnedProp ?? this.leaf.getViewState().pinned);
@@ -1736,7 +1745,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     this.renderShelf();
     this.renderSelectionBar();
     this.renderCarryPill();
-    if (this.quickLookOpen) void this.updateQuickLook();
+    if (this.quickLookOpen) void this.updateQuickLook(void 0, this.isViewActive());
   }
   renderGridAndHeader() {
     const cards = this.buildBoardCards();
@@ -3259,14 +3268,15 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     if (!this.containerEl.isConnected || this.containerEl.offsetParent === null) return;
     const vaultConfig = this.app.vault.getConfig;
     if (vaultConfig && Boolean(vaultConfig.call(this.app.vault, "vimMode"))) return;
-    if (document.querySelector(".modal-container, .suggestion-container, .menu, .prompt")) return;
-    const quickEl = this.quickEditLeaf.view?.containerEl;
-    if (!quickEl) return;
+    if (document.querySelector(".modal-container, .suggestion-container, .menu, .prompt, .cm-popover, .popover.hover-popover")) return;
+    const quickView = this.quickEditLeaf.view;
+    if (!(quickView instanceof import_obsidian5.FileView)) return;
+    const quickEl = quickView.containerEl;
+    if (!quickEl || !quickEl.isConnected || quickEl.offsetParent === null) return;
     const targetNode = e.target instanceof Node ? e.target : document.activeElement;
     if (targetNode instanceof HTMLElement && targetNode.closest(".document-search-container")) return;
     const inQuickLeaf = targetNode instanceof Node && quickEl.contains(targetNode) || targetNode === document.body && this.app.workspace.getActiveViewOfType(import_obsidian5.ItemView)?.leaf === this.quickEditLeaf;
     if (!inQuickLeaf) return;
-    const quickView = this.quickEditLeaf.view;
     if (quickView instanceof import_obsidian5.MarkdownView && quickView.editor) {
       if (quickView.editor.somethingSelected()) return;
       const selections = quickView.editor.listSelections?.();
@@ -3285,9 +3295,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
   // [ID 6.5.45] Space 네이티브 우측 분할 편집기 열기/교체/닫기
   // -> 옵시디언 공식 createLeafBySplit으로 진짜 편집기 탭 1개만 우측에 띄우고,
   // -> 방향키 이동 시 active: false로 내용만 교체해 보드 포커스를 유지하면서도 toggle-premium·라이브 프리뷰를 100% 살림.
-  async updateQuickLook(targetFileOverride) {
+  async updateQuickLook(targetFileOverride, refocusBoard = true) {
     if (!this.quickLookOpen) {
-      this.closeQuickEditLeaf(true);
+      this.closeQuickEditLeaf(refocusBoard);
       return;
     }
     const file = targetFileOverride !== void 0 ? targetFileOverride : this.getFocusedFile();
@@ -3305,11 +3315,18 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       this.quickLookPath = file.path;
       return;
     }
+    if (!alive && !refocusBoard) {
+      this.quickLookOpen = false;
+      this.quickLookPath = null;
+      this.updateToolbarStates();
+      return;
+    }
     let createdNew = false;
     if (!alive) {
       this.splitApplyLockUntil = Date.now() + 350;
       this.quickEditLeaf = this.app.workspace.createLeafBySplit(this.leaf, "vertical", false);
       createdNew = true;
+      this.plugin.syncLeafReturnButtons();
       requestAnimationFrame(() => this.applySavedQuickEditSplitRatio());
     }
     if (!this.quickEditLeaf) return;
@@ -3325,14 +3342,16 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     if (createdNew) {
       requestAnimationFrame(() => this.applySavedQuickEditSplitRatio());
     }
-    this.app.workspace.setActiveLeaf(this.leaf, { focus: true });
-    requestAnimationFrame(() => {
-      this.shellEl?.focus();
-      this.syncScopeState();
-      if (this.plugin.settings.gridCols === "flow") {
-        this.scheduleFlowColResizersSync();
-      }
-    });
+    if (refocusBoard) {
+      this.app.workspace.setActiveLeaf(this.leaf, { focus: true });
+      requestAnimationFrame(() => {
+        this.shellEl?.focus();
+        this.syncScopeState();
+        if (this.plugin.settings.gridCols === "flow") {
+          this.scheduleFlowColResizersSync();
+        }
+      });
+    }
   }
   // =========================================================
   // 포커스 · 범위 다중 선택 · 탐색 · 파일 열기
@@ -5338,6 +5357,13 @@ var FolderBoardSettingTab = class extends import_obsidian6.PluginSettingTab {
         await this.plugin.setAutoCollapseLeftSidebar(value);
       })
     );
+    new import_obsidian6.Setting(containerEl).setName(i18n.settingNoteHeaderReturnName()).setDesc(i18n.settingNoteHeaderReturnDesc()).addToggle(
+      (toggle) => toggle.setValue(this.plugin.settings.showReturnButtonInNoteHeader).onChange(async (value) => {
+        this.plugin.settings.showReturnButtonInNoteHeader = value;
+        await this.plugin.saveSettings();
+        this.plugin.syncLeafReturnButtons();
+      })
+    );
     new import_obsidian6.Setting(containerEl).setName(i18n.settingEdgeBehaviorName()).setDesc(i18n.settingEdgeBehaviorDesc()).addDropdown(
       (dd) => dd.addOption("adaptive", i18n.settingEdgeAdaptive()).addOption("loop", i18n.settingEdgeLoop()).setValue(this.plugin.settings.verticalEdgeBehavior).onChange(async (value) => {
         this.plugin.settings.verticalEdgeBehavior = value;
@@ -5380,7 +5406,8 @@ var DEFAULT_SETTINGS = {
   horizontalCols: 3,
   cardRowUnitsByMode: { vertical: {}, horizontal: {} },
   autoPinTab: true,
-  autoCollapseLeftSidebar: false
+  autoCollapseLeftSidebar: false,
+  showReturnButtonInNoteHeader: true
 };
 
 // src/main.ts
@@ -5424,17 +5451,25 @@ var FolderBoardPlugin = class extends import_obsidian7.Plugin {
     this.addSettingTab(new FolderBoardSettingTab(this.app, this));
     this.app.workspace.onLayoutReady(() => {
       this.injectFileExplorerLaunchButtons();
+      this.syncLeafReturnButtons();
       this.scheduleLeftSidebarSync();
     });
     this.registerEvent(
       this.app.workspace.on("layout-change", () => {
         this.injectFileExplorerLaunchButtons();
+        this.syncLeafReturnButtons();
         this.scheduleLeftSidebarSync();
       })
     );
     this.registerEvent(
       this.app.workspace.on("active-leaf-change", () => {
+        this.syncLeafReturnButtons();
         this.scheduleLeftSidebarSync();
+      })
+    );
+    this.registerEvent(
+      this.app.workspace.on("file-open", () => {
+        this.syncLeafReturnButtons();
       })
     );
   }
@@ -5544,6 +5579,59 @@ var FolderBoardPlugin = class extends import_obsidian7.Plugin {
   removeFileExplorerLaunchButtons() {
     document.querySelectorAll(".fb-explorer-launch-btn").forEach((el) => el.remove());
   }
+  // [ID 6.6.17] 일반 노트 상단 헤더 좌측(← → 바로 옆) Folder Board 1클릭 복귀 버튼 동기화
+  // -> 본문을 1px도 가리지 않으며, 사이드바·보드 탭·Space 우측 분할 편집기(quickEditLeaf)에는 표시하지 않음.
+  syncLeafReturnButtons() {
+    if (!this.settings.showReturnButtonInNoteHeader) {
+      this.removeLeafReturnButtons();
+      return;
+    }
+    const quickEditLeaves = /* @__PURE__ */ new Set();
+    for (const boardLeaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FOLDER_BOARD)) {
+      if (boardLeaf.view instanceof FolderBoardView) {
+        const qe = boardLeaf.view.getQuickEditLeaf();
+        if (qe) quickEditLeaves.add(qe);
+      }
+    }
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      const containerEl = leaf.view?.containerEl;
+      if (!containerEl) return;
+      const isRootTab = leaf.getRoot() === this.app.workspace.rootSplit;
+      const isBoard = leaf.view.getViewType() === VIEW_TYPE_FOLDER_BOARD;
+      const isQuickEdit = quickEditLeaves.has(leaf);
+      if (!isRootTab || isBoard || isQuickEdit) {
+        containerEl.querySelectorAll(".fb-leaf-return-btn").forEach((el) => el.remove());
+        return;
+      }
+      const navHost = containerEl.querySelector(".view-header .view-header-nav-buttons") || containerEl.querySelector(".view-header .view-header-left");
+      if (!navHost) return;
+      const existing = navHost.querySelector(".fb-leaf-return-btn");
+      if (existing) {
+        existing.setAttr("aria-label", i18n.noteHeaderReturnAria());
+        return;
+      }
+      const btn = navHost.createEl("button", {
+        cls: "clickable-icon view-action fb-leaf-return-btn",
+        attr: { "aria-label": i18n.noteHeaderReturnAria() }
+      });
+      (0, import_obsidian7.setIcon)(btn, "layout-grid");
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.metaKey || e.ctrlKey) {
+          const leafFile = leaf.view.file ?? this.app.workspace.getActiveFile();
+          const parent = leafFile?.parent;
+          const folderPath = parent && !parent.isRoot?.() && parent.path ? parent.path : "";
+          void this.activateBoardView(folderPath);
+        } else {
+          void this.activateBoardView();
+        }
+      });
+    });
+  }
+  removeLeafReturnButtons() {
+    document.querySelectorAll(".fb-leaf-return-btn").forEach((el) => el.remove());
+  }
   // [ID 6.6.9] 커맨드 팔레트(Cmd+P) 사용자 지정 문구 및 언어 즉시 반영 (핫키 ID 보존)
   // -> 한국어 환경에서는 기본 한글 별칭("폴더 보드 열기")을 자동 부가하고, 영문 환경에서는 깔끔한 영문 라벨을 표시함.
   buildOpenCommandLabel(inCurrentFolder) {
@@ -5572,6 +5660,9 @@ var FolderBoardPlugin = class extends import_obsidian7.Plugin {
     document.querySelectorAll(".fb-explorer-launch-btn").forEach((el) => {
       el.setAttr("aria-label", i18n.explorerLaunchAria());
     });
+    document.querySelectorAll(".fb-leaf-return-btn").forEach((el) => {
+      el.setAttr("aria-label", i18n.noteHeaderReturnAria());
+    });
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FOLDER_BOARD)) {
       if (leaf.view instanceof FolderBoardView) {
         leaf.view.syncLocaleLabels();
@@ -5589,6 +5680,7 @@ var FolderBoardPlugin = class extends import_obsidian7.Plugin {
       this.leftSidebarCollapsedByBoard = false;
     }
     this.removeFileExplorerLaunchButtons();
+    this.removeLeafReturnButtons();
     this.app.workspace.detachLeavesOfType(VIEW_TYPE_FOLDER_BOARD);
   }
   async activateBoardView(folderPath) {
@@ -5727,6 +5819,9 @@ var FolderBoardPlugin = class extends import_obsidian7.Plugin {
     }
     if (typeof this.settings.autoCollapseLeftSidebar !== "boolean") {
       this.settings.autoCollapseLeftSidebar = DEFAULT_SETTINGS.autoCollapseLeftSidebar;
+    }
+    if (typeof this.settings.showReturnButtonInNoteHeader !== "boolean") {
+      this.settings.showReturnButtonInNoteHeader = DEFAULT_SETTINGS.showReturnButtonInNoteHeader;
     }
     this.expandedSet = new Set(this.settings.expandedFolders || []);
     this.collapsedFlowSet = new Set(this.settings.collapsedFlowSections || []);

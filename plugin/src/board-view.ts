@@ -3,6 +3,7 @@
 // -> 예비 포커싱(밝은 테두리) + Shift 다중 선택 + Cmd+방향키 들고 이동(키 떼면 드롭)을 구현함.
 import {
   EventRef,
+  FileView,
   ItemView,
   MarkdownView,
   Menu,
@@ -253,6 +254,10 @@ export class FolderBoardView extends ItemView {
 
   refresh(): void {
     if (this.shellEl) this.renderAll();
+  }
+
+  getQuickEditLeaf(): WorkspaceLeaf | null {
+    return this.isQuickEditLeafAlive() ? this.quickEditLeaf : null;
   }
 
   private isLeafPinned(): boolean {
@@ -1099,7 +1104,8 @@ export class FolderBoardView extends ItemView {
     this.renderShelf();
     this.renderSelectionBar();
     this.renderCarryPill();
-    if (this.quickLookOpen) void this.updateQuickLook();
+    // [ID 6.5.75] 백그라운드 볼트 변경(타 플러그인 노트 생성/삭제)으로 재렌더링될 때는 포커스를 보드로 강탈하지 않음
+    if (this.quickLookOpen) void this.updateQuickLook(undefined, this.isViewActive());
   }
 
   private renderGridAndHeader(): void {
@@ -2976,11 +2982,14 @@ export class FolderBoardView extends ItemView {
     const vaultConfig = (this.app.vault as unknown as { getConfig?: (k: string) => unknown }).getConfig;
     if (vaultConfig && Boolean(vaultConfig.call(this.app.vault, "vimMode"))) return;
 
-    // 모달·자동완성·컨텍스트 메뉴·프롬프트가 열려 있으면 옵시디언 기본 Esc 닫기에 양보
-    if (document.querySelector(".modal-container, .suggestion-container, .menu, .prompt")) return;
+    // 모달·자동완성·컨텍스트 메뉴·프롬프트·외부 팝오버가 열려 있으면 옵시디언/타 플러그인 Esc 닫기에 양보
+    if (document.querySelector(".modal-container, .suggestion-container, .menu, .prompt, .cm-popover, .popover.hover-popover")) return;
 
-    const quickEl = this.quickEditLeaf.view?.containerEl;
-    if (!quickEl) return;
+    // [ID 6.5.75] quickEditLeaf가 타 커스텀 뷰(예: 캘린더 메모)로 전환되었거나 비가시 상태라면 Esc 가로채기 금지
+    const quickView = this.quickEditLeaf.view;
+    if (!(quickView instanceof FileView)) return;
+    const quickEl = quickView.containerEl;
+    if (!quickEl || !quickEl.isConnected || quickEl.offsetParent === null) return;
 
     const targetNode = e.target instanceof Node ? e.target : document.activeElement;
     if (targetNode instanceof HTMLElement && targetNode.closest(".document-search-container")) return;
@@ -2991,7 +3000,6 @@ export class FolderBoardView extends ItemView {
     if (!inQuickLeaf) return;
 
     // 텍스트 선택 또는 다중 커서 상태에서는 1차 Esc를 에디터 선택 해제에 양보
-    const quickView = this.quickEditLeaf.view;
     if (quickView instanceof MarkdownView && quickView.editor) {
       if (quickView.editor.somethingSelected()) return;
       const selections = quickView.editor.listSelections?.();
@@ -3012,9 +3020,9 @@ export class FolderBoardView extends ItemView {
   // [ID 6.5.45] Space 네이티브 우측 분할 편집기 열기/교체/닫기
   // -> 옵시디언 공식 createLeafBySplit으로 진짜 편집기 탭 1개만 우측에 띄우고,
   // -> 방향키 이동 시 active: false로 내용만 교체해 보드 포커스를 유지하면서도 toggle-premium·라이브 프리뷰를 100% 살림.
-  private async updateQuickLook(targetFileOverride?: TFile | null): Promise<void> {
+  private async updateQuickLook(targetFileOverride?: TFile | null, refocusBoard = true): Promise<void> {
     if (!this.quickLookOpen) {
-      this.closeQuickEditLeaf(true);
+      this.closeQuickEditLeaf(refocusBoard);
       return;
     }
 
@@ -3035,11 +3043,20 @@ export class FolderBoardView extends ItemView {
       return;
     }
 
+    // 백그라운드 갱신 중에는 닫힌 분할창을 강제로 다시 열지 않음
+    if (!alive && !refocusBoard) {
+      this.quickLookOpen = false;
+      this.quickLookPath = null;
+      this.updateToolbarStates();
+      return;
+    }
+
     let createdNew = false;
     if (!alive) {
       this.splitApplyLockUntil = Date.now() + 350;
       this.quickEditLeaf = this.app.workspace.createLeafBySplit(this.leaf, "vertical", false);
       createdNew = true;
+      this.plugin.syncLeafReturnButtons();
       requestAnimationFrame(() => this.applySavedQuickEditSplitRatio());
     }
 
@@ -3059,15 +3076,17 @@ export class FolderBoardView extends ItemView {
       requestAnimationFrame(() => this.applySavedQuickEditSplitRatio());
     }
 
-    // 보드 포커스를 되찾아 ↑/↓ 연속 탐색과 Space 즉시 닫기가 끊김 없이 동작하도록 유지
-    this.app.workspace.setActiveLeaf(this.leaf, { focus: true });
-    requestAnimationFrame(() => {
-      this.shellEl?.focus();
-      this.syncScopeState();
-      if (this.plugin.settings.gridCols === "flow") {
-        this.scheduleFlowColResizersSync();
-      }
-    });
+    if (refocusBoard) {
+      // 보드 포커스를 되찾아 ↑/↓ 연속 탐색과 Space 즉시 닫기가 끊김 없이 동작하도록 유지
+      this.app.workspace.setActiveLeaf(this.leaf, { focus: true });
+      requestAnimationFrame(() => {
+        this.shellEl?.focus();
+        this.syncScopeState();
+        if (this.plugin.settings.gridCols === "flow") {
+          this.scheduleFlowColResizersSync();
+        }
+      });
+    }
   }
 
   // =========================================================

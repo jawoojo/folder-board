@@ -24,7 +24,8 @@
   outline: none;
 }
 
-.is-hidden {
+/* [ID 6.7.21] .is-hidden 규칙을 보드 컨테이너 내부로 한정 -> 옵시디언 코어 및 타 플러그인 스타일 간섭 방지 */
+.fb-shell .is-hidden {
   display: none !important;
 }
 

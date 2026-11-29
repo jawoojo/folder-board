@@ -114,6 +114,18 @@ export class FolderBoardSettingTab extends PluginSettingTab {
         })
       );
 
+    // [ID 6.4.6] 노트 상단 좌측(← → 옆) Folder Board 복귀 버튼 표시 토글
+    new Setting(containerEl)
+      .setName(i18n.settingNoteHeaderReturnName())
+      .setDesc(i18n.settingNoteHeaderReturnDesc())
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.showReturnButtonInNoteHeader).onChange(async (value) => {
+          this.plugin.settings.showReturnButtonInNoteHeader = value;
+          await this.plugin.saveSettings();
+          this.plugin.syncLeafReturnButtons();
+        })
+      );
+
     new Setting(containerEl)
       .setName(i18n.settingEdgeBehaviorName())
       .setDesc(i18n.settingEdgeBehaviorDesc())

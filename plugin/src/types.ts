@@ -37,6 +37,7 @@ export interface FolderBoardSettings {
   tallGridCards?: string[];
   autoPinTab: boolean;
   autoCollapseLeftSidebar: boolean;
+  showReturnButtonInNoteHeader: boolean;
 }
 
 export const DEFAULT_SETTINGS: FolderBoardSettings = {
@@ -56,7 +57,8 @@ export const DEFAULT_SETTINGS: FolderBoardSettings = {
   horizontalCols: 3,
   cardRowUnitsByMode: { vertical: {}, horizontal: {} },
   autoPinTab: true,
-  autoCollapseLeftSidebar: false
+  autoCollapseLeftSidebar: false,
+  showReturnButtonInNoteHeader: true
 };
 
 export interface CardTreeItem {
