@@ -19,6 +19,7 @@ export function getShortcutGroups(): ShortcutGroup[] {
       title: tr("탐색 & 열기", "Navigate & Open"),
       items: [
         { keys: ["↑", "↓", "←", "→"], desc: tr("항목 · 카드 · 인접 열 이동", "Move across items, cards, and columns") },
+        { keys: ["Tab / Shift+Tab"], desc: tr("다음 · 이전 카드로 순차 이동", "Move to next / previous card") },
         { keys: ["⌘/Ctrl", "←/→"], desc: tr("첫 번째 · 마지막 카드로 점프", "Jump to first / last card") },
         { keys: ["⌘/Ctrl", "↑/↓"], desc: tr("현재 카드 맨 위 · 맨 아래로 점프", "Jump to top / bottom of current card") },
         { keys: ["1 ~ 9"], desc: tr("N번째 카드로 즉시 점프", "Jump to Nth card") },
@@ -37,13 +38,12 @@ export function getShortcutGroups(): ShortcutGroup[] {
           keys: ["Space"],
           desc: tr("파일: 1회 미리보기 · 2회 편집 진입 / 폴더: 접기·펼치기", "File: 1st preview · 2nd edit / Folder: fold toggle")
         },
-        {
-          keys: ["Tab / Esc"],
-          desc: tr("우측 편집기 커서 진입 / 보드로 복귀 (Esc 2회 닫기)", "Focus Quick Edit / return to board (2nd Esc closes)")
-        },
         { keys: ["["], desc: tr("포커스 폴더 하위 접기 (직속에서는 전체 접기)", "Collapse subfolders (or collapse all from Direct)") },
         { keys: ["]"], desc: tr("포커스 폴더 하위 펼치기 (직속에서는 전체 펼치기)", "Expand subfolders (or expand all from Direct)") },
-        { keys: ["Esc"], desc: tr("선택 · 클립보드 · 들고 이동 · 분할 편집기 닫기", "Clear selection / clipboard / carry / close Quick Edit") }
+        {
+          keys: ["Esc"],
+          desc: tr("편집기 → 보드 복귀 (2회 닫기) / 선택·클립보드·이동 취소", "Quick Edit → board (2nd closes) / clear selection, clipboard, carry")
+        }
       ]
     },
     {

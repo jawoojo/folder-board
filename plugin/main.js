@@ -309,6 +309,7 @@ function getShortcutGroups() {
       title: tr("\uD0D0\uC0C9 & \uC5F4\uAE30", "Navigate & Open"),
       items: [
         { keys: ["\u2191", "\u2193", "\u2190", "\u2192"], desc: tr("\uD56D\uBAA9 \xB7 \uCE74\uB4DC \xB7 \uC778\uC811 \uC5F4 \uC774\uB3D9", "Move across items, cards, and columns") },
+        { keys: ["Tab / Shift+Tab"], desc: tr("\uB2E4\uC74C \xB7 \uC774\uC804 \uCE74\uB4DC\uB85C \uC21C\uCC28 \uC774\uB3D9", "Move to next / previous card") },
         { keys: ["\u2318/Ctrl", "\u2190/\u2192"], desc: tr("\uCCAB \uBC88\uC9F8 \xB7 \uB9C8\uC9C0\uB9C9 \uCE74\uB4DC\uB85C \uC810\uD504", "Jump to first / last card") },
         { keys: ["\u2318/Ctrl", "\u2191/\u2193"], desc: tr("\uD604\uC7AC \uCE74\uB4DC \uB9E8 \uC704 \xB7 \uB9E8 \uC544\uB798\uB85C \uC810\uD504", "Jump to top / bottom of current card") },
         { keys: ["1 ~ 9"], desc: tr("N\uBC88\uC9F8 \uCE74\uB4DC\uB85C \uC989\uC2DC \uC810\uD504", "Jump to Nth card") },
@@ -327,13 +328,12 @@ function getShortcutGroups() {
           keys: ["Space"],
           desc: tr("\uD30C\uC77C: 1\uD68C \uBBF8\uB9AC\uBCF4\uAE30 \xB7 2\uD68C \uD3B8\uC9D1 \uC9C4\uC785 / \uD3F4\uB354: \uC811\uAE30\xB7\uD3BC\uCE58\uAE30", "File: 1st preview \xB7 2nd edit / Folder: fold toggle")
         },
-        {
-          keys: ["Tab / Esc"],
-          desc: tr("\uC6B0\uCE21 \uD3B8\uC9D1\uAE30 \uCEE4\uC11C \uC9C4\uC785 / \uBCF4\uB4DC\uB85C \uBCF5\uADC0 (Esc 2\uD68C \uB2EB\uAE30)", "Focus Quick Edit / return to board (2nd Esc closes)")
-        },
         { keys: ["["], desc: tr("\uD3EC\uCEE4\uC2A4 \uD3F4\uB354 \uD558\uC704 \uC811\uAE30 (\uC9C1\uC18D\uC5D0\uC11C\uB294 \uC804\uCCB4 \uC811\uAE30)", "Collapse subfolders (or collapse all from Direct)") },
         { keys: ["]"], desc: tr("\uD3EC\uCEE4\uC2A4 \uD3F4\uB354 \uD558\uC704 \uD3BC\uCE58\uAE30 (\uC9C1\uC18D\uC5D0\uC11C\uB294 \uC804\uCCB4 \uD3BC\uCE58\uAE30)", "Expand subfolders (or expand all from Direct)") },
-        { keys: ["Esc"], desc: tr("\uC120\uD0DD \xB7 \uD074\uB9BD\uBCF4\uB4DC \xB7 \uB4E4\uACE0 \uC774\uB3D9 \xB7 \uBD84\uD560 \uD3B8\uC9D1\uAE30 \uB2EB\uAE30", "Clear selection / clipboard / carry / close Quick Edit") }
+        {
+          keys: ["Esc"],
+          desc: tr("\uD3B8\uC9D1\uAE30 \u2192 \uBCF4\uB4DC \uBCF5\uADC0 (2\uD68C \uB2EB\uAE30) / \uC120\uD0DD\xB7\uD074\uB9BD\uBCF4\uB4DC\xB7\uC774\uB3D9 \uCDE8\uC18C", "Quick Edit \u2192 board (2nd closes) / clear selection, clipboard, carry")
+        }
       ]
     },
     {
@@ -5102,17 +5102,17 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       if (this.plugin.settings.gridCols === "flow") {
         const spatial = this.findFlowHorizontalNavTarget(dir);
         if (spatial) {
-          const targetCard2 = this.renderedCards[spatial.cardIdx];
-          if (targetCard2) {
+          const targetCard = this.renderedCards[spatial.cardIdx];
+          if (targetCard) {
             if (spatial.itemKey === CARD_HEADER_KEY) {
-              if (!targetCard2.isRootCard) {
+              if (!targetCard.isRootCard) {
                 this.focusCardHeader(spatial.cardIdx);
               } else {
                 this.focusCardItem(spatial.cardIdx, 0, { clearSelection: true, updatePreview: true });
               }
               return;
             }
-            const itemIdx = targetCard2.items.findIndex((it) => it.key === spatial.itemKey);
+            const itemIdx = targetCard.items.findIndex((it) => it.key === spatial.itemKey);
             this.focusCardItem(spatial.cardIdx, itemIdx >= 0 ? itemIdx : 0, {
               clearSelection: true,
               updatePreview: true
@@ -5120,16 +5120,17 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
             return;
           }
         }
+        const spatialCardIdx = this.findCardHorizontalNeighbor(this.focusedCardIndex, dir);
+        const delta = dir === "right" ? 1 : -1;
+        const nextIdx = spatialCardIdx >= 0 ? spatialCardIdx : (this.focusedCardIndex + delta + this.renderedCards.length) % this.renderedCards.length;
+        this.jumpToCardByIndex(nextIdx);
+        return;
       }
-      const spatialCardIdx = this.findCardHorizontalNeighbor(this.focusedCardIndex, dir);
-      const delta = dir === "right" ? 1 : -1;
-      const nextIdx = spatialCardIdx >= 0 ? spatialCardIdx : (this.focusedCardIndex + delta + this.renderedCards.length) % this.renderedCards.length;
-      const targetCard = this.renderedCards[nextIdx];
-      const firstFileIdx = targetCard.items.findIndex((it) => it.type === "file");
-      this.focusCardItem(nextIdx, firstFileIdx >= 0 ? firstFileIdx : 0, {
-        clearSelection: true,
-        updatePreview: true
-      });
+      if (this.renderedCards.length > 0) {
+        const delta = dir === "right" ? 1 : -1;
+        const nextIdx = (this.focusedCardIndex + delta + this.renderedCards.length) % this.renderedCards.length;
+        this.jumpToCardByIndex(nextIdx);
+      }
       return;
     }
     if (!meta && !e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
@@ -5240,11 +5241,13 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       }
       return;
     }
-    if (!meta && !e.altKey && !e.shiftKey && e.key === "Tab") {
-      if (this.quickLookOpen && this.isQuickEditLeafAlive()) {
-        e.preventDefault();
-        e.stopPropagation();
-        this.focusQuickEditLeaf();
+    if (!meta && !e.altKey && e.key === "Tab") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (this.renderedCards.length > 0) {
+        const delta = e.shiftKey ? -1 : 1;
+        const nextIdx = (this.focusedCardIndex + delta + this.renderedCards.length) % this.renderedCards.length;
+        this.jumpToCardByIndex(nextIdx);
       }
       return;
     }

@@ -5199,7 +5199,8 @@ export class FolderBoardView extends ItemView {
       return;
     }
 
-    // 좌/우: 폴더 카드/섹션 간 이동 (여러줄 모드에서는 현재 포커스 파일의 세로 위치 바로 옆 항목·폴더로 직관 점프)
+    // [ID 6.5.76] 좌/우 방향키: Flow는 인접 열 공간 탐색 유지, Vertical·Horizontal은 카드 순서(1→2→3…) 순차 이동
+    // -> Vertical/Horizontal 그리드에서 행·열 배치에 막히지 않고 아래줄·오른쪽 끝 카드까지 좌우 키만으로 자연스럽게 순회함.
     if (!meta && !e.altKey && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
       e.preventDefault();
       e.stopPropagation();
@@ -5225,19 +5226,21 @@ export class FolderBoardView extends ItemView {
             return;
           }
         }
+        const spatialCardIdx = this.findCardHorizontalNeighbor(this.focusedCardIndex, dir);
+        const delta = dir === "right" ? 1 : -1;
+        const nextIdx =
+          spatialCardIdx >= 0
+            ? spatialCardIdx
+            : (this.focusedCardIndex + delta + this.renderedCards.length) % this.renderedCards.length;
+        this.jumpToCardByIndex(nextIdx);
+        return;
       }
-      const spatialCardIdx = this.findCardHorizontalNeighbor(this.focusedCardIndex, dir);
-      const delta = dir === "right" ? 1 : -1;
-      const nextIdx =
-        spatialCardIdx >= 0
-          ? spatialCardIdx
-          : (this.focusedCardIndex + delta + this.renderedCards.length) % this.renderedCards.length;
-      const targetCard = this.renderedCards[nextIdx];
-      const firstFileIdx = targetCard.items.findIndex((it) => it.type === "file");
-      this.focusCardItem(nextIdx, firstFileIdx >= 0 ? firstFileIdx : 0, {
-        clearSelection: true,
-        updatePreview: true
-      });
+
+      if (this.renderedCards.length > 0) {
+        const delta = dir === "right" ? 1 : -1;
+        const nextIdx = (this.focusedCardIndex + delta + this.renderedCards.length) % this.renderedCards.length;
+        this.jumpToCardByIndex(nextIdx);
+      }
       return;
     }
 
@@ -5358,17 +5361,19 @@ export class FolderBoardView extends ItemView {
       return;
     }
 
-    // [ID 6.5.63] Tab: 우측 분할 빠른 편집기가 열려 있을 때 마우스 클릭 없이 즉시 편집기 커서 활성화
-    if (!meta && !e.altKey && !e.shiftKey && e.key === "Tab") {
-      if (this.quickLookOpen && this.isQuickEditLeafAlive()) {
-        e.preventDefault();
-        e.stopPropagation();
-        this.focusQuickEditLeaf();
+    // [ID 6.5.77] Tab / Shift+Tab: 모든 레이아웃 모드에서 다음·이전 카드로 순차 이동 (우측 편집기 진입은 Space 2회로 일원화)
+    if (!meta && !e.altKey && e.key === "Tab") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (this.renderedCards.length > 0) {
+        const delta = e.shiftKey ? -1 : 1;
+        const nextIdx = (this.focusedCardIndex + delta + this.renderedCards.length) % this.renderedCards.length;
+        this.jumpToCardByIndex(nextIdx);
       }
       return;
     }
 
-    // [ID 6.5.63] Space: 섹션/하위 폴더 접기·펼치기, 파일이면 1회차 미리보기 열기 → 2회차(또는 Tab) 우측 편집기 즉시 진입
+    // [ID 6.5.63] Space: 섹션/하위 폴더 접기·펼치기, 파일이면 1회차 미리보기 열기 → 2회차 우측 편집기 즉시 진입
     if (e.code === "Space") {
       e.preventDefault();
       e.stopPropagation();
