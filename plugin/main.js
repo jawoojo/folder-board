@@ -5812,7 +5812,7 @@ var DEFAULT_SETTINGS = {
   startupPageMode: "none",
   startupNotePath: "",
   startupCommandId: "",
-  showRecentFilesCard: true,
+  showRecentFilesCard: false,
   recentFilesCount: 15
 };
 

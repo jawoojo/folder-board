@@ -70,7 +70,7 @@ export const DEFAULT_SETTINGS: FolderBoardSettings = {
   startupPageMode: "none",
   startupNotePath: "",
   startupCommandId: "",
-  showRecentFilesCard: true,
+  showRecentFilesCard: false,
   recentFilesCount: 15
 };
 
