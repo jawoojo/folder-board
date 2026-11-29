@@ -7,6 +7,7 @@ export type LayoutColumns = "flow" | "vertical" | "horizontal";
 export type VerticalEdgeBehavior = "adaptive" | "loop";
 export type LanguageMode = "auto" | "en" | "ko";
 export type FlowWindowSizeSpec = "sm" | "md" | "lg" | number;
+export type StartupPageMode = "none" | "folder-board" | "note" | "command";
 
 export interface FolderBoardSettings {
   languageMode: LanguageMode;
@@ -38,6 +39,13 @@ export interface FolderBoardSettings {
   autoPinTab: boolean;
   autoCollapseLeftSidebar: boolean;
   showReturnButtonInNoteHeader: boolean;
+  // [ID 6.1.8] 옵시디언 시작 시 자동으로 열 화면 설정 (기존 탭 유지)
+  startupPageMode: StartupPageMode;
+  startupNotePath: string;
+  startupCommandId: string;
+  // [ID 6.1.9] 루트 보드 최근 수정 파일 가상 카드 표시 여부 및 개수(5/10/15/20)
+  showRecentFilesCard: boolean;
+  recentFilesCount: number;
 }
 
 export const DEFAULT_SETTINGS: FolderBoardSettings = {
@@ -58,7 +66,12 @@ export const DEFAULT_SETTINGS: FolderBoardSettings = {
   cardRowUnitsByMode: { vertical: {}, horizontal: {} },
   autoPinTab: true,
   autoCollapseLeftSidebar: false,
-  showReturnButtonInNoteHeader: true
+  showReturnButtonInNoteHeader: true,
+  startupPageMode: "none",
+  startupNotePath: "",
+  startupCommandId: "",
+  showRecentFilesCard: true,
+  recentFilesCount: 15
 };
 
 export interface CardTreeItem {
@@ -74,6 +87,7 @@ export interface CardTreeItem {
 
 export interface BoardCardModel {
   isRootCard: boolean;
+  isRecentCard?: boolean;
   folderPath: string;
   title: string;
   totalCount: number;

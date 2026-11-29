@@ -250,6 +250,64 @@ export const i18n = {
       "Shows a 1-click return button next to ← → in note headers to jump straight back to Folder Board. (⌘/Ctrl+click opens the note's folder.)"
     ),
 
+  settingStartupPageName: () => tr("옵시디언 시작 시 자동으로 열 화면", "Startup page on launch"),
+  settingStartupPageDesc: () =>
+    tr(
+      "옵시디언을 켤 때 기존에 열어둔 탭을 유지한 채 지정한 화면을 자동으로 띄웁니다.",
+      "Automatically opens or focuses the chosen page when Obsidian launches, keeping existing tabs intact."
+    ),
+  settingStartupOptNone: () => tr("사용 안 함", "Off"),
+  settingStartupOptBoard: () => tr("폴더 보드 (Folder Board)", "Folder Board"),
+  settingStartupOptNote: () => tr("지정한 노트", "Specific note"),
+  settingStartupOptCommand: () => tr("명령어 실행 (캘린더 메모 등)", "Run command (e.g. Calendar Memo)"),
+  settingStartupNoteName: () => tr("시작 노트 선택", "Startup note"),
+  settingStartupNoteDesc: (path: string) =>
+    path
+      ? tr(`현재 지정: ${path}`, `Selected: ${path}`)
+      : tr("선택된 노트가 없습니다. 오른쪽 버튼으로 볼트 내 노트를 선택하세요.", "No note selected. Click Choose to pick a file."),
+  settingStartupNoteChoose: () => tr("노트 선택", "Choose"),
+  settingStartupNoteClear: () => tr("지우기", "Clear"),
+  startupNoteModalPlaceholder: () => tr("시작 페이지로 열 노트를 검색하세요...", "Search for a note to open on startup..."),
+  settingStartupCmdName: () => tr("시작 명령어 선택", "Startup command"),
+  settingStartupCmdDesc: (label: string, unavailable: boolean) =>
+    label
+      ? unavailable
+        ? tr(`현재 지정: ${label} (플러그인이 꺼져 있거나 찾을 수 없음)`, `Selected: ${label} (plugin disabled or unavailable)`)
+        : tr(`현재 지정: ${label}`, `Selected: ${label}`)
+      : tr("선택된 명령어가 없습니다. 캘린더 메모 등 원하는 플러그인 명령어를 선택하세요.", "No command selected. Pick any command (e.g. Calendar Memo)."),
+  settingStartupCmdChoose: () => tr("명령어 선택", "Choose"),
+  settingStartupCmdClear: () => tr("지우기", "Clear"),
+  startupCmdModalPlaceholder: () => tr("시작 시 실행할 명령어를 검색하세요 (예: 캘린더)...", "Search for a command to run on startup..."),
+
+  startupBtnAriaOff: () => tr("시작 페이지: 사용 안 함 (클릭하여 지정)", "Startup page: Off (click to configure)"),
+  startupBtnAriaBoard: () => tr("시작 페이지: 폴더 보드 (클릭하여 변경)", "Startup page: Folder Board (click to change)"),
+  startupBtnAriaNote: (path: string) =>
+    path
+      ? tr(`시작 페이지: ${path} (클릭하여 변경)`, `Startup page: ${path} (click to change)`)
+      : tr("시작 페이지: 지정한 노트 미선택 (클릭하여 선택)", "Startup page: No note selected (click to pick)"),
+  startupBtnAriaCommand: (label: string) =>
+    label
+      ? tr(`시작 페이지: ${label} (클릭하여 변경)`, `Startup page: ${label} (click to change)`)
+      : tr("시작 페이지: 명령어 미선택 (클릭하여 선택)", "Startup page: No command selected (click to pick)"),
+  startupMenuChooseNote: (path: string) =>
+    path ? tr(`지정한 노트 (${path})...`, `Specific note (${path})...`) : tr("지정한 노트 선택...", "Choose specific note..."),
+  startupMenuChooseCmd: (label: string) =>
+    label
+      ? tr(`명령어 실행 (${label})...`, `Run command (${label})...`)
+      : tr("명령어 선택 (캘린더 메모 등)...", "Choose command (e.g. Calendar Memo)..."),
+
+  recentFilesCardTitle: () => tr("최근 파일", "Recent files"),
+  settingRecentCardName: () => tr("최근 파일 카드 표시", "Show Recent files card"),
+  settingRecentCardDesc: () =>
+    tr(
+      "볼트 최상위 화면에서 최근 수정한 파일들을 모아 보여주는 카드를 표시합니다. (Flow · Vertical · Horizontal 모두 지원)",
+      "Shows a virtual card of recently modified files at vault root across Flow, Vertical, and Horizontal modes."
+    ),
+  settingRecentCountName: () => tr("최근 파일 표시 개수", "Recent files count"),
+  settingRecentCountDesc: () =>
+    tr("최근 파일 카드에 표시할 최대 파일 개수입니다.", "Maximum number of recently modified files shown in the card."),
+  recentCountOption: (n: number) => tr(`${n}개`, `${n} files`),
+
   settingEdgeBehaviorName: () => tr("카드 상하 끝에서 ↑/↓ 동작", "↑/↓ behavior at card top/bottom edge"),
   settingEdgeBehaviorDesc: () =>
     tr(

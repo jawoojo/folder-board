@@ -20,6 +20,7 @@ import {
 import { i18n } from "./i18n";
 import type FolderBoardPlugin from "./main";
 import { NamePromptModal } from "./name-modal";
+import { StartupCommandSuggestModal, StartupNoteSuggestModal } from "./settings";
 import { ShortcutHelpModal } from "./shortcuts";
 import {
   applyNativeDecoration,
@@ -35,6 +36,7 @@ const DRAG_MIME = "application/x-obsidian-folder-board";
 const CARD_REORDER_MIME = "application/x-obsidian-folder-board-card";
 const CARD_HEADER_KEY = "__card_header__";
 const ROOT_CARD_ORDER_KEY = "__root__";
+const RECENT_CARD_ORDER_KEY = "__recent__";
 const FLOW_SIZE_SM = 4;
 const FLOW_WINDOW_SIZE = 15;
 const FLOW_MAX_DRAG_COLS = 4;
@@ -80,6 +82,14 @@ function normalizeFolderRef(folder: TFolder | null | undefined): string {
 function normalizeFolderStr(path: string | null | undefined): string {
   if (!path || path === "/") return "";
   return path.replace(/^\/+|\/+$/g, "");
+}
+
+// [ID 6.5.79] 일반 파일 키("file:...")와 최근 파일 카드 가상 키("recent:...")에서 실제 볼트 경로 추출
+function extractFilePathFromKey(key: string | null | undefined): string | null {
+  if (!key) return null;
+  if (key.startsWith("file:")) return key.slice(5);
+  if (key.startsWith("recent:")) return key.slice(7);
+  return null;
 }
 
 export class FolderBoardView extends ItemView {
@@ -147,6 +157,7 @@ export class FolderBoardView extends ItemView {
   private newFolderBtnEl!: HTMLButtonElement;
   private sidebarAutoCollapseBtnEl!: HTMLButtonElement;
   private pinBtnEl!: HTMLButtonElement;
+  private startupBtnEl!: HTMLButtonElement;
   private qlBtnEl!: HTMLButtonElement;
   private bookmarkBtnEl!: HTMLButtonElement;
   private settingsBtnEl!: HTMLButtonElement;
@@ -185,6 +196,7 @@ export class FolderBoardView extends ItemView {
   private boundDragEnd: () => void;
   private refreshTimer: number | null = null;
   private lateIconSyncTimer: number | null = null;
+  private recentFilesDirty = false;
 
   constructor(leaf: WorkspaceLeaf, plugin: FolderBoardPlugin) {
     super(leaf);
@@ -280,6 +292,117 @@ export class FolderBoardView extends ItemView {
       "aria-label",
       enabled ? i18n.autoCollapseSidebarOnAria() : i18n.autoCollapseSidebarOffAria()
     );
+  }
+
+  // [ID 6.5.78] 상단 툴바 시작 페이지 버튼 상태 동기화 및 원클릭 메뉴 (설정 탭과 양방향 동기화)
+  private resolveCommandLabel(cmdId: string): string {
+    if (!cmdId) return "";
+    const cmds = (
+      this.app as unknown as {
+        commands?: { commands?: Record<string, { name?: string }> };
+      }
+    ).commands;
+    return cmds?.commands?.[cmdId]?.name || cmdId;
+  }
+
+  syncStartupButtonState(): void {
+    if (!this.startupBtnEl) return;
+    const s = this.plugin.settings;
+    const active = s.startupPageMode !== "none";
+    this.startupBtnEl.toggleClass("is-active", active);
+    let aria: string;
+    if (s.startupPageMode === "folder-board") {
+      aria = i18n.startupBtnAriaBoard();
+    } else if (s.startupPageMode === "note") {
+      aria = i18n.startupBtnAriaNote(s.startupNotePath);
+    } else if (s.startupPageMode === "command") {
+      aria = i18n.startupBtnAriaCommand(this.resolveCommandLabel(s.startupCommandId));
+    } else {
+      aria = i18n.startupBtnAriaOff();
+    }
+    this.startupBtnEl.setAttr("aria-label", aria);
+  }
+
+  private openStartupPageMenu(anchorEl: HTMLElement): void {
+    const s = this.plugin.settings;
+    const menu = new Menu();
+
+    menu.addItem((item) =>
+      item
+        .setTitle(i18n.settingStartupOptNone())
+        .setIcon("x-circle")
+        .setChecked(s.startupPageMode === "none")
+        .onClick(async () => {
+          s.startupPageMode = "none";
+          await this.plugin.saveSettings();
+          this.plugin.syncOpenBoardStartupState();
+        })
+    );
+
+    menu.addItem((item) =>
+      item
+        .setTitle(i18n.settingStartupOptBoard())
+        .setIcon("layout-grid")
+        .setChecked(s.startupPageMode === "folder-board")
+        .onClick(async () => {
+          s.startupPageMode = "folder-board";
+          await this.plugin.saveSettings();
+          this.plugin.syncOpenBoardStartupState();
+        })
+    );
+
+    menu.addItem((item) =>
+      item
+        .setTitle(i18n.startupMenuChooseNote(s.startupNotePath))
+        .setIcon("file-text")
+        .setChecked(s.startupPageMode === "note")
+        .onClick(() => {
+          this.isSubModalOpen = true;
+          this.syncScopeState();
+          const modal = new StartupNoteSuggestModal(this.app, async (file) => {
+            s.startupPageMode = "note";
+            s.startupNotePath = file.path;
+            await this.plugin.saveSettings();
+            this.plugin.syncOpenBoardStartupState();
+          });
+          const origOnClose = modal.onClose.bind(modal);
+          modal.onClose = () => {
+            origOnClose();
+            this.isSubModalOpen = false;
+            this.syncScopeState();
+            requestAnimationFrame(() => this.shellEl?.focus());
+          };
+          modal.open();
+        })
+    );
+
+    menu.addItem((item) =>
+      item
+        .setTitle(i18n.startupMenuChooseCmd(this.resolveCommandLabel(s.startupCommandId)))
+        .setIcon("terminal")
+        .setChecked(s.startupPageMode === "command")
+        .onClick(() => {
+          this.isSubModalOpen = true;
+          this.syncScopeState();
+          const modal = new StartupCommandSuggestModal(this.app, async (cmd) => {
+            s.startupPageMode = "command";
+            s.startupCommandId = cmd.id;
+            await this.plugin.saveSettings();
+            this.plugin.syncOpenBoardStartupState();
+          });
+          const origOnClose = modal.onClose.bind(modal);
+          modal.onClose = () => {
+            origOnClose();
+            this.isSubModalOpen = false;
+            this.syncScopeState();
+            requestAnimationFrame(() => this.shellEl?.focus());
+          };
+          modal.open();
+        })
+    );
+
+    const rect = anchorEl.getBoundingClientRect();
+    menu.showAtPosition({ x: Math.round(rect.left), y: Math.round(rect.bottom + 4) });
   }
 
   // [ID 6.5.70] 언어 설정 변경 시 상단 고정 툴바·검색창·바구니 라벨 즉시 동기화
@@ -660,6 +783,16 @@ export class FolderBoardView extends ItemView {
       this.syncPinButtonState();
     });
 
+    // [ID 6.5.78] 보드 상단 시작 페이지 원클릭 선택 버튼 (폴더 보드 · 지정 노트 · 타 플러그인 명령어)
+    this.startupBtnEl = controls.createEl("button", {
+      cls: "clickable-icon fb-tool-btn",
+      attr: { "aria-label": i18n.startupBtnAriaOff() }
+    });
+    setIcon(this.startupBtnEl, this.pickAvailableIcon(["home", "house"], "compass"));
+    this.startupBtnEl.addEventListener("click", () => {
+      this.openStartupPageMenu(this.startupBtnEl);
+    });
+
     // Quick Edit / Quick Look 토글
     this.qlBtnEl = controls.createEl("button", {
       cls: "clickable-icon fb-tool-btn",
@@ -832,7 +965,29 @@ export class FolderBoardView extends ItemView {
 
     this.vaultRefs.push(this.app.vault.on("create", scheduleRefresh));
     this.vaultRefs.push(this.app.vault.on("delete", scheduleRefresh));
-    this.vaultRefs.push(this.app.workspace.on("active-leaf-change", () => this.syncScopeState()));
+    // [ID 6.5.79] 최근 파일 카드 실시간 반영 -> 이미 최상단(0번)인 파일의 연속 타이핑은 무시하고, 백그라운드 탭에서는 지연 갱신해 성능 보호
+    this.vaultRefs.push(
+      this.app.vault.on("modify", (file) => {
+        if (!(file instanceof TFile)) return;
+        if (!this.plugin.settings.showRecentFilesCard || this.currentFolderPath !== "") return;
+        const recentCard = this.renderedCards.find((c) => c.isRecentCard);
+        if (recentCard && recentCard.items[0]?.path === file.path) return;
+        if (this.containerEl.isConnected && this.containerEl.offsetParent !== null) {
+          scheduleRefresh();
+        } else {
+          this.recentFilesDirty = true;
+        }
+      })
+    );
+    this.vaultRefs.push(
+      this.app.workspace.on("active-leaf-change", () => {
+        this.syncScopeState();
+        if (this.recentFilesDirty && this.containerEl.isConnected && this.containerEl.offsetParent !== null) {
+          this.recentFilesDirty = false;
+          scheduleRefresh();
+        }
+      })
+    );
     this.vaultRefs.push(
       this.app.workspace.on("layout-change", () => {
         this.syncPinButtonState();
@@ -980,6 +1135,46 @@ export class FolderBoardView extends ItemView {
     }
   }
 
+  // [ID 6.5.79] 볼트 전체 최근 수정 파일 Top-K 단일 패스 수집 (가상 키 "recent:..." 부여로 원래 폴더 카드와 포커스 충돌 차단)
+  // -> 전체 배열 복사·정렬(O(N log N)) 대신 상위 K개 슬롯만 유지해 대용량 볼트에서도 메모리 복사 없이 1회 순회로 완료함.
+  private collectRecentFileItems(queryLower: string): CardTreeItem[] {
+    const limit = Math.max(1, Math.min(50, this.plugin.settings.recentFilesCount || 15));
+    const files = this.app.vault.getFiles();
+    const top: TFile[] = [];
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const mtime = file.stat.mtime;
+      // 상위 K개가 채워진 뒤 현재 K번째보다 오래된 파일은 문자열 검사·삽입 없이 즉시 건너뜀
+      if (top.length === limit && mtime <= top[limit - 1].stat.mtime) {
+        continue;
+      }
+      if (queryLower) {
+        const displayName = file.extension === "md" ? file.basename : file.name;
+        if (!displayName.toLowerCase().includes(queryLower) && !file.name.toLowerCase().includes(queryLower)) {
+          continue;
+        }
+      }
+      let pos = top.length;
+      while (pos > 0 && top[pos - 1].stat.mtime < mtime) {
+        pos--;
+      }
+      if (pos < limit) {
+        top.splice(pos, 0, file);
+        if (top.length > limit) top.pop();
+      }
+    }
+
+    return top.map((file) => ({
+      type: "file",
+      key: `recent:${file.path}`,
+      path: file.path,
+      name: file.extension === "md" ? file.basename : file.name,
+      depth: 0,
+      mtime: file.stat.mtime
+    }));
+  }
+
   private buildBoardCards(): BoardCardModel[] {
     this.currentFolderPath = normalizeFolderStr(this.currentFolderPath);
     let currentFolder = getFolderByPath(this.app, this.currentFolderPath);
@@ -991,6 +1186,7 @@ export class FolderBoardView extends ItemView {
     const q = this.searchQuery.trim().toLowerCase();
     const cards: BoardCardModel[] = [];
     const { folders: childFolders, files: directFiles } = this.getSortedChildren(currentFolder);
+    const isFlowMode = this.plugin.settings.gridCols === "flow";
 
     // 1) 첫 번째 카드: 현재 경로 직속 파일
     const directItems: CardTreeItem[] = [];
@@ -1005,8 +1201,27 @@ export class FolderBoardView extends ItemView {
       });
     }
 
+    // [ID 6.5.79] 1.5) 볼트 루트 전용 최근 수정 파일 가상 카드 (A안: 하위 폴더 진입 시 미표시)
+    if (currentFolder.isRoot() && this.plugin.settings.showRecentFilesCard) {
+      const isRecentCollapsed = isFlowMode && !q && this.plugin.isFlowSectionCollapsed(RECENT_CARD_ORDER_KEY);
+      const recentItems = isRecentCollapsed ? [] : this.collectRecentFileItems(q);
+      const recentTotal = isRecentCollapsed
+        ? Math.min(this.app.vault.getFiles().length, Math.max(1, Math.min(50, this.plugin.settings.recentFilesCount || 15)))
+        : recentItems.length;
+      if (!q || recentItems.length > 0) {
+        cards.push({
+          isRootCard: false,
+          isRecentCard: true,
+          folderPath: RECENT_CARD_ORDER_KEY,
+          title: i18n.recentFilesCardTitle(),
+          totalCount: recentTotal,
+          items: recentItems,
+          isCollapsedSection: isRecentCollapsed
+        });
+      }
+    }
+
     // 2) 하위 폴더 카드/섹션들
-    const isFlowMode = this.plugin.settings.gridCols === "flow";
     for (const sub of childFolders) {
       const subPath = normalizeFolderRef(sub);
       const isCollapsedSection = isFlowMode && !q && this.plugin.isFlowSectionCollapsed(subPath);
@@ -1027,9 +1242,9 @@ export class FolderBoardView extends ItemView {
       });
     }
 
-    // [ID 6.5.58] 직속 카드 포함 현재 레이아웃 모드별 독립 카드 순서 반영
+    // [ID 6.5.58] 직속·최근 파일 카드 포함 현재 레이아웃 모드별 독립 카드 순서 반영
     const customOrder = this.plugin.getFolderOrder(this.plugin.settings.gridCols, normalizeFolderRef(currentFolder));
-    if (customOrder.includes(ROOT_CARD_ORDER_KEY)) {
+    if (customOrder.includes(ROOT_CARD_ORDER_KEY) || customOrder.includes(RECENT_CARD_ORDER_KEY)) {
       const rank = new Map(customOrder.map((k, idx) => [k, idx]));
       const fallbackRank = new Map(cards.map((c, idx) => [this.getCardOrderKey(c), idx]));
       cards.sort((a, b) => {
@@ -1054,18 +1269,26 @@ export class FolderBoardView extends ItemView {
   }
 
   private getCardOrderKey(card: BoardCardModel): string {
-    return card.isRootCard ? ROOT_CARD_ORDER_KEY : card.folderPath;
+    if (card.isRootCard) return ROOT_CARD_ORDER_KEY;
+    if (card.isRecentCard) return RECENT_CARD_ORDER_KEY;
+    return card.folderPath;
   }
 
   private getFocusedTargetFolderPath(): string {
     const curCard = this.renderedCards[this.focusedCardIndex];
+    if (curCard?.isRecentCard) {
+      return this.currentFolderPath;
+    }
     if (this.focusedItemKey) {
       if (this.focusedItemKey.startsWith("folder:")) {
         const path = normalizeFolderStr(this.focusedItemKey.slice(7));
         if (getFolderByPath(this.app, path)) return path;
-      } else if (this.focusedItemKey.startsWith("file:")) {
-        const file = getFileByPath(this.app, this.focusedItemKey.slice(5));
-        if (file?.parent) return normalizeFolderRef(file.parent);
+      } else {
+        const filePath = extractFilePathFromKey(this.focusedItemKey);
+        if (filePath) {
+          const file = getFileByPath(this.app, filePath);
+          if (file?.parent) return normalizeFolderRef(file.parent);
+        }
       }
     }
     if (curCard) return normalizeFolderStr(curCard.folderPath);
@@ -1089,8 +1312,9 @@ export class FolderBoardView extends ItemView {
   }
 
   private getFocusedFile(): TFile | null {
-    if (this.focusedItemKey?.startsWith("file:")) {
-      const f = getFileByPath(this.app, this.focusedItemKey.slice(5));
+    const filePath = extractFilePathFromKey(this.focusedItemKey);
+    if (filePath) {
+      const f = getFileByPath(this.app, filePath);
       if (f) return f;
     }
     return null;
@@ -1128,11 +1352,12 @@ export class FolderBoardView extends ItemView {
 
     cardEls.forEach((cardEl) => {
       const idx = Number(cardEl.dataset.cardIndex);
-      const cardPath = cardEl.dataset.dropFolder || "";
+      const dropFolder = cardEl.dataset.dropFolder;
       const isFocusedCard = !isCarrying && idx === this.focusedCardIndex;
       const isHeaderFocused = isFocusedCard && this.focusedItemKey === CARD_HEADER_KEY;
-      const isCarryCard = isCarrying && idx === this.carryCardIndex && this.carryTargetFolderPath === cardPath;
-      const isCutCard = Boolean(cardPath && cutSet.has(cardPath));
+      const isCarryCard =
+        isCarrying && dropFolder !== undefined && idx === this.carryCardIndex && this.carryTargetFolderPath === dropFolder;
+      const isCutCard = Boolean(dropFolder && cutSet.has(dropFolder));
       cardEl.toggleClass("is-focused-card", isFocusedCard);
       cardEl.toggleClass("is-carry-target", isCarryCard);
       cardEl.toggleClass("is-cut", isCutCard);
@@ -1194,6 +1419,7 @@ export class FolderBoardView extends ItemView {
     this.updateActionTooltipsOnly();
     this.syncSidebarCollapseButtonState();
     this.syncPinButtonState();
+    this.syncStartupButtonState();
     this.qlBtnEl.toggleClass("is-active", this.quickLookOpen);
   }
 
@@ -1838,7 +2064,7 @@ export class FolderBoardView extends ItemView {
   }
 
   private getFlowWindowKey(cardModel: BoardCardModel): string {
-    return cardModel.isRootCard ? "__root__" : cardModel.folderPath;
+    return this.getCardOrderKey(cardModel);
   }
 
   // [ID 6.5.47] Flow 모드 카드 1열 꽉 찬 최대 행 수 정밀 산출
@@ -2157,12 +2383,14 @@ export class FolderBoardView extends ItemView {
       cls:
         "fb-card" +
         (cardModel.isRootCard ? " is-root-card" : "") +
+        (cardModel.isRecentCard ? " is-recent-card" : "") +
         (cardModel.isRootCard && cardIdx > 0 ? " is-root-moved" : "") +
         (cardModel.isCollapsedSection ? " is-section-collapsed" : "") +
         (isFocusedCard ? " is-focused-card" : "") +
         (isCarryCard ? " is-carry-target" : ""),
       attr: {
-        "data-drop-folder": cardModel.folderPath,
+        // [ID 6.5.79] 최근 파일 카드는 가상 카드이므로 data-drop-folder를 부여하지 않아 드래그 드롭을 원천 차단함
+        ...(!cardModel.isRecentCard ? { "data-drop-folder": cardModel.folderPath } : {}),
         "data-order-key": cardKey,
         "data-card-index": String(cardIdx),
         ...(isScrollableWindow ? { "data-windowed": "true" } : {})
@@ -2309,6 +2537,59 @@ export class FolderBoardView extends ItemView {
           this.scrollFocusedIntoView();
         });
       }
+    } else if (cardModel.isRecentCard) {
+      // [ID 6.5.79] 최근 수정 파일 가상 카드 헤더 -> 시계 아이콘·개수·순서 드래그·Flow 접기 지원, 폴더 진입/우클릭 메뉴 제외
+      const isHeaderFocused = isFocusedCard && this.focusedItemKey === CARD_HEADER_KEY;
+      const headerEl = cardEl.createDiv({
+        cls: "fb-card-header" + (isHeaderFocused ? " is-header-focused" : "")
+      });
+      const titleWrap = headerEl.createDiv({ cls: "fb-card-title-wrap" });
+
+      if (isFlowMode) {
+        const sectionCaret = titleWrap.createSpan({
+          cls: "tree-item-icon collapse-icon fb-section-caret" + (cardModel.isCollapsedSection ? " is-collapsed" : "")
+        });
+        setIcon(sectionCaret, "chevron-down");
+        sectionCaret.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this.focusedCardIndex = cardIdx;
+          this.focusedItemKey = CARD_HEADER_KEY;
+          this.toggleFlowSectionInPlace(cardIdx, RECENT_CARD_ORDER_KEY);
+        });
+      }
+
+      const iconEl = titleWrap.createSpan({ cls: "fb-native-icon" });
+      setIcon(iconEl, this.pickAvailableIcon(["clock", "history"]));
+      titleWrap.createSpan({ cls: "fb-card-title", text: cardModel.title });
+
+      if (isFlowMode) {
+        headerEl.createDiv({ cls: "fb-section-rule" });
+      }
+
+      const metaEl = headerEl.createDiv({ cls: "fb-card-meta" });
+      metaEl.createSpan({
+        cls: "fb-count",
+        text: this.formatFlowCountLabel(cardModel, isScrollableWindow)
+      });
+
+      headerEl.setAttr("draggable", "true");
+      headerEl.addEventListener("dragstart", (e) =>
+        this.handleCardDragStart(e, RECENT_CARD_ORDER_KEY, cardModel.title)
+      );
+
+      headerEl.addEventListener("click", () => {
+        this.selectedPaths.clear();
+        this.selectionAnchorIndex = null;
+        this.focusedCardIndex = cardIdx;
+        this.focusedItemKey = CARD_HEADER_KEY;
+        if (isFlowMode) {
+          this.toggleFlowSectionInPlace(cardIdx, RECENT_CARD_ORDER_KEY);
+          return;
+        }
+        this.syncFocusAndSelectionDOM();
+        this.renderSelectionBar();
+        this.scrollFocusedIntoView();
+      });
     } else {
       const isHeaderFocused = isFocusedCard && this.focusedItemKey === CARD_HEADER_KEY;
       const headerEl = cardEl.createDiv({
@@ -3326,15 +3607,16 @@ export class FolderBoardView extends ItemView {
       return [...this.selectedPaths];
     }
     const curCard = this.renderedCards[this.focusedCardIndex];
-    if (this.focusedItemKey === CARD_HEADER_KEY && curCard && !curCard.isRootCard) {
+    if (this.focusedItemKey === CARD_HEADER_KEY && curCard && !curCard.isRootCard && !curCard.isRecentCard) {
       return [curCard.folderPath];
     }
     if (this.focusedItemKey?.startsWith("folder:")) {
       const p = normalizeFolderStr(this.focusedItemKey.slice(7));
       return p ? [p] : [];
     }
-    if (this.focusedItemKey?.startsWith("file:")) {
-      const f = getFileByPath(this.app, this.focusedItemKey.slice(5));
+    const filePath = extractFilePathFromKey(this.focusedItemKey);
+    if (filePath) {
+      const f = getFileByPath(this.app, filePath);
       return f ? [f.path] : [];
     }
     return [];
@@ -3350,6 +3632,7 @@ export class FolderBoardView extends ItemView {
   }
 
   private getValidFolderTargetsInCard(card: BoardCardModel): Array<{ path: string; pos: number }> {
+    if (card.isRecentCard) return [];
     const targets: Array<{ path: string; pos: number }> = [];
     if (!this.isInvalidDropDest(card.folderPath, this.carryPaths)) {
       targets.push({ path: card.folderPath, pos: -1 });
@@ -3409,7 +3692,9 @@ export class FolderBoardView extends ItemView {
         const total = this.renderedCards.length;
         for (let step = 1; step <= total; step++) {
           const candidateIdx = (this.carryCardIndex + delta * step + total) % total;
-          const candidatePath = this.renderedCards[candidateIdx].folderPath;
+          const candidateCard = this.renderedCards[candidateIdx];
+          if (candidateCard.isRecentCard) continue;
+          const candidatePath = candidateCard.folderPath;
           if (!this.isInvalidDropDest(candidatePath, this.carryPaths)) {
             this.carryCardIndex = candidateIdx;
             this.carryTargetFolderPath = candidatePath;
@@ -3685,9 +3970,11 @@ export class FolderBoardView extends ItemView {
     let titleEl: HTMLElement | null = null;
     let isCardHeader = false;
 
-    // 1) 카드 내부 행(.fb-row) 우선 탐색
+    // 1) 카드 내부 행(.fb-row) 우선 탐색 (최근 파일 카드와 중복 표시 시 현재 포커스 카드를 우선)
     const rows = Array.from(this.gridEl.querySelectorAll<HTMLElement>(".fb-row"));
-    const matchedRow = rows.find((el) => el.dataset.path === targetPath);
+    const matchedRow =
+      rows.find((el) => Number(el.dataset.cardIndex) === this.focusedCardIndex && el.dataset.path === targetPath) ??
+      rows.find((el) => el.dataset.path === targetPath);
     if (matchedRow) {
       hostEl = matchedRow;
       titleEl = matchedRow.querySelector<HTMLElement>(".tree-item-inner");
@@ -3845,14 +4132,15 @@ export class FolderBoardView extends ItemView {
   // =========================================================
   private getFocusedAbstractTarget(): TAbstractFile | null {
     const curCard = this.renderedCards[this.focusedCardIndex];
-    if (this.focusedItemKey === CARD_HEADER_KEY && curCard && !curCard.isRootCard) {
+    if (this.focusedItemKey === CARD_HEADER_KEY && curCard && !curCard.isRootCard && !curCard.isRecentCard) {
       return getFolderByPath(this.app, curCard.folderPath);
     }
     if (this.focusedItemKey?.startsWith("folder:")) {
       return getFolderByPath(this.app, this.focusedItemKey.slice(7));
     }
-    if (this.focusedItemKey?.startsWith("file:")) {
-      return getFileByPath(this.app, this.focusedItemKey.slice(5));
+    const filePath = extractFilePathFromKey(this.focusedItemKey);
+    if (filePath) {
+      return getFileByPath(this.app, filePath);
     }
     return null;
   }
@@ -3961,6 +4249,8 @@ export class FolderBoardView extends ItemView {
 
   private async pasteClipboardToFocusedFolder(): Promise<void> {
     if (this.clipboardPaths.length === 0 || !this.clipboardMode) return;
+    // [ID 6.5.79] 최근 파일 가상 카드에는 붙여넣기/잘라내기 이동을 차단해 오동작 방지
+    if (this.renderedCards[this.focusedCardIndex]?.isRecentCard) return;
     const mode = this.clipboardMode;
     const paths = [...this.clipboardPaths];
     const destFolderPath = this.getFocusedTargetFolderPath();
@@ -4046,13 +4336,20 @@ export class FolderBoardView extends ItemView {
 
     const isFlowMode = this.plugin.settings.gridCols === "flow";
     const q = this.searchQuery.trim().toLowerCase();
-    const isCollapsed = isFlowMode && !cardModel.isRootCard && !q && this.plugin.isFlowSectionCollapsed(cardModel.folderPath);
+    const sectionKey = this.getCardOrderKey(cardModel);
+    const isCollapsed = isFlowMode && !cardModel.isRootCard && !q && this.plugin.isFlowSectionCollapsed(sectionKey);
     cardModel.isCollapsedSection = isCollapsed;
 
-    const folder = getFolderByPath(this.app, cardModel.folderPath);
     const nextItems: CardTreeItem[] = [];
-    if (folder && !isCollapsed) {
-      this.collectCardTreeItems(folder, 0, nextItems, !cardModel.isRootCard);
+    if (cardModel.isRecentCard) {
+      if (!isCollapsed) {
+        nextItems.push(...this.collectRecentFileItems(q));
+      }
+    } else {
+      const folder = getFolderByPath(this.app, cardModel.folderPath);
+      if (folder && !isCollapsed) {
+        this.collectCardTreeItems(folder, 0, nextItems, !cardModel.isRootCard);
+      }
     }
     cardModel.items = nextItems;
 
@@ -4063,7 +4360,7 @@ export class FolderBoardView extends ItemView {
 
     cardEl.toggleClass("is-section-collapsed", isCollapsed);
     cardEl.querySelector(".fb-section-caret")?.toggleClass("is-collapsed", isCollapsed);
-    if (!cardModel.isRootCard) {
+    if (!cardModel.isRootCard && !cardModel.isRecentCard) {
       const hdrIcon = cardEl.querySelector<HTMLElement>(".fb-card-header .fb-native-icon");
       const hdrTitle = cardEl.querySelector<HTMLElement>(".fb-card-header .fb-card-title");
       if (hdrIcon && hdrTitle) {
@@ -4138,15 +4435,16 @@ export class FolderBoardView extends ItemView {
     const isFlowMode = this.plugin.settings.gridCols === "flow";
     const curCard = this.renderedCards[this.focusedCardIndex];
 
-    // 1) 직속 영역(루트 카드) 포커스 시: 현재 보드 전체 일괄 접기/펼치기 (카드 헤더 유지한 채 본문만 패치)
-    if (!curCard || curCard.isRootCard) {
+    // 1) 직속 영역(루트 카드) 또는 최근 파일 카드 포커스 시: 현재 보드 전체 일괄 접기/펼치기 (카드 헤더 유지한 채 본문만 패치)
+    if (!curCard || curCard.isRootCard || curCard.isRecentCard) {
       const folderPaths: string[] = [];
       const sectionPaths: string[] = [];
       const prevCollapsedIdx = new Set<number>();
       this.renderedCards.forEach((card, idx) => {
         if (card.isRootCard) return;
-        sectionPaths.push(card.folderPath);
+        sectionPaths.push(this.getCardOrderKey(card));
         if (card.isCollapsedSection) prevCollapsedIdx.add(idx);
+        if (card.isRecentCard) return;
         const folder = getFolderByPath(this.app, card.folderPath);
         if (folder) collectAllSubfolders(folder, folderPaths);
       });
@@ -4224,6 +4522,7 @@ export class FolderBoardView extends ItemView {
 
   private triageToCardByIndex(cardIdx: number): void {
     if (cardIdx < 0 || cardIdx >= this.renderedCards.length) return;
+    if (this.renderedCards[cardIdx]?.isRecentCard) return;
     const sources = this.resolveCarrySourcePaths();
     if (sources.length === 0) return;
     const targetPath = this.renderedCards[cardIdx].folderPath;
@@ -4395,6 +4694,9 @@ export class FolderBoardView extends ItemView {
 
     const orderedKeys: string[] = [];
     if (hasRootFiles) orderedKeys.push(ROOT_CARD_ORDER_KEY);
+    if (!parentPath && this.plugin.settings.showRecentFilesCard) {
+      orderedKeys.push(RECENT_CARD_ORDER_KEY);
+    }
     for (const f of childFolders) {
       orderedKeys.push(normalizeFolderRef(f));
     }
@@ -4871,7 +5173,7 @@ export class FolderBoardView extends ItemView {
       if (!cardEl) continue;
       const cardIdx = Number(cardEl.dataset.cardIndex);
       const card = this.renderedCards[cardIdx];
-      if (!card) continue;
+      if (!card || card.isRecentCard) continue;
       const folderPath = normalizeFolderStr(card.folderPath);
       if (this.isInvalidDropDest(folderPath, this.carryPaths)) continue;
       if (excludeFolderPath !== null && folderPath === excludeFolderPath) continue;
@@ -5384,7 +5686,7 @@ export class FolderBoardView extends ItemView {
         card &&
         !card.isRootCard
       ) {
-        this.toggleFlowSectionInPlace(this.focusedCardIndex, card.folderPath);
+        this.toggleFlowSectionInPlace(this.focusedCardIndex, this.getCardOrderKey(card));
         return;
       }
       if (item?.type === "folder") {
@@ -5409,11 +5711,11 @@ export class FolderBoardView extends ItemView {
       e.preventDefault();
       e.stopPropagation();
       const { card, item } = this.findFocusedCardAndIndex();
-      if (this.focusedItemKey === CARD_HEADER_KEY && card && !card.isRootCard) {
+      if (this.focusedItemKey === CARD_HEADER_KEY && card && !card.isRootCard && !card.isRecentCard) {
         this.navigateToFolder(card.folderPath);
         return;
       }
-      if (e.shiftKey && card && !card.isRootCard) {
+      if (e.shiftKey && card && !card.isRootCard && !card.isRecentCard) {
         this.navigateToFolder(card.folderPath);
         return;
       }
@@ -5422,7 +5724,7 @@ export class FolderBoardView extends ItemView {
       } else if (item?.type === "file") {
         const file = getFileByPath(this.app, item.path);
         if (file) void this.openFile(file, meta);
-      } else if (card && !card.isRootCard) {
+      } else if (card && !card.isRootCard && !card.isRecentCard) {
         this.navigateToFolder(card.folderPath);
       }
       return;

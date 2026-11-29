@@ -1,6 +1,6 @@
 // [ID 6.6] Folder Board 옵시디언 플러그인 엔트리포인트
 // -> ItemView 등록, 리본/커맨드, 설정 탭, 영속 펼침·접힘 상태 및 사용자 지정 폴더 순서를 관리함.
-import { Command, Plugin, WorkspaceLeaf, WorkspaceSidedock, setIcon } from "obsidian";
+import { Command, Plugin, TFile, WorkspaceLeaf, WorkspaceSidedock, setIcon } from "obsidian";
 import { FolderBoardView, VIEW_TYPE_FOLDER_BOARD } from "./board-view";
 import { i18n, isKoreanLocale, setLanguageMode } from "./i18n";
 import { FolderBoardSettingTab } from "./settings";
@@ -23,6 +23,7 @@ export default class FolderBoardPlugin extends Plugin {
   private leftSidebarCollapsedByBoard = false;
   private lastBoardVisible = false;
   private sidebarSyncRaf: number | null = null;
+  private startupTimer: number | null = null;
 
   async onload(): Promise<void> {
     await this.loadSettings();
@@ -55,10 +56,15 @@ export default class FolderBoardPlugin extends Plugin {
     this.addSettingTab(new FolderBoardSettingTab(this.app, this));
 
     // [ID 6.6.11] 좌측 기본 파일 탐색기 상단 툴바 + 일반 노트 헤더(← → 옆) 복귀 버튼 주입
+    // [ID 6.6.18] 옵시디언 실제 시작(!layoutReady) 시점에만 시작 페이지 자동 실행 (설정창에서 플러그인 껐다 켤 때는 미실행)
+    const isAppStartup = !this.app.workspace.layoutReady;
     this.app.workspace.onLayoutReady(() => {
       this.injectFileExplorerLaunchButtons();
       this.syncLeafReturnButtons();
       this.scheduleLeftSidebarSync();
+      if (isAppStartup) {
+        this.scheduleStartupPage();
+      }
     });
     this.registerEvent(
       this.app.workspace.on("layout-change", () => {
@@ -78,6 +84,79 @@ export default class FolderBoardPlugin extends Plugin {
         this.syncLeafReturnButtons();
       })
     );
+    // [ID 6.6.18] 시작 노트로 지정된 파일의 이름/폴더가 변경되면 설정 경로도 자동 동기화
+    this.registerEvent(
+      this.app.vault.on("rename", (file, oldPath) => {
+        if (file instanceof TFile && this.settings.startupNotePath && this.settings.startupNotePath === oldPath) {
+          this.settings.startupNotePath = file.path;
+          void this.saveSettings();
+          this.syncOpenBoardStartupState();
+        }
+      })
+    );
+  }
+
+  // [ID 6.6.18] 옵시디언 시작 시 지정 화면 자동 열기 (기존 탭 유지, 타 플러그인 로딩 지연 방어)
+  // -> onLayoutReady 직후 짧은 지연(160ms)을 두어 캘린더 메모 등 타 플러그인 명령어가 모두 등록된 뒤 안전하게 실행함.
+  private scheduleStartupPage(): void {
+    if (this.settings.startupPageMode === "none") return;
+    if (this.startupTimer !== null) {
+      window.clearTimeout(this.startupTimer);
+    }
+    this.startupTimer = window.setTimeout(() => {
+      this.startupTimer = null;
+      void this.applyStartupPage();
+    }, 160);
+  }
+
+  private async applyStartupPage(): Promise<void> {
+    const mode = this.settings.startupPageMode;
+    if (mode === "none") return;
+
+    if (mode === "folder-board") {
+      await this.activateBoardView();
+      return;
+    }
+
+    if (mode === "note") {
+      const targetPath = (this.settings.startupNotePath || "").trim();
+      if (!targetPath) return;
+      const abstractFile = this.app.vault.getAbstractFileByPath(targetPath);
+      if (!(abstractFile instanceof TFile)) return;
+
+      let existingLeaf: WorkspaceLeaf | null = null;
+      this.app.workspace.iterateAllLeaves((leaf) => {
+        if (existingLeaf) return;
+        if (leaf.getRoot() !== this.app.workspace.rootSplit) return;
+        const leafFile = (leaf.view as { file?: TFile | null } | undefined)?.file;
+        if (leafFile?.path === abstractFile.path) {
+          existingLeaf = leaf;
+        }
+      });
+
+      if (existingLeaf) {
+        this.app.workspace.setActiveLeaf(existingLeaf, { focus: true });
+      } else {
+        const newLeaf = this.app.workspace.getLeaf("tab");
+        await newLeaf.openFile(abstractFile, { active: true });
+      }
+      return;
+    }
+
+    if (mode === "command") {
+      const cmdId = (this.settings.startupCommandId || "").trim();
+      if (!cmdId) return;
+      try {
+        const cmds = (
+          this.app as unknown as {
+            commands?: { executeCommandById?: (id: string) => boolean };
+          }
+        ).commands;
+        cmds?.executeCommandById?.(cmdId);
+      } catch {
+        // 대상 플러그인이 꺼져 있거나 삭제된 경우 조용히 무시
+      }
+    }
   }
 
   // [ID 6.6.13] Folder Board 가시성 기준 좌측 사이드바 스마트 자동 접힘·복원
@@ -317,6 +396,10 @@ export default class FolderBoardPlugin extends Plugin {
   }
 
   onunload(): void {
+    if (this.startupTimer !== null) {
+      window.clearTimeout(this.startupTimer);
+      this.startupTimer = null;
+    }
     if (this.sidebarSyncRaf !== null) {
       window.cancelAnimationFrame(this.sidebarSyncRaf);
       this.sidebarSyncRaf = null;
@@ -373,6 +456,14 @@ export default class FolderBoardPlugin extends Plugin {
       leaf.setPinned(pinned);
       if (leaf.view instanceof FolderBoardView) {
         leaf.view.syncPinButtonState();
+      }
+    }
+  }
+
+  syncOpenBoardStartupState(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FOLDER_BOARD)) {
+      if (leaf.view instanceof FolderBoardView) {
+        leaf.view.syncStartupButtonState();
       }
     }
   }
@@ -511,6 +602,32 @@ export default class FolderBoardPlugin extends Plugin {
     }
     if (typeof this.settings.showReturnButtonInNoteHeader !== "boolean") {
       this.settings.showReturnButtonInNoteHeader = DEFAULT_SETTINGS.showReturnButtonInNoteHeader;
+    }
+    if (
+      this.settings.startupPageMode !== "none" &&
+      this.settings.startupPageMode !== "folder-board" &&
+      this.settings.startupPageMode !== "note" &&
+      this.settings.startupPageMode !== "command"
+    ) {
+      this.settings.startupPageMode = DEFAULT_SETTINGS.startupPageMode;
+    }
+    if (typeof this.settings.startupNotePath !== "string") {
+      this.settings.startupNotePath = DEFAULT_SETTINGS.startupNotePath;
+    }
+    if (typeof this.settings.startupCommandId !== "string") {
+      this.settings.startupCommandId = DEFAULT_SETTINGS.startupCommandId;
+    }
+    if (typeof this.settings.showRecentFilesCard !== "boolean") {
+      this.settings.showRecentFilesCard = DEFAULT_SETTINGS.showRecentFilesCard;
+    }
+    if (
+      typeof this.settings.recentFilesCount !== "number" ||
+      !Number.isFinite(this.settings.recentFilesCount) ||
+      this.settings.recentFilesCount < 1
+    ) {
+      this.settings.recentFilesCount = DEFAULT_SETTINGS.recentFilesCount;
+    } else {
+      this.settings.recentFilesCount = Math.max(1, Math.min(50, Math.round(this.settings.recentFilesCount)));
     }
     this.expandedSet = new Set(this.settings.expandedFolders || []);
     this.collapsedFlowSet = new Set(this.settings.collapsedFlowSections || []);

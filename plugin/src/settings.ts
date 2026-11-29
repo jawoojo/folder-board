@@ -1,10 +1,78 @@
 // [ID 6.4] Folder Board 플러그인 설정 탭 (한/영 i18n 즉시 전환 지원)
 // -> 언어, 커맨드 별칭, 레이아웃(Flow/Vertical/Horizontal), 정렬, 열기 방식, 탭 고정, 좌측 패널 자동 접기, 단축키 안내를 관리함.
-import { App, PluginSettingTab, Setting } from "obsidian";
+import { App, Command, FuzzySuggestModal, PluginSettingTab, Setting, TFile } from "obsidian";
 import { i18n } from "./i18n";
 import type FolderBoardPlugin from "./main";
 import { renderShortcutsGrid } from "./shortcuts";
-import type { LanguageMode, LayoutColumns, OpenBehavior, SortMode, VerticalEdgeBehavior } from "./types";
+import type {
+  LanguageMode,
+  LayoutColumns,
+  OpenBehavior,
+  SortMode,
+  StartupPageMode,
+  VerticalEdgeBehavior
+} from "./types";
+
+interface ObsidianCommandsInternal {
+  commands?: Record<string, Command>;
+  listCommands?: () => Command[];
+}
+
+// [ID 6.4.7] 시작 페이지용 볼트 노트 퍼지 검색 모달
+// -> 경로를 직접 타이핑하지 않고 한글·영문 검색으로 원하는 노트/캔버스를 즉시 지정함.
+export class StartupNoteSuggestModal extends FuzzySuggestModal<TFile> {
+  private onSelect: (file: TFile) => void;
+
+  constructor(app: App, onSelect: (file: TFile) => void) {
+    super(app);
+    this.onSelect = onSelect;
+    this.setPlaceholder(i18n.startupNoteModalPlaceholder());
+  }
+
+  getItems(): TFile[] {
+    return this.app.vault.getFiles().sort((a, b) => {
+      const aMd = a.extension === "md" ? 0 : 1;
+      const bMd = b.extension === "md" ? 0 : 1;
+      if (aMd !== bMd) return aMd - bMd;
+      return a.path.localeCompare(b.path, undefined, { numeric: true });
+    });
+  }
+
+  getItemText(file: TFile): string {
+    return file.path;
+  }
+
+  onChooseItem(file: TFile): void {
+    this.onSelect(file);
+  }
+}
+
+// [ID 6.4.8] 시작 페이지용 설치된 전체 커맨드 퍼지 검색 모달 (캘린더 메모 등 타 플러그인 명령어 지원)
+export class StartupCommandSuggestModal extends FuzzySuggestModal<Command> {
+  private onSelect: (cmd: Command) => void;
+
+  constructor(app: App, onSelect: (cmd: Command) => void) {
+    super(app);
+    this.onSelect = onSelect;
+    this.setPlaceholder(i18n.startupCmdModalPlaceholder());
+  }
+
+  getItems(): Command[] {
+    const cmds = (this.app as unknown as { commands?: ObsidianCommandsInternal }).commands;
+    const list = cmds?.listCommands ? cmds.listCommands() : Object.values(cmds?.commands ?? {});
+    return list
+      .filter((c) => Boolean(c?.id && c?.name))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  }
+
+  getItemText(cmd: Command): string {
+    return cmd.name;
+  }
+
+  onChooseItem(cmd: Command): void {
+    this.onSelect(cmd);
+  }
+}
 
 export class FolderBoardSettingTab extends PluginSettingTab {
   private plugin: FolderBoardPlugin;
@@ -125,6 +193,114 @@ export class FolderBoardSettingTab extends PluginSettingTab {
           this.plugin.syncLeafReturnButtons();
         })
       );
+
+    // [ID 6.4.9] 옵시디언 시작 시 자동으로 열 화면 설정 (기존 탭 유지, 폴더 보드·노트·타 플러그인 명령어 선택)
+    new Setting(containerEl)
+      .setName(i18n.settingStartupPageName())
+      .setDesc(i18n.settingStartupPageDesc())
+      .addDropdown((dd) =>
+        dd
+          .addOption("none", i18n.settingStartupOptNone())
+          .addOption("folder-board", i18n.settingStartupOptBoard())
+          .addOption("note", i18n.settingStartupOptNote())
+          .addOption("command", i18n.settingStartupOptCommand())
+          .setValue(this.plugin.settings.startupPageMode)
+          .onChange(async (value) => {
+            this.plugin.settings.startupPageMode = value as StartupPageMode;
+            await this.plugin.saveSettings();
+            this.plugin.syncOpenBoardStartupState();
+            this.display();
+          })
+      );
+
+    if (this.plugin.settings.startupPageMode === "note") {
+      const curNote = this.plugin.settings.startupNotePath;
+      const noteSetting = new Setting(containerEl)
+        .setName(i18n.settingStartupNoteName())
+        .setDesc(i18n.settingStartupNoteDesc(curNote))
+        .addButton((btn) =>
+          btn.setButtonText(i18n.settingStartupNoteChoose()).onClick(() => {
+            new StartupNoteSuggestModal(this.app, async (file) => {
+              this.plugin.settings.startupNotePath = file.path;
+              await this.plugin.saveSettings();
+              this.plugin.syncOpenBoardStartupState();
+              this.display();
+            }).open();
+          })
+        );
+      if (curNote) {
+        noteSetting.addButton((btn) =>
+          btn.setButtonText(i18n.settingStartupNoteClear()).onClick(async () => {
+            this.plugin.settings.startupNotePath = "";
+            await this.plugin.saveSettings();
+            this.plugin.syncOpenBoardStartupState();
+            this.display();
+          })
+        );
+      }
+    } else if (this.plugin.settings.startupPageMode === "command") {
+      const cmdId = this.plugin.settings.startupCommandId;
+      const cmds = (this.app as unknown as { commands?: ObsidianCommandsInternal }).commands;
+      const resolvedCmd = cmdId ? cmds?.commands?.[cmdId] : undefined;
+      const displayLabel = resolvedCmd?.name || cmdId;
+      const unavailable = Boolean(cmdId && !resolvedCmd);
+      const cmdSetting = new Setting(containerEl)
+        .setName(i18n.settingStartupCmdName())
+        .setDesc(i18n.settingStartupCmdDesc(displayLabel, unavailable))
+        .addButton((btn) =>
+          btn.setButtonText(i18n.settingStartupCmdChoose()).onClick(() => {
+            new StartupCommandSuggestModal(this.app, async (cmd) => {
+              this.plugin.settings.startupCommandId = cmd.id;
+              await this.plugin.saveSettings();
+              this.plugin.syncOpenBoardStartupState();
+              this.display();
+            }).open();
+          })
+        );
+      if (cmdId) {
+        cmdSetting.addButton((btn) =>
+          btn.setButtonText(i18n.settingStartupCmdClear()).onClick(async () => {
+            this.plugin.settings.startupCommandId = "";
+            await this.plugin.saveSettings();
+            this.plugin.syncOpenBoardStartupState();
+            this.display();
+          })
+        );
+      }
+    }
+
+    // [ID 6.4.10] 루트 보드 최근 수정 파일 카드 표시 토글 및 개수 선택 (5/10/15/20)
+    new Setting(containerEl)
+      .setName(i18n.settingRecentCardName())
+      .setDesc(i18n.settingRecentCardDesc())
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.showRecentFilesCard).onChange(async (value) => {
+          this.plugin.settings.showRecentFilesCard = value;
+          await this.plugin.saveSettings();
+          this.plugin.refreshOpenViews();
+          this.display();
+        })
+      );
+
+    if (this.plugin.settings.showRecentFilesCard) {
+      new Setting(containerEl)
+        .setName(i18n.settingRecentCountName())
+        .setDesc(i18n.settingRecentCountDesc())
+        .addDropdown((dd) =>
+          dd
+            .addOption("5", i18n.recentCountOption(5))
+            .addOption("10", i18n.recentCountOption(10))
+            .addOption("15", i18n.recentCountOption(15))
+            .addOption("20", i18n.recentCountOption(20))
+            .setValue(String(this.plugin.settings.recentFilesCount))
+            .onChange(async (value) => {
+              const parsed = Number(value);
+              this.plugin.settings.recentFilesCount = Number.isFinite(parsed) ? parsed : 15;
+              await this.plugin.saveSettings();
+              this.plugin.refreshOpenViews();
+            })
+        );
+    }
 
     new Setting(containerEl)
       .setName(i18n.settingEdgeBehaviorName())

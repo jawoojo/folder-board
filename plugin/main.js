@@ -25,7 +25,7 @@ module.exports = __toCommonJS(main_exports);
 var import_obsidian7 = require("obsidian");
 
 // src/board-view.ts
-var import_obsidian5 = require("obsidian");
+var import_obsidian6 = require("obsidian");
 
 // src/i18n.ts
 var import_obsidian = require("obsidian");
@@ -224,6 +224,40 @@ var i18n = {
     "\uAE00\uC4F0\uAE30 \uD654\uBA74 \uC88C\uCE21 \uC0C1\uB2E8(\u2190 \u2192 \uC606)\uC5D0 Folder Board\uB85C \uC989\uC2DC \uB3CC\uC544\uAC00\uB294 \uBC84\uD2BC\uC744 \uD45C\uC2DC\uD569\uB2C8\uB2E4. (\u2318/Ctrl+\uD074\uB9AD \uC2DC \uD574\uB2F9 \uB178\uD2B8\uC758 \uD3F4\uB354 \uC5F4\uAE30)",
     "Shows a 1-click return button next to \u2190 \u2192 in note headers to jump straight back to Folder Board. (\u2318/Ctrl+click opens the note's folder.)"
   ),
+  settingStartupPageName: () => tr("\uC635\uC2DC\uB514\uC5B8 \uC2DC\uC791 \uC2DC \uC790\uB3D9\uC73C\uB85C \uC5F4 \uD654\uBA74", "Startup page on launch"),
+  settingStartupPageDesc: () => tr(
+    "\uC635\uC2DC\uB514\uC5B8\uC744 \uCF24 \uB54C \uAE30\uC874\uC5D0 \uC5F4\uC5B4\uB454 \uD0ED\uC744 \uC720\uC9C0\uD55C \uCC44 \uC9C0\uC815\uD55C \uD654\uBA74\uC744 \uC790\uB3D9\uC73C\uB85C \uB744\uC6C1\uB2C8\uB2E4.",
+    "Automatically opens or focuses the chosen page when Obsidian launches, keeping existing tabs intact."
+  ),
+  settingStartupOptNone: () => tr("\uC0AC\uC6A9 \uC548 \uD568", "Off"),
+  settingStartupOptBoard: () => tr("\uD3F4\uB354 \uBCF4\uB4DC (Folder Board)", "Folder Board"),
+  settingStartupOptNote: () => tr("\uC9C0\uC815\uD55C \uB178\uD2B8", "Specific note"),
+  settingStartupOptCommand: () => tr("\uBA85\uB839\uC5B4 \uC2E4\uD589 (\uCE98\uB9B0\uB354 \uBA54\uBAA8 \uB4F1)", "Run command (e.g. Calendar Memo)"),
+  settingStartupNoteName: () => tr("\uC2DC\uC791 \uB178\uD2B8 \uC120\uD0DD", "Startup note"),
+  settingStartupNoteDesc: (path) => path ? tr(`\uD604\uC7AC \uC9C0\uC815: ${path}`, `Selected: ${path}`) : tr("\uC120\uD0DD\uB41C \uB178\uD2B8\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4. \uC624\uB978\uCABD \uBC84\uD2BC\uC73C\uB85C \uBCFC\uD2B8 \uB0B4 \uB178\uD2B8\uB97C \uC120\uD0DD\uD558\uC138\uC694.", "No note selected. Click Choose to pick a file."),
+  settingStartupNoteChoose: () => tr("\uB178\uD2B8 \uC120\uD0DD", "Choose"),
+  settingStartupNoteClear: () => tr("\uC9C0\uC6B0\uAE30", "Clear"),
+  startupNoteModalPlaceholder: () => tr("\uC2DC\uC791 \uD398\uC774\uC9C0\uB85C \uC5F4 \uB178\uD2B8\uB97C \uAC80\uC0C9\uD558\uC138\uC694...", "Search for a note to open on startup..."),
+  settingStartupCmdName: () => tr("\uC2DC\uC791 \uBA85\uB839\uC5B4 \uC120\uD0DD", "Startup command"),
+  settingStartupCmdDesc: (label, unavailable) => label ? unavailable ? tr(`\uD604\uC7AC \uC9C0\uC815: ${label} (\uD50C\uB7EC\uADF8\uC778\uC774 \uAEBC\uC838 \uC788\uAC70\uB098 \uCC3E\uC744 \uC218 \uC5C6\uC74C)`, `Selected: ${label} (plugin disabled or unavailable)`) : tr(`\uD604\uC7AC \uC9C0\uC815: ${label}`, `Selected: ${label}`) : tr("\uC120\uD0DD\uB41C \uBA85\uB839\uC5B4\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4. \uCE98\uB9B0\uB354 \uBA54\uBAA8 \uB4F1 \uC6D0\uD558\uB294 \uD50C\uB7EC\uADF8\uC778 \uBA85\uB839\uC5B4\uB97C \uC120\uD0DD\uD558\uC138\uC694.", "No command selected. Pick any command (e.g. Calendar Memo)."),
+  settingStartupCmdChoose: () => tr("\uBA85\uB839\uC5B4 \uC120\uD0DD", "Choose"),
+  settingStartupCmdClear: () => tr("\uC9C0\uC6B0\uAE30", "Clear"),
+  startupCmdModalPlaceholder: () => tr("\uC2DC\uC791 \uC2DC \uC2E4\uD589\uD560 \uBA85\uB839\uC5B4\uB97C \uAC80\uC0C9\uD558\uC138\uC694 (\uC608: \uCE98\uB9B0\uB354)...", "Search for a command to run on startup..."),
+  startupBtnAriaOff: () => tr("\uC2DC\uC791 \uD398\uC774\uC9C0: \uC0AC\uC6A9 \uC548 \uD568 (\uD074\uB9AD\uD558\uC5EC \uC9C0\uC815)", "Startup page: Off (click to configure)"),
+  startupBtnAriaBoard: () => tr("\uC2DC\uC791 \uD398\uC774\uC9C0: \uD3F4\uB354 \uBCF4\uB4DC (\uD074\uB9AD\uD558\uC5EC \uBCC0\uACBD)", "Startup page: Folder Board (click to change)"),
+  startupBtnAriaNote: (path) => path ? tr(`\uC2DC\uC791 \uD398\uC774\uC9C0: ${path} (\uD074\uB9AD\uD558\uC5EC \uBCC0\uACBD)`, `Startup page: ${path} (click to change)`) : tr("\uC2DC\uC791 \uD398\uC774\uC9C0: \uC9C0\uC815\uD55C \uB178\uD2B8 \uBBF8\uC120\uD0DD (\uD074\uB9AD\uD558\uC5EC \uC120\uD0DD)", "Startup page: No note selected (click to pick)"),
+  startupBtnAriaCommand: (label) => label ? tr(`\uC2DC\uC791 \uD398\uC774\uC9C0: ${label} (\uD074\uB9AD\uD558\uC5EC \uBCC0\uACBD)`, `Startup page: ${label} (click to change)`) : tr("\uC2DC\uC791 \uD398\uC774\uC9C0: \uBA85\uB839\uC5B4 \uBBF8\uC120\uD0DD (\uD074\uB9AD\uD558\uC5EC \uC120\uD0DD)", "Startup page: No command selected (click to pick)"),
+  startupMenuChooseNote: (path) => path ? tr(`\uC9C0\uC815\uD55C \uB178\uD2B8 (${path})...`, `Specific note (${path})...`) : tr("\uC9C0\uC815\uD55C \uB178\uD2B8 \uC120\uD0DD...", "Choose specific note..."),
+  startupMenuChooseCmd: (label) => label ? tr(`\uBA85\uB839\uC5B4 \uC2E4\uD589 (${label})...`, `Run command (${label})...`) : tr("\uBA85\uB839\uC5B4 \uC120\uD0DD (\uCE98\uB9B0\uB354 \uBA54\uBAA8 \uB4F1)...", "Choose command (e.g. Calendar Memo)..."),
+  recentFilesCardTitle: () => tr("\uCD5C\uADFC \uD30C\uC77C", "Recent files"),
+  settingRecentCardName: () => tr("\uCD5C\uADFC \uD30C\uC77C \uCE74\uB4DC \uD45C\uC2DC", "Show Recent files card"),
+  settingRecentCardDesc: () => tr(
+    "\uBCFC\uD2B8 \uCD5C\uC0C1\uC704 \uD654\uBA74\uC5D0\uC11C \uCD5C\uADFC \uC218\uC815\uD55C \uD30C\uC77C\uB4E4\uC744 \uBAA8\uC544 \uBCF4\uC5EC\uC8FC\uB294 \uCE74\uB4DC\uB97C \uD45C\uC2DC\uD569\uB2C8\uB2E4. (Flow \xB7 Vertical \xB7 Horizontal \uBAA8\uB450 \uC9C0\uC6D0)",
+    "Shows a virtual card of recently modified files at vault root across Flow, Vertical, and Horizontal modes."
+  ),
+  settingRecentCountName: () => tr("\uCD5C\uADFC \uD30C\uC77C \uD45C\uC2DC \uAC1C\uC218", "Recent files count"),
+  settingRecentCountDesc: () => tr("\uCD5C\uADFC \uD30C\uC77C \uCE74\uB4DC\uC5D0 \uD45C\uC2DC\uD560 \uCD5C\uB300 \uD30C\uC77C \uAC1C\uC218\uC785\uB2C8\uB2E4.", "Maximum number of recently modified files shown in the card."),
+  recentCountOption: (n) => tr(`${n}\uAC1C`, `${n} files`),
   settingEdgeBehaviorName: () => tr("\uCE74\uB4DC \uC0C1\uD558 \uB05D\uC5D0\uC11C \u2191/\u2193 \uB3D9\uC791", "\u2191/\u2193 behavior at card top/bottom edge"),
   settingEdgeBehaviorDesc: () => tr(
     "\uC801\uC751\uD615: \uAC19\uC740 \uC5F4\uC758 \uC704/\uC544\uB798 \uCE74\uB4DC\xB7\uC139\uC158\uC73C\uB85C \uC790\uC5F0\uC2A4\uB7FD\uAC8C \uC5F0\uACB0 / \uC21C\uD658: \uD56D\uC0C1 \uD604\uC7AC \uCE74\uB4DC \uB0B4\uBD80 \uC21C\uD658",
@@ -300,6 +334,9 @@ var NamePromptModal = class extends import_obsidian2.Modal {
     this.contentEl.empty();
   }
 };
+
+// src/settings.ts
+var import_obsidian4 = require("obsidian");
 
 // src/shortcuts.ts
 var import_obsidian3 = require("obsidian");
@@ -417,8 +454,207 @@ var ShortcutHelpModal = class extends import_obsidian3.Modal {
   }
 };
 
+// src/settings.ts
+var StartupNoteSuggestModal = class extends import_obsidian4.FuzzySuggestModal {
+  constructor(app, onSelect) {
+    super(app);
+    this.onSelect = onSelect;
+    this.setPlaceholder(i18n.startupNoteModalPlaceholder());
+  }
+  getItems() {
+    return this.app.vault.getFiles().sort((a, b) => {
+      const aMd = a.extension === "md" ? 0 : 1;
+      const bMd = b.extension === "md" ? 0 : 1;
+      if (aMd !== bMd) return aMd - bMd;
+      return a.path.localeCompare(b.path, void 0, { numeric: true });
+    });
+  }
+  getItemText(file) {
+    return file.path;
+  }
+  onChooseItem(file) {
+    this.onSelect(file);
+  }
+};
+var StartupCommandSuggestModal = class extends import_obsidian4.FuzzySuggestModal {
+  constructor(app, onSelect) {
+    super(app);
+    this.onSelect = onSelect;
+    this.setPlaceholder(i18n.startupCmdModalPlaceholder());
+  }
+  getItems() {
+    const cmds = this.app.commands;
+    const list = cmds?.listCommands ? cmds.listCommands() : Object.values(cmds?.commands ?? {});
+    return list.filter((c) => Boolean(c?.id && c?.name)).sort((a, b) => a.name.localeCompare(b.name, void 0, { numeric: true }));
+  }
+  getItemText(cmd) {
+    return cmd.name;
+  }
+  onChooseItem(cmd) {
+    this.onSelect(cmd);
+  }
+};
+var FolderBoardSettingTab = class extends import_obsidian4.PluginSettingTab {
+  constructor(app, plugin) {
+    super(app, plugin);
+    this.plugin = plugin;
+  }
+  display() {
+    const { containerEl } = this;
+    containerEl.empty();
+    new import_obsidian4.Setting(containerEl).setName(i18n.settingLanguageName()).setDesc(i18n.settingLanguageDesc()).addDropdown(
+      (dd) => dd.addOption("auto", i18n.settingLanguageAuto()).addOption("en", i18n.settingLanguageEn()).addOption("ko", i18n.settingLanguageKo()).setValue(this.plugin.settings.languageMode).onChange(async (value) => {
+        await this.plugin.setLanguageModeSetting(value);
+        this.display();
+      })
+    );
+    new import_obsidian4.Setting(containerEl).setName(i18n.settingCmdAliasName()).setDesc(i18n.settingCmdAliasDesc()).addText(
+      (text) => text.setPlaceholder(i18n.settingCmdAliasPlaceholder()).setValue(this.plugin.settings.openCommandAlias).onChange(async (value) => {
+        this.plugin.settings.openCommandAlias = value;
+        this.plugin.syncCommandNames();
+        await this.plugin.saveSettings();
+      })
+    );
+    new import_obsidian4.Setting(containerEl).setName(i18n.settingLayoutName()).setDesc(i18n.settingLayoutDesc()).addDropdown(
+      (dd) => dd.addOption("flow", i18n.settingLayoutFlow()).addOption("vertical", i18n.settingLayoutVertical()).addOption("horizontal", i18n.settingLayoutHorizontal()).setValue(this.plugin.settings.gridCols).onChange(async (value) => {
+        this.plugin.settings.gridCols = value;
+        await this.plugin.saveSettings();
+        this.plugin.refreshOpenViews();
+      })
+    );
+    new import_obsidian4.Setting(containerEl).setName(i18n.settingSortName()).addDropdown(
+      (dd) => dd.addOption("name", i18n.settingSortOptName()).addOption("mtime", i18n.settingSortOptMtime()).setValue(this.plugin.settings.sortBy).onChange(async (value) => {
+        this.plugin.settings.sortBy = value;
+        await this.plugin.saveSettings();
+        this.plugin.refreshOpenViews();
+      })
+    );
+    new import_obsidian4.Setting(containerEl).setName(i18n.settingOpenBehaviorName()).addDropdown(
+      (dd) => dd.addOption("same-tab", i18n.settingOpenSameTab()).addOption("new-tab", i18n.settingOpenNewTab()).setValue(this.plugin.settings.openBehavior).onChange(async (value) => {
+        this.plugin.settings.openBehavior = value;
+        await this.plugin.saveSettings();
+      })
+    );
+    new import_obsidian4.Setting(containerEl).setName(i18n.settingAutoPinName()).setDesc(i18n.settingAutoPinDesc()).addToggle(
+      (toggle) => toggle.setValue(this.plugin.settings.autoPinTab).onChange(async (value) => {
+        this.plugin.settings.autoPinTab = value;
+        await this.plugin.saveSettings();
+        this.plugin.syncOpenBoardPinState(value);
+      })
+    );
+    new import_obsidian4.Setting(containerEl).setName(i18n.settingAutoCollapseName()).setDesc(i18n.settingAutoCollapseDesc()).addToggle(
+      (toggle) => toggle.setValue(this.plugin.settings.autoCollapseLeftSidebar).onChange(async (value) => {
+        await this.plugin.setAutoCollapseLeftSidebar(value);
+      })
+    );
+    new import_obsidian4.Setting(containerEl).setName(i18n.settingNoteHeaderReturnName()).setDesc(i18n.settingNoteHeaderReturnDesc()).addToggle(
+      (toggle) => toggle.setValue(this.plugin.settings.showReturnButtonInNoteHeader).onChange(async (value) => {
+        this.plugin.settings.showReturnButtonInNoteHeader = value;
+        await this.plugin.saveSettings();
+        this.plugin.syncLeafReturnButtons();
+      })
+    );
+    new import_obsidian4.Setting(containerEl).setName(i18n.settingStartupPageName()).setDesc(i18n.settingStartupPageDesc()).addDropdown(
+      (dd) => dd.addOption("none", i18n.settingStartupOptNone()).addOption("folder-board", i18n.settingStartupOptBoard()).addOption("note", i18n.settingStartupOptNote()).addOption("command", i18n.settingStartupOptCommand()).setValue(this.plugin.settings.startupPageMode).onChange(async (value) => {
+        this.plugin.settings.startupPageMode = value;
+        await this.plugin.saveSettings();
+        this.plugin.syncOpenBoardStartupState();
+        this.display();
+      })
+    );
+    if (this.plugin.settings.startupPageMode === "note") {
+      const curNote = this.plugin.settings.startupNotePath;
+      const noteSetting = new import_obsidian4.Setting(containerEl).setName(i18n.settingStartupNoteName()).setDesc(i18n.settingStartupNoteDesc(curNote)).addButton(
+        (btn) => btn.setButtonText(i18n.settingStartupNoteChoose()).onClick(() => {
+          new StartupNoteSuggestModal(this.app, async (file) => {
+            this.plugin.settings.startupNotePath = file.path;
+            await this.plugin.saveSettings();
+            this.plugin.syncOpenBoardStartupState();
+            this.display();
+          }).open();
+        })
+      );
+      if (curNote) {
+        noteSetting.addButton(
+          (btn) => btn.setButtonText(i18n.settingStartupNoteClear()).onClick(async () => {
+            this.plugin.settings.startupNotePath = "";
+            await this.plugin.saveSettings();
+            this.plugin.syncOpenBoardStartupState();
+            this.display();
+          })
+        );
+      }
+    } else if (this.plugin.settings.startupPageMode === "command") {
+      const cmdId = this.plugin.settings.startupCommandId;
+      const cmds = this.app.commands;
+      const resolvedCmd = cmdId ? cmds?.commands?.[cmdId] : void 0;
+      const displayLabel = resolvedCmd?.name || cmdId;
+      const unavailable = Boolean(cmdId && !resolvedCmd);
+      const cmdSetting = new import_obsidian4.Setting(containerEl).setName(i18n.settingStartupCmdName()).setDesc(i18n.settingStartupCmdDesc(displayLabel, unavailable)).addButton(
+        (btn) => btn.setButtonText(i18n.settingStartupCmdChoose()).onClick(() => {
+          new StartupCommandSuggestModal(this.app, async (cmd) => {
+            this.plugin.settings.startupCommandId = cmd.id;
+            await this.plugin.saveSettings();
+            this.plugin.syncOpenBoardStartupState();
+            this.display();
+          }).open();
+        })
+      );
+      if (cmdId) {
+        cmdSetting.addButton(
+          (btn) => btn.setButtonText(i18n.settingStartupCmdClear()).onClick(async () => {
+            this.plugin.settings.startupCommandId = "";
+            await this.plugin.saveSettings();
+            this.plugin.syncOpenBoardStartupState();
+            this.display();
+          })
+        );
+      }
+    }
+    new import_obsidian4.Setting(containerEl).setName(i18n.settingRecentCardName()).setDesc(i18n.settingRecentCardDesc()).addToggle(
+      (toggle) => toggle.setValue(this.plugin.settings.showRecentFilesCard).onChange(async (value) => {
+        this.plugin.settings.showRecentFilesCard = value;
+        await this.plugin.saveSettings();
+        this.plugin.refreshOpenViews();
+        this.display();
+      })
+    );
+    if (this.plugin.settings.showRecentFilesCard) {
+      new import_obsidian4.Setting(containerEl).setName(i18n.settingRecentCountName()).setDesc(i18n.settingRecentCountDesc()).addDropdown(
+        (dd) => dd.addOption("5", i18n.recentCountOption(5)).addOption("10", i18n.recentCountOption(10)).addOption("15", i18n.recentCountOption(15)).addOption("20", i18n.recentCountOption(20)).setValue(String(this.plugin.settings.recentFilesCount)).onChange(async (value) => {
+          const parsed = Number(value);
+          this.plugin.settings.recentFilesCount = Number.isFinite(parsed) ? parsed : 15;
+          await this.plugin.saveSettings();
+          this.plugin.refreshOpenViews();
+        })
+      );
+    }
+    new import_obsidian4.Setting(containerEl).setName(i18n.settingEdgeBehaviorName()).setDesc(i18n.settingEdgeBehaviorDesc()).addDropdown(
+      (dd) => dd.addOption("adaptive", i18n.settingEdgeAdaptive()).addOption("loop", i18n.settingEdgeLoop()).setValue(this.plugin.settings.verticalEdgeBehavior).onChange(async (value) => {
+        this.plugin.settings.verticalEdgeBehavior = value;
+        await this.plugin.saveSettings();
+      })
+    );
+    new import_obsidian4.Setting(containerEl).setName(i18n.settingResetOrderName()).setDesc(i18n.settingResetOrderDesc()).addButton(
+      (btn) => btn.setButtonText(i18n.reset()).onClick(async () => {
+        await this.plugin.resetAllFolderOrders();
+        this.plugin.refreshOpenViews();
+      })
+    );
+    new import_obsidian4.Setting(containerEl).setName(i18n.settingResetExpandedName()).addButton(
+      (btn) => btn.setButtonText(i18n.reset()).onClick(async () => {
+        await this.plugin.resetAllExpandedStates();
+        this.plugin.refreshOpenViews();
+      })
+    );
+    new import_obsidian4.Setting(containerEl).setName(i18n.settingShortcutsHeading()).setHeading();
+    const shortcutWrap = containerEl.createDiv({ cls: "fb-settings-shortcuts" });
+    renderShortcutsGrid(shortcutWrap);
+  }
+};
+
 // src/native-sync.ts
-var import_obsidian4 = require("obsidian");
+var import_obsidian5 = require("obsidian");
 var fallbackCache = null;
 var stickyFolderClosed = null;
 var stickyFolderOpen = null;
@@ -816,11 +1052,11 @@ function applyNativeDecoration(app, path, iconContainer, titleEl, fallbackIcon, 
       return;
     }
   }
-  (0, import_obsidian4.setIcon)(iconContainer, fallbackIcon === "folder" && isExpandedFolder ? "folder-open" : fallbackIcon);
+  (0, import_obsidian5.setIcon)(iconContainer, fallbackIcon === "folder" && isExpandedFolder ? "folder-open" : fallbackIcon);
 }
 function openNativeFileMenu(app, event, target, cb) {
-  const menu = new import_obsidian4.Menu();
-  if (target instanceof import_obsidian4.TFolder) {
+  const menu = new import_obsidian5.Menu();
+  if (target instanceof import_obsidian5.TFolder) {
     const folderPath = target.isRoot() || target.path === "/" ? "" : target.path;
     menu.addItem(
       (item) => item.setTitle(i18n.newNote()).setIcon("file-plus").setSection("action-primary").onClick(() => cb.onRequestCreateNote(folderPath))
@@ -838,12 +1074,12 @@ function openNativeFileMenu(app, event, target, cb) {
             await app.vault.trash(target, true);
             cb.onMutated();
           } catch (err) {
-            new import_obsidian4.Notice(i18n.deleteFailed(err instanceof Error ? err.message : String(err)));
+            new import_obsidian5.Notice(i18n.deleteFailed(err instanceof Error ? err.message : String(err)));
           }
         })
       );
     }
-  } else if (target instanceof import_obsidian4.TFile) {
+  } else if (target instanceof import_obsidian5.TFile) {
     menu.addItem(
       (item) => item.setTitle(i18n.openInNewTab()).setIcon("file-plus").setSection("open").onClick(async () => {
         await app.workspace.getLeaf("tab").openFile(target);
@@ -858,7 +1094,7 @@ function openNativeFileMenu(app, event, target, cb) {
           await app.vault.trash(target, true);
           cb.onMutated();
         } catch (err) {
-          new import_obsidian4.Notice(i18n.deleteFailed(err instanceof Error ? err.message : String(err)));
+          new import_obsidian5.Notice(i18n.deleteFailed(err instanceof Error ? err.message : String(err)));
         }
       })
     );
@@ -869,11 +1105,11 @@ function openNativeFileMenu(app, event, target, cb) {
 function getFolderByPath(app, path) {
   if (!path || path === "/") return app.vault.getRoot();
   const abs = app.vault.getAbstractFileByPath(path);
-  return abs instanceof import_obsidian4.TFolder ? abs : null;
+  return abs instanceof import_obsidian5.TFolder ? abs : null;
 }
 function getFileByPath(app, path) {
   const abs = app.vault.getAbstractFileByPath(path);
-  return abs instanceof import_obsidian4.TFile ? abs : null;
+  return abs instanceof import_obsidian5.TFile ? abs : null;
 }
 
 // src/board-view.ts
@@ -882,6 +1118,7 @@ var DRAG_MIME = "application/x-obsidian-folder-board";
 var CARD_REORDER_MIME = "application/x-obsidian-folder-board-card";
 var CARD_HEADER_KEY = "__card_header__";
 var ROOT_CARD_ORDER_KEY = "__root__";
+var RECENT_CARD_ORDER_KEY = "__recent__";
 var FLOW_SIZE_SM = 4;
 var FLOW_WINDOW_SIZE = 15;
 var FLOW_MAX_DRAG_COLS = 4;
@@ -909,7 +1146,13 @@ function normalizeFolderStr(path) {
   if (!path || path === "/") return "";
   return path.replace(/^\/+|\/+$/g, "");
 }
-var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
+function extractFilePathFromKey(key) {
+  if (!key) return null;
+  if (key.startsWith("file:")) return key.slice(5);
+  if (key.startsWith("recent:")) return key.slice(7);
+  return null;
+}
+var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
   constructor(leaf, plugin) {
     super(leaf);
     // [ID 6.5.15] 옵시디언 기본 뒤로가기(History) 활성화
@@ -975,6 +1218,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     this.scopeActive = false;
     this.refreshTimer = null;
     this.lateIconSyncTimer = null;
+    this.recentFilesDirty = false;
     this.plugin = plugin;
     this.boundKeydown = this.handleKeydown.bind(this);
     this.boundQuickEditEscKeydown = this.handleQuickEditEscKeydown.bind(this);
@@ -1056,6 +1300,89 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       enabled ? i18n.autoCollapseSidebarOnAria() : i18n.autoCollapseSidebarOffAria()
     );
   }
+  // [ID 6.5.78] 상단 툴바 시작 페이지 버튼 상태 동기화 및 원클릭 메뉴 (설정 탭과 양방향 동기화)
+  resolveCommandLabel(cmdId) {
+    if (!cmdId) return "";
+    const cmds = this.app.commands;
+    return cmds?.commands?.[cmdId]?.name || cmdId;
+  }
+  syncStartupButtonState() {
+    if (!this.startupBtnEl) return;
+    const s = this.plugin.settings;
+    const active = s.startupPageMode !== "none";
+    this.startupBtnEl.toggleClass("is-active", active);
+    let aria;
+    if (s.startupPageMode === "folder-board") {
+      aria = i18n.startupBtnAriaBoard();
+    } else if (s.startupPageMode === "note") {
+      aria = i18n.startupBtnAriaNote(s.startupNotePath);
+    } else if (s.startupPageMode === "command") {
+      aria = i18n.startupBtnAriaCommand(this.resolveCommandLabel(s.startupCommandId));
+    } else {
+      aria = i18n.startupBtnAriaOff();
+    }
+    this.startupBtnEl.setAttr("aria-label", aria);
+  }
+  openStartupPageMenu(anchorEl) {
+    const s = this.plugin.settings;
+    const menu = new import_obsidian6.Menu();
+    menu.addItem(
+      (item) => item.setTitle(i18n.settingStartupOptNone()).setIcon("x-circle").setChecked(s.startupPageMode === "none").onClick(async () => {
+        s.startupPageMode = "none";
+        await this.plugin.saveSettings();
+        this.plugin.syncOpenBoardStartupState();
+      })
+    );
+    menu.addItem(
+      (item) => item.setTitle(i18n.settingStartupOptBoard()).setIcon("layout-grid").setChecked(s.startupPageMode === "folder-board").onClick(async () => {
+        s.startupPageMode = "folder-board";
+        await this.plugin.saveSettings();
+        this.plugin.syncOpenBoardStartupState();
+      })
+    );
+    menu.addItem(
+      (item) => item.setTitle(i18n.startupMenuChooseNote(s.startupNotePath)).setIcon("file-text").setChecked(s.startupPageMode === "note").onClick(() => {
+        this.isSubModalOpen = true;
+        this.syncScopeState();
+        const modal = new StartupNoteSuggestModal(this.app, async (file) => {
+          s.startupPageMode = "note";
+          s.startupNotePath = file.path;
+          await this.plugin.saveSettings();
+          this.plugin.syncOpenBoardStartupState();
+        });
+        const origOnClose = modal.onClose.bind(modal);
+        modal.onClose = () => {
+          origOnClose();
+          this.isSubModalOpen = false;
+          this.syncScopeState();
+          requestAnimationFrame(() => this.shellEl?.focus());
+        };
+        modal.open();
+      })
+    );
+    menu.addItem(
+      (item) => item.setTitle(i18n.startupMenuChooseCmd(this.resolveCommandLabel(s.startupCommandId))).setIcon("terminal").setChecked(s.startupPageMode === "command").onClick(() => {
+        this.isSubModalOpen = true;
+        this.syncScopeState();
+        const modal = new StartupCommandSuggestModal(this.app, async (cmd) => {
+          s.startupPageMode = "command";
+          s.startupCommandId = cmd.id;
+          await this.plugin.saveSettings();
+          this.plugin.syncOpenBoardStartupState();
+        });
+        const origOnClose = modal.onClose.bind(modal);
+        modal.onClose = () => {
+          origOnClose();
+          this.isSubModalOpen = false;
+          this.syncScopeState();
+          requestAnimationFrame(() => this.shellEl?.focus());
+        };
+        modal.open();
+      })
+    );
+    const rect = anchorEl.getBoundingClientRect();
+    menu.showAtPosition({ x: Math.round(rect.left), y: Math.round(rect.bottom + 4) });
+  }
   // [ID 6.5.70] 언어 설정 변경 시 상단 고정 툴바·검색창·바구니 라벨 즉시 동기화
   syncLocaleLabels() {
     this.backBtnEl?.setAttr("aria-label", i18n.parentFolderAria());
@@ -1092,7 +1419,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     return Boolean(sel && sel.toString().length > 0);
   }
   setupViewScope() {
-    const scope = new import_obsidian5.Scope(this.app.scope);
+    const scope = new import_obsidian6.Scope(this.app.scope);
     const registerModAndCtrl = (keys, handler) => {
       for (const key of keys) {
         scope.register(["Mod"], key, handler);
@@ -1265,7 +1592,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       cls: "clickable-icon fb-tool-btn",
       attr: { "aria-label": i18n.parentFolderAria() }
     });
-    (0, import_obsidian5.setIcon)(this.backBtnEl, "arrow-left");
+    (0, import_obsidian6.setIcon)(this.backBtnEl, "arrow-left");
     this.backBtnEl.addEventListener("click", () => this.goUp());
     this.breadcrumbEl = navLeft.createDiv({ cls: "fb-breadcrumb" });
     const controls = header.createDiv({ cls: "fb-controls" });
@@ -1316,7 +1643,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
         text: opt.label,
         attr: { "aria-label": opt.aria }
       });
-      if (opt.icon) (0, import_obsidian5.setIcon)(btn, opt.icon);
+      if (opt.icon) (0, import_obsidian6.setIcon)(btn, opt.icon);
       btn.addEventListener("click", async () => {
         this.plugin.settings.gridCols = opt.value;
         await this.plugin.saveSettings();
@@ -1334,7 +1661,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       cls: "clickable-icon fb-tool-btn",
       attr: { "aria-label": i18n.folderSortAria() }
     });
-    (0, import_obsidian5.setIcon)(
+    (0, import_obsidian6.setIcon)(
       this.folderSortBtnEl,
       this.pickAvailableIcon(["arrow-down-az", "arrow-down-a-z", "arrow-up-narrow-wide", "sort-asc", "list-ordered"])
     );
@@ -1343,17 +1670,17 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     });
     controls.createDiv({ cls: "fb-divider" });
     this.newNoteBtnEl = controls.createEl("button", { cls: "clickable-icon fb-tool-btn" });
-    (0, import_obsidian5.setIcon)(this.newNoteBtnEl, "file-plus");
+    (0, import_obsidian6.setIcon)(this.newNoteBtnEl, "file-plus");
     this.newNoteBtnEl.addEventListener("click", () => this.promptCreateNote());
     this.newFolderBtnEl = controls.createEl("button", { cls: "clickable-icon fb-tool-btn" });
-    (0, import_obsidian5.setIcon)(this.newFolderBtnEl, "folder-plus");
+    (0, import_obsidian6.setIcon)(this.newFolderBtnEl, "folder-plus");
     this.newFolderBtnEl.addEventListener("click", () => this.promptCreateFolder());
     controls.createDiv({ cls: "fb-divider" });
     this.sidebarAutoCollapseBtnEl = controls.createEl("button", {
       cls: "clickable-icon fb-tool-btn",
       attr: { "aria-label": i18n.autoCollapseSidebarAria() }
     });
-    (0, import_obsidian5.setIcon)(this.sidebarAutoCollapseBtnEl, "panel-left-close");
+    (0, import_obsidian6.setIcon)(this.sidebarAutoCollapseBtnEl, "panel-left-close");
     this.sidebarAutoCollapseBtnEl.addEventListener("click", () => {
       void this.plugin.setAutoCollapseLeftSidebar(!this.plugin.settings.autoCollapseLeftSidebar);
     });
@@ -1361,7 +1688,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       cls: "clickable-icon fb-tool-btn",
       attr: { "aria-label": i18n.pinTabAria() }
     });
-    (0, import_obsidian5.setIcon)(this.pinBtnEl, "pin");
+    (0, import_obsidian6.setIcon)(this.pinBtnEl, "pin");
     this.pinBtnEl.addEventListener("click", () => {
       const nextPinned = !this.isLeafPinned();
       this.leaf.setPinned(nextPinned);
@@ -1369,11 +1696,19 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       void this.plugin.saveSettings();
       this.syncPinButtonState();
     });
+    this.startupBtnEl = controls.createEl("button", {
+      cls: "clickable-icon fb-tool-btn",
+      attr: { "aria-label": i18n.startupBtnAriaOff() }
+    });
+    (0, import_obsidian6.setIcon)(this.startupBtnEl, this.pickAvailableIcon(["home", "house"], "compass"));
+    this.startupBtnEl.addEventListener("click", () => {
+      this.openStartupPageMenu(this.startupBtnEl);
+    });
     this.qlBtnEl = controls.createEl("button", {
       cls: "clickable-icon fb-tool-btn",
       attr: { "aria-label": i18n.quickEditAria() }
     });
-    (0, import_obsidian5.setIcon)(this.qlBtnEl, "panel-right");
+    (0, import_obsidian6.setIcon)(this.qlBtnEl, "panel-right");
     this.qlBtnEl.addEventListener("click", () => {
       this.quickLookOpen = !this.quickLookOpen;
       void this.updateQuickLook();
@@ -1384,7 +1719,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       cls: "clickable-icon fb-tool-btn",
       attr: { "aria-label": i18n.bookmarksAria() }
     });
-    (0, import_obsidian5.setIcon)(this.bookmarkBtnEl, "bookmark");
+    (0, import_obsidian6.setIcon)(this.bookmarkBtnEl, "bookmark");
     this.bookmarkBtnEl.addEventListener("click", () => {
       this.openBookmarksMenu(this.bookmarkBtnEl);
     });
@@ -1392,7 +1727,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       cls: "clickable-icon fb-tool-btn",
       attr: { "aria-label": i18n.settingsAria() }
     });
-    (0, import_obsidian5.setIcon)(this.settingsBtnEl, "settings");
+    (0, import_obsidian6.setIcon)(this.settingsBtnEl, "settings");
     this.settingsBtnEl.addEventListener("click", (e) => {
       this.openObsidianSettings(e.metaKey || e.ctrlKey);
     });
@@ -1460,7 +1795,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       attr: { "data-drop-shelf": "true" }
     });
     const shelfIcon = this.shelfEl.createSpan({ cls: "fb-shelf-icon" });
-    (0, import_obsidian5.setIcon)(shelfIcon, "inbox");
+    (0, import_obsidian6.setIcon)(shelfIcon, "inbox");
     this.shelfListEl = this.shelfEl.createDiv({ cls: "fb-shelf-list" });
     const shelfActions = this.shelfEl.createDiv({ cls: "fb-shelf-actions" });
     this.shelfDropHereBtn = shelfActions.createEl("button", {
@@ -1475,7 +1810,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       cls: "clickable-icon fb-tool-btn",
       attr: { "aria-label": i18n.clearShelfAria() }
     });
-    (0, import_obsidian5.setIcon)(shelfClearBtn, "x");
+    (0, import_obsidian6.setIcon)(shelfClearBtn, "x");
     shelfClearBtn.addEventListener("click", () => {
       this.shelfPaths = [];
       this.renderShelf();
@@ -1493,7 +1828,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       cls: "clickable-icon fb-tool-btn",
       attr: { "aria-label": i18n.clearSelectionAria() }
     });
-    (0, import_obsidian5.setIcon)(selClearBtn, "x");
+    (0, import_obsidian6.setIcon)(selClearBtn, "x");
     selClearBtn.addEventListener("click", () => {
       this.selectedPaths.clear();
       this.selectionAnchorIndex = null;
@@ -1512,7 +1847,28 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     };
     this.vaultRefs.push(this.app.vault.on("create", scheduleRefresh));
     this.vaultRefs.push(this.app.vault.on("delete", scheduleRefresh));
-    this.vaultRefs.push(this.app.workspace.on("active-leaf-change", () => this.syncScopeState()));
+    this.vaultRefs.push(
+      this.app.vault.on("modify", (file) => {
+        if (!(file instanceof import_obsidian6.TFile)) return;
+        if (!this.plugin.settings.showRecentFilesCard || this.currentFolderPath !== "") return;
+        const recentCard = this.renderedCards.find((c) => c.isRecentCard);
+        if (recentCard && recentCard.items[0]?.path === file.path) return;
+        if (this.containerEl.isConnected && this.containerEl.offsetParent !== null) {
+          scheduleRefresh();
+        } else {
+          this.recentFilesDirty = true;
+        }
+      })
+    );
+    this.vaultRefs.push(
+      this.app.workspace.on("active-leaf-change", () => {
+        this.syncScopeState();
+        if (this.recentFilesDirty && this.containerEl.isConnected && this.containerEl.offsetParent !== null) {
+          this.recentFilesDirty = false;
+          scheduleRefresh();
+        }
+      })
+    );
     this.vaultRefs.push(
       this.app.workspace.on("layout-change", () => {
         this.syncPinButtonState();
@@ -1534,7 +1890,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     );
     this.vaultRefs.push(
       this.app.vault.on("rename", (file, oldPath) => {
-        if (file instanceof import_obsidian5.TFolder) {
+        if (file instanceof import_obsidian6.TFolder) {
           void this.plugin.renameExpandedFolder(oldPath, file.path);
         }
         if (this.currentFolderPath === oldPath) {
@@ -1571,8 +1927,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     const folders = [];
     const files = [];
     for (const child of folder.children) {
-      if (child instanceof import_obsidian5.TFolder) folders.push(child);
-      else if (child instanceof import_obsidian5.TFile) files.push(child);
+      if (child instanceof import_obsidian6.TFolder) folders.push(child);
+      else if (child instanceof import_obsidian6.TFile) files.push(child);
     }
     folders.sort((a, b) => a.name.localeCompare(b.name, void 0, { numeric: true }));
     const customOrder = this.plugin.getFolderOrder(this.plugin.settings.gridCols, normalizeFolderRef(folder));
@@ -1595,8 +1951,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
   countFilesRecursive(folder) {
     let count = 0;
     for (const child of folder.children) {
-      if (child instanceof import_obsidian5.TFile) count++;
-      else if (child instanceof import_obsidian5.TFolder) count += this.countFilesRecursive(child);
+      if (child instanceof import_obsidian6.TFile) count++;
+      else if (child instanceof import_obsidian6.TFolder) count += this.countFilesRecursive(child);
     }
     return count;
   }
@@ -1641,6 +1997,42 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       });
     }
   }
+  // [ID 6.5.79] 볼트 전체 최근 수정 파일 Top-K 단일 패스 수집 (가상 키 "recent:..." 부여로 원래 폴더 카드와 포커스 충돌 차단)
+  // -> 전체 배열 복사·정렬(O(N log N)) 대신 상위 K개 슬롯만 유지해 대용량 볼트에서도 메모리 복사 없이 1회 순회로 완료함.
+  collectRecentFileItems(queryLower) {
+    const limit = Math.max(1, Math.min(50, this.plugin.settings.recentFilesCount || 15));
+    const files = this.app.vault.getFiles();
+    const top = [];
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const mtime = file.stat.mtime;
+      if (top.length === limit && mtime <= top[limit - 1].stat.mtime) {
+        continue;
+      }
+      if (queryLower) {
+        const displayName = file.extension === "md" ? file.basename : file.name;
+        if (!displayName.toLowerCase().includes(queryLower) && !file.name.toLowerCase().includes(queryLower)) {
+          continue;
+        }
+      }
+      let pos = top.length;
+      while (pos > 0 && top[pos - 1].stat.mtime < mtime) {
+        pos--;
+      }
+      if (pos < limit) {
+        top.splice(pos, 0, file);
+        if (top.length > limit) top.pop();
+      }
+    }
+    return top.map((file) => ({
+      type: "file",
+      key: `recent:${file.path}`,
+      path: file.path,
+      name: file.extension === "md" ? file.basename : file.name,
+      depth: 0,
+      mtime: file.stat.mtime
+    }));
+  }
   buildBoardCards() {
     this.currentFolderPath = normalizeFolderStr(this.currentFolderPath);
     let currentFolder = getFolderByPath(this.app, this.currentFolderPath);
@@ -1651,6 +2043,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     const q = this.searchQuery.trim().toLowerCase();
     const cards = [];
     const { folders: childFolders, files: directFiles } = this.getSortedChildren(currentFolder);
+    const isFlowMode = this.plugin.settings.gridCols === "flow";
     const directItems = [];
     this.collectCardTreeItems(currentFolder, 0, directItems, false);
     if (!q || directItems.length > 0) {
@@ -1662,7 +2055,22 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
         items: directItems
       });
     }
-    const isFlowMode = this.plugin.settings.gridCols === "flow";
+    if (currentFolder.isRoot() && this.plugin.settings.showRecentFilesCard) {
+      const isRecentCollapsed = isFlowMode && !q && this.plugin.isFlowSectionCollapsed(RECENT_CARD_ORDER_KEY);
+      const recentItems = isRecentCollapsed ? [] : this.collectRecentFileItems(q);
+      const recentTotal = isRecentCollapsed ? Math.min(this.app.vault.getFiles().length, Math.max(1, Math.min(50, this.plugin.settings.recentFilesCount || 15))) : recentItems.length;
+      if (!q || recentItems.length > 0) {
+        cards.push({
+          isRootCard: false,
+          isRecentCard: true,
+          folderPath: RECENT_CARD_ORDER_KEY,
+          title: i18n.recentFilesCardTitle(),
+          totalCount: recentTotal,
+          items: recentItems,
+          isCollapsedSection: isRecentCollapsed
+        });
+      }
+    }
     for (const sub of childFolders) {
       const subPath = normalizeFolderRef(sub);
       const isCollapsedSection = isFlowMode && !q && this.plugin.isFlowSectionCollapsed(subPath);
@@ -1682,7 +2090,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       });
     }
     const customOrder = this.plugin.getFolderOrder(this.plugin.settings.gridCols, normalizeFolderRef(currentFolder));
-    if (customOrder.includes(ROOT_CARD_ORDER_KEY)) {
+    if (customOrder.includes(ROOT_CARD_ORDER_KEY) || customOrder.includes(RECENT_CARD_ORDER_KEY)) {
       const rank = new Map(customOrder.map((k, idx) => [k, idx]));
       const fallbackRank = new Map(cards.map((c, idx) => [this.getCardOrderKey(c), idx]));
       cards.sort((a, b) => {
@@ -1704,17 +2112,25 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     return cards;
   }
   getCardOrderKey(card) {
-    return card.isRootCard ? ROOT_CARD_ORDER_KEY : card.folderPath;
+    if (card.isRootCard) return ROOT_CARD_ORDER_KEY;
+    if (card.isRecentCard) return RECENT_CARD_ORDER_KEY;
+    return card.folderPath;
   }
   getFocusedTargetFolderPath() {
     const curCard = this.renderedCards[this.focusedCardIndex];
+    if (curCard?.isRecentCard) {
+      return this.currentFolderPath;
+    }
     if (this.focusedItemKey) {
       if (this.focusedItemKey.startsWith("folder:")) {
         const path = normalizeFolderStr(this.focusedItemKey.slice(7));
         if (getFolderByPath(this.app, path)) return path;
-      } else if (this.focusedItemKey.startsWith("file:")) {
-        const file = getFileByPath(this.app, this.focusedItemKey.slice(5));
-        if (file?.parent) return normalizeFolderRef(file.parent);
+      } else {
+        const filePath = extractFilePathFromKey(this.focusedItemKey);
+        if (filePath) {
+          const file = getFileByPath(this.app, filePath);
+          if (file?.parent) return normalizeFolderRef(file.parent);
+        }
       }
     }
     if (curCard) return normalizeFolderStr(curCard.folderPath);
@@ -1731,8 +2147,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     return { card, itemIndex: idx, item: idx >= 0 ? card.items[idx] : null };
   }
   getFocusedFile() {
-    if (this.focusedItemKey?.startsWith("file:")) {
-      const f = getFileByPath(this.app, this.focusedItemKey.slice(5));
+    const filePath = extractFilePathFromKey(this.focusedItemKey);
+    if (filePath) {
+      const f = getFileByPath(this.app, filePath);
       if (f) return f;
     }
     return null;
@@ -1764,11 +2181,11 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     const cutSet = new Set(this.clipboardMode === "cut" ? this.clipboardPaths : []);
     cardEls.forEach((cardEl) => {
       const idx = Number(cardEl.dataset.cardIndex);
-      const cardPath = cardEl.dataset.dropFolder || "";
+      const dropFolder = cardEl.dataset.dropFolder;
       const isFocusedCard = !isCarrying && idx === this.focusedCardIndex;
       const isHeaderFocused = isFocusedCard && this.focusedItemKey === CARD_HEADER_KEY;
-      const isCarryCard = isCarrying && idx === this.carryCardIndex && this.carryTargetFolderPath === cardPath;
-      const isCutCard = Boolean(cardPath && cutSet.has(cardPath));
+      const isCarryCard = isCarrying && dropFolder !== void 0 && idx === this.carryCardIndex && this.carryTargetFolderPath === dropFolder;
+      const isCutCard = Boolean(dropFolder && cutSet.has(dropFolder));
       cardEl.toggleClass("is-focused-card", isFocusedCard);
       cardEl.toggleClass("is-carry-target", isCarryCard);
       cardEl.toggleClass("is-cut", isCutCard);
@@ -1807,7 +2224,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     if (this.renderedSortIcon !== nextSortIcon) {
       this.renderedSortIcon = nextSortIcon;
       this.sortBtnEl.empty();
-      (0, import_obsidian5.setIcon)(this.sortBtnEl, nextSortIcon);
+      (0, import_obsidian6.setIcon)(this.sortBtnEl, nextSortIcon);
     }
     this.sortBtnEl.setAttr(
       "aria-label",
@@ -1816,6 +2233,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     this.updateActionTooltipsOnly();
     this.syncSidebarCollapseButtonState();
     this.syncPinButtonState();
+    this.syncStartupButtonState();
     this.qlBtnEl.toggleClass("is-active", this.quickLookOpen);
   }
   renderBreadcrumb() {
@@ -1832,7 +2250,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     segments.forEach((seg, idx) => {
       if (idx > 0) {
         const sep = this.breadcrumbEl.createSpan({ cls: "fb-crumb-sep" });
-        (0, import_obsidian5.setIcon)(sep, "chevron-right");
+        (0, import_obsidian6.setIcon)(sep, "chevron-right");
       }
       const isLast = idx === segments.length - 1;
       const isVaultRoot = idx === 0;
@@ -1846,7 +2264,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
         });
         btn2.createSpan({ text: seg.name });
         const caret = btn2.createSpan({ cls: "fb-vault-caret" });
-        (0, import_obsidian5.setIcon)(caret, "chevron-down");
+        (0, import_obsidian6.setIcon)(caret, "chevron-down");
         btn2.addEventListener("click", () => this.openVaultSwitcher());
         return;
       }
@@ -1863,7 +2281,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
           cls: "clickable-icon fb-vault-caret-btn",
           attr: { "aria-label": i18n.vaultSwitcherAria() }
         });
-        (0, import_obsidian5.setIcon)(caretBtn, "chevron-down");
+        (0, import_obsidian6.setIcon)(caretBtn, "chevron-down");
         caretBtn.addEventListener("click", (e) => {
           e.stopPropagation();
           this.openVaultSwitcher();
@@ -1892,7 +2310,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
   }
   openBookmarksMenu(anchorEl) {
     const bookmarksPlugin = this.app.internalPlugins?.plugins?.bookmarks;
-    const menu = new import_obsidian5.Menu();
+    const menu = new import_obsidian6.Menu();
     const enabled = Boolean(bookmarksPlugin?.enabled);
     const instance = bookmarksPlugin?.instance;
     const rawItems = enabled && Array.isArray(instance?.items) ? instance.items : [];
@@ -2327,7 +2745,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     }
   }
   getFlowWindowKey(cardModel) {
-    return cardModel.isRootCard ? "__root__" : cardModel.folderPath;
+    return this.getCardOrderKey(cardModel);
   }
   // [ID 6.5.47] Flow 모드 카드 1열 꽉 찬 최대 행 수 정밀 산출
   // -> 다단 분할로 .fb-card-header/.fb-row의 BoundingRect 높이가 열 전체로 부풀어 오르는 오차를 막기 위해
@@ -2587,9 +3005,10 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     const isScrollableWindow = isResizableFlowCard && cardModel.items.length > windowLimit;
     const cardKey = this.getCardOrderKey(cardModel);
     const cardEl = parentEl.createDiv({
-      cls: "fb-card" + (cardModel.isRootCard ? " is-root-card" : "") + (cardModel.isRootCard && cardIdx > 0 ? " is-root-moved" : "") + (cardModel.isCollapsedSection ? " is-section-collapsed" : "") + (isFocusedCard ? " is-focused-card" : "") + (isCarryCard ? " is-carry-target" : ""),
+      cls: "fb-card" + (cardModel.isRootCard ? " is-root-card" : "") + (cardModel.isRecentCard ? " is-recent-card" : "") + (cardModel.isRootCard && cardIdx > 0 ? " is-root-moved" : "") + (cardModel.isCollapsedSection ? " is-section-collapsed" : "") + (isFocusedCard ? " is-focused-card" : "") + (isCarryCard ? " is-carry-target" : ""),
       attr: {
-        "data-drop-folder": cardModel.folderPath,
+        // [ID 6.5.79] 최근 파일 카드는 가상 카드이므로 data-drop-folder를 부여하지 않아 드래그 드롭을 원천 차단함
+        ...!cardModel.isRecentCard ? { "data-drop-folder": cardModel.folderPath } : {},
         "data-order-key": cardKey,
         "data-card-index": String(cardIdx),
         ...isScrollableWindow ? { "data-windowed": "true" } : {}
@@ -2657,7 +3076,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
             "aria-label": i18n.rootMoveGripAria()
           }
         });
-        (0, import_obsidian5.setIcon)(hoverGrip, "grip-horizontal");
+        (0, import_obsidian6.setIcon)(hoverGrip, "grip-horizontal");
         hoverGrip.addEventListener(
           "dragstart",
           (e) => this.handleCardDragStart(e, ROOT_CARD_ORDER_KEY, cardModel.title)
@@ -2670,7 +3089,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
         });
         const titleWrap = rootHeader.createDiv({ cls: "fb-card-title-wrap" });
         const gripIcon = titleWrap.createSpan({ cls: "fb-root-header-grip" });
-        (0, import_obsidian5.setIcon)(gripIcon, "grip-horizontal");
+        (0, import_obsidian6.setIcon)(gripIcon, "grip-horizontal");
         titleWrap.createSpan({ cls: "fb-card-title is-root-moved-title", text: cardModel.title });
         const metaEl = rootHeader.createDiv({ cls: "fb-card-meta" });
         metaEl.createSpan({
@@ -2698,7 +3117,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
         });
         const titleWrap = rootHeader.createDiv({ cls: "fb-card-title-wrap" });
         const iconEl = titleWrap.createSpan({ cls: "fb-native-icon" });
-        (0, import_obsidian5.setIcon)(iconEl, "inbox");
+        (0, import_obsidian6.setIcon)(iconEl, "inbox");
         titleWrap.createSpan({ cls: "fb-card-title", text: cardModel.title });
         titleWrap.createSpan({ cls: "fb-root-pill", text: i18n.directPill() });
         const metaEl = rootHeader.createDiv({ cls: "fb-card-meta" });
@@ -2720,6 +3139,53 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
           this.scrollFocusedIntoView();
         });
       }
+    } else if (cardModel.isRecentCard) {
+      const isHeaderFocused = isFocusedCard && this.focusedItemKey === CARD_HEADER_KEY;
+      const headerEl = cardEl.createDiv({
+        cls: "fb-card-header" + (isHeaderFocused ? " is-header-focused" : "")
+      });
+      const titleWrap = headerEl.createDiv({ cls: "fb-card-title-wrap" });
+      if (isFlowMode) {
+        const sectionCaret = titleWrap.createSpan({
+          cls: "tree-item-icon collapse-icon fb-section-caret" + (cardModel.isCollapsedSection ? " is-collapsed" : "")
+        });
+        (0, import_obsidian6.setIcon)(sectionCaret, "chevron-down");
+        sectionCaret.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this.focusedCardIndex = cardIdx;
+          this.focusedItemKey = CARD_HEADER_KEY;
+          this.toggleFlowSectionInPlace(cardIdx, RECENT_CARD_ORDER_KEY);
+        });
+      }
+      const iconEl = titleWrap.createSpan({ cls: "fb-native-icon" });
+      (0, import_obsidian6.setIcon)(iconEl, this.pickAvailableIcon(["clock", "history"]));
+      titleWrap.createSpan({ cls: "fb-card-title", text: cardModel.title });
+      if (isFlowMode) {
+        headerEl.createDiv({ cls: "fb-section-rule" });
+      }
+      const metaEl = headerEl.createDiv({ cls: "fb-card-meta" });
+      metaEl.createSpan({
+        cls: "fb-count",
+        text: this.formatFlowCountLabel(cardModel, isScrollableWindow)
+      });
+      headerEl.setAttr("draggable", "true");
+      headerEl.addEventListener(
+        "dragstart",
+        (e) => this.handleCardDragStart(e, RECENT_CARD_ORDER_KEY, cardModel.title)
+      );
+      headerEl.addEventListener("click", () => {
+        this.selectedPaths.clear();
+        this.selectionAnchorIndex = null;
+        this.focusedCardIndex = cardIdx;
+        this.focusedItemKey = CARD_HEADER_KEY;
+        if (isFlowMode) {
+          this.toggleFlowSectionInPlace(cardIdx, RECENT_CARD_ORDER_KEY);
+          return;
+        }
+        this.syncFocusAndSelectionDOM();
+        this.renderSelectionBar();
+        this.scrollFocusedIntoView();
+      });
     } else {
       const isHeaderFocused = isFocusedCard && this.focusedItemKey === CARD_HEADER_KEY;
       const headerEl = cardEl.createDiv({
@@ -2730,7 +3196,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
         const sectionCaret = titleWrap.createSpan({
           cls: "tree-item-icon collapse-icon fb-section-caret" + (cardModel.isCollapsedSection ? " is-collapsed" : "")
         });
-        (0, import_obsidian5.setIcon)(sectionCaret, "chevron-down");
+        (0, import_obsidian6.setIcon)(sectionCaret, "chevron-down");
         sectionCaret.addEventListener("click", (e) => {
           e.stopPropagation();
           this.focusedCardIndex = cardIdx;
@@ -2758,7 +3224,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
         cls: "clickable-icon fb-drill-btn",
         attr: { "aria-label": i18n.openItemAria(cardModel.title) }
       });
-      (0, import_obsidian5.setIcon)(drillBtn, "arrow-right");
+      (0, import_obsidian6.setIcon)(drillBtn, "arrow-right");
       drillBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         this.navigateToFolder(cardModel.folderPath);
@@ -2898,7 +3364,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
         cls: "fb-flow-drag-handle",
         attr: { "aria-label": i18n.flowDragHandleAria() }
       });
-      (0, import_obsidian5.setIcon)(dragHandle, "chevrons-up-down");
+      (0, import_obsidian6.setIcon)(dragHandle, "chevrons-up-down");
       sizeBar.createSpan({ cls: "fb-flow-size-sep" });
       const sizePresets = [
         { spec: "sm", label: i18n.flowPresetSm(), aria: i18n.flowPresetSmAria(FLOW_SIZE_SM) },
@@ -3021,7 +3487,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
         const caret = row.createSpan({
           cls: "tree-item-icon collapse-icon" + (item.expanded ? "" : " is-collapsed")
         });
-        (0, import_obsidian5.setIcon)(caret, "chevron-down");
+        (0, import_obsidian6.setIcon)(caret, "chevron-down");
         const fIcon = row.createSpan({ cls: "fb-native-icon" });
         const fTitle = row.createSpan({ cls: "tree-item-inner nav-folder-title-content", text: item.name });
         applyNativeDecoration(this.app, item.path, fIcon, fTitle, "folder", Boolean(item.expanded));
@@ -3033,7 +3499,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
             cls: "clickable-icon fb-row-drill-btn",
             attr: { "aria-label": i18n.openItemAria(item.name) }
           });
-          (0, import_obsidian5.setIcon)(rowDrillBtn, "arrow-right");
+          (0, import_obsidian6.setIcon)(rowDrillBtn, "arrow-right");
           rowDrillBtn.addEventListener("click", (e) => {
             e.stopPropagation();
             this.enterInlineSubfolderLevel(item.path);
@@ -3122,10 +3588,10 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
         cls: "fb-shelf-chip",
         attr: { draggable: "true", "data-drag-path": path }
       });
-      const label = abs instanceof import_obsidian5.TFile && abs.extension === "md" ? abs.basename : abs.name;
+      const label = abs instanceof import_obsidian6.TFile && abs.extension === "md" ? abs.basename : abs.name;
       chip.createSpan({ text: label });
       const rm = chip.createEl("button", { cls: "clickable-icon fb-shelf-chip-rm" });
-      (0, import_obsidian5.setIcon)(rm, "x");
+      (0, import_obsidian6.setIcon)(rm, "x");
       rm.addEventListener("click", (e) => {
         e.stopPropagation();
         this.shelfPaths = this.shelfPaths.filter((p) => p !== path);
@@ -3253,7 +3719,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     this.syncScopeState();
     requestAnimationFrame(() => {
       const view = targetLeaf.view;
-      if (view instanceof import_obsidian5.MarkdownView && view.editor) {
+      if (view instanceof import_obsidian6.MarkdownView && view.editor) {
         view.editor.focus();
       } else {
         const cmContent = view?.containerEl?.querySelector(".cm-content");
@@ -3270,14 +3736,14 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     if (vaultConfig && Boolean(vaultConfig.call(this.app.vault, "vimMode"))) return;
     if (document.querySelector(".modal-container, .suggestion-container, .menu, .prompt, .cm-popover, .popover.hover-popover")) return;
     const quickView = this.quickEditLeaf.view;
-    if (!(quickView instanceof import_obsidian5.FileView)) return;
+    if (!(quickView instanceof import_obsidian6.FileView)) return;
     const quickEl = quickView.containerEl;
     if (!quickEl || !quickEl.isConnected || quickEl.offsetParent === null) return;
     const targetNode = e.target instanceof Node ? e.target : document.activeElement;
     if (targetNode instanceof HTMLElement && targetNode.closest(".document-search-container")) return;
-    const inQuickLeaf = targetNode instanceof Node && quickEl.contains(targetNode) || targetNode === document.body && this.app.workspace.getActiveViewOfType(import_obsidian5.ItemView)?.leaf === this.quickEditLeaf;
+    const inQuickLeaf = targetNode instanceof Node && quickEl.contains(targetNode) || targetNode === document.body && this.app.workspace.getActiveViewOfType(import_obsidian6.ItemView)?.leaf === this.quickEditLeaf;
     if (!inQuickLeaf) return;
-    if (quickView instanceof import_obsidian5.MarkdownView && quickView.editor) {
+    if (quickView instanceof import_obsidian6.MarkdownView && quickView.editor) {
       if (quickView.editor.somethingSelected()) return;
       const selections = quickView.editor.listSelections?.();
       if (selections && selections.length > 1) return;
@@ -3548,15 +4014,16 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       return [...this.selectedPaths];
     }
     const curCard = this.renderedCards[this.focusedCardIndex];
-    if (this.focusedItemKey === CARD_HEADER_KEY && curCard && !curCard.isRootCard) {
+    if (this.focusedItemKey === CARD_HEADER_KEY && curCard && !curCard.isRootCard && !curCard.isRecentCard) {
       return [curCard.folderPath];
     }
     if (this.focusedItemKey?.startsWith("folder:")) {
       const p = normalizeFolderStr(this.focusedItemKey.slice(7));
       return p ? [p] : [];
     }
-    if (this.focusedItemKey?.startsWith("file:")) {
-      const f = getFileByPath(this.app, this.focusedItemKey.slice(5));
+    const filePath = extractFilePathFromKey(this.focusedItemKey);
+    if (filePath) {
+      const f = getFileByPath(this.app, filePath);
       return f ? [f.path] : [];
     }
     return [];
@@ -3570,6 +4037,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     });
   }
   getValidFolderTargetsInCard(card) {
+    if (card.isRecentCard) return [];
     const targets = [];
     if (!this.isInvalidDropDest(card.folderPath, this.carryPaths)) {
       targets.push({ path: card.folderPath, pos: -1 });
@@ -3619,7 +4087,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
         const total = this.renderedCards.length;
         for (let step = 1; step <= total; step++) {
           const candidateIdx = (this.carryCardIndex + delta * step + total) % total;
-          const candidatePath = this.renderedCards[candidateIdx].folderPath;
+          const candidateCard = this.renderedCards[candidateIdx];
+          if (candidateCard.isRecentCard) continue;
+          const candidatePath = candidateCard.folderPath;
           if (!this.isInvalidDropDest(candidatePath, this.carryPaths)) {
             this.carryCardIndex = candidateIdx;
             this.carryTargetFolderPath = candidatePath;
@@ -3778,9 +4248,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       confirmLabel: i18n.create(),
       onSubmit: async (rawName) => {
         const cleanName = rawName.endsWith(".md") ? rawName : `${rawName}.md`;
-        const fullPath = (0, import_obsidian5.normalizePath)(targetFolderPath ? `${targetFolderPath}/${cleanName}` : cleanName);
+        const fullPath = (0, import_obsidian6.normalizePath)(targetFolderPath ? `${targetFolderPath}/${cleanName}` : cleanName);
         if (this.app.vault.getAbstractFileByPath(fullPath)) {
-          new import_obsidian5.Notice(i18n.fileAlreadyExists());
+          new import_obsidian6.Notice(i18n.fileAlreadyExists());
           return;
         }
         try {
@@ -3793,7 +4263,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
           this.renderAll();
           this.scrollFocusedIntoView();
         } catch (err) {
-          new import_obsidian5.Notice(i18n.createNoteFailed(err instanceof Error ? err.message : String(err)));
+          new import_obsidian6.Notice(i18n.createNoteFailed(err instanceof Error ? err.message : String(err)));
         }
       }
     });
@@ -3817,9 +4287,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       destinationLabel: destLabel,
       confirmLabel: i18n.create(),
       onSubmit: async (rawName) => {
-        const fullPath = (0, import_obsidian5.normalizePath)(targetFolderPath ? `${targetFolderPath}/${rawName}` : rawName);
+        const fullPath = (0, import_obsidian6.normalizePath)(targetFolderPath ? `${targetFolderPath}/${rawName}` : rawName);
         if (this.app.vault.getAbstractFileByPath(fullPath)) {
-          new import_obsidian5.Notice(i18n.folderAlreadyExists());
+          new import_obsidian6.Notice(i18n.folderAlreadyExists());
           return;
         }
         try {
@@ -3832,7 +4302,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
           this.renderAll();
           this.scrollFocusedIntoView();
         } catch (err) {
-          new import_obsidian5.Notice(i18n.createFolderFailed(err instanceof Error ? err.message : String(err)));
+          new import_obsidian6.Notice(i18n.createFolderFailed(err instanceof Error ? err.message : String(err)));
         }
       }
     });
@@ -3849,19 +4319,19 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
   // -> 별도 모달 없이 해당 행/카드 헤더의 텍스트 노드만 <input>으로 교체해 시선 이동과 지연을 제거함.
   // -> 한글 조합(isComposing) 보호, 금지 문자 방어, 드래그 충돌 방지를 함께 처리함.
   startInlineRename(target) {
-    if (target instanceof import_obsidian5.TFolder && target.isRoot()) return;
+    if (target instanceof import_obsidian6.TFolder && target.isRoot()) return;
     if (this.isInlineRenaming) return;
     const targetPath = target.path;
     let hostEl = null;
     let titleEl = null;
     let isCardHeader = false;
     const rows = Array.from(this.gridEl.querySelectorAll(".fb-row"));
-    const matchedRow = rows.find((el) => el.dataset.path === targetPath);
+    const matchedRow = rows.find((el) => Number(el.dataset.cardIndex) === this.focusedCardIndex && el.dataset.path === targetPath) ?? rows.find((el) => el.dataset.path === targetPath);
     if (matchedRow) {
       hostEl = matchedRow;
       titleEl = matchedRow.querySelector(".tree-item-inner");
     }
-    if (!titleEl && target instanceof import_obsidian5.TFolder) {
+    if (!titleEl && target instanceof import_obsidian6.TFolder) {
       const cards = Array.from(this.gridEl.querySelectorAll(".fb-card:not(.is-root-card)"));
       const matchedCard = cards.find((el) => normalizeFolderStr(el.dataset.dropFolder) === normalizeFolderStr(targetPath));
       if (matchedCard) {
@@ -3874,7 +4344,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       this.promptRenameModalFallback(target);
       return;
     }
-    const isMd = target instanceof import_obsidian5.TFile && target.extension === "md";
+    const isMd = target instanceof import_obsidian6.TFile && target.extension === "md";
     const initialValue = isMd ? target.basename : target.name;
     const prevDraggable = hostEl.getAttribute("draggable");
     hostEl.setAttribute("draggable", "false");
@@ -3904,26 +4374,26 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       if (!cleanup()) return;
       if (!rawName) return;
       if (/[\\/:*?"<>|]/.test(rawName)) {
-        new import_obsidian5.Notice(i18n.invalidNameChars());
+        new import_obsidian6.Notice(i18n.invalidNameChars());
         return;
       }
       const finalName = isMd && !rawName.endsWith(".md") ? `${rawName}.md` : rawName;
       const parentPath = normalizeFolderRef(target.parent);
-      const destPath = (0, import_obsidian5.normalizePath)(parentPath ? `${parentPath}/${finalName}` : finalName);
+      const destPath = (0, import_obsidian6.normalizePath)(parentPath ? `${parentPath}/${finalName}` : finalName);
       if (destPath === target.path) return;
       if (this.app.vault.getAbstractFileByPath(destPath)) {
-        new import_obsidian5.Notice(i18n.sameNameExists());
+        new import_obsidian6.Notice(i18n.sameNameExists());
         return;
       }
       try {
         await this.app.fileManager.renameFile(target, destPath);
         if (!isCardHeader) {
-          this.focusedItemKey = target instanceof import_obsidian5.TFolder ? `folder:${destPath}` : `file:${destPath}`;
+          this.focusedItemKey = target instanceof import_obsidian6.TFolder ? `folder:${destPath}` : `file:${destPath}`;
         }
         this.renderAll();
         this.scrollFocusedIntoView();
       } catch (err) {
-        new import_obsidian5.Notice(i18n.renameFailed(err instanceof Error ? err.message : String(err)));
+        new import_obsidian6.Notice(i18n.renameFailed(err instanceof Error ? err.message : String(err)));
       }
     };
     const cancel = () => {
@@ -3954,7 +4424,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     this.startInlineRename(target);
   }
   promptRenameModalFallback(target) {
-    const isMd = target instanceof import_obsidian5.TFile && target.extension === "md";
+    const isMd = target instanceof import_obsidian6.TFile && target.extension === "md";
     const initial = isMd ? target.basename : target.name;
     this.isSubModalOpen = true;
     this.syncScopeState();
@@ -3966,17 +4436,17 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       onSubmit: async (rawName) => {
         const finalName = isMd && !rawName.endsWith(".md") ? `${rawName}.md` : rawName;
         const parentPath = normalizeFolderRef(target.parent);
-        const destPath = (0, import_obsidian5.normalizePath)(parentPath ? `${parentPath}/${finalName}` : finalName);
+        const destPath = (0, import_obsidian6.normalizePath)(parentPath ? `${parentPath}/${finalName}` : finalName);
         if (destPath === target.path) return;
         if (this.app.vault.getAbstractFileByPath(destPath)) {
-          new import_obsidian5.Notice(i18n.sameNameExists());
+          new import_obsidian6.Notice(i18n.sameNameExists());
           return;
         }
         try {
           await this.app.fileManager.renameFile(target, destPath);
           this.renderAll();
         } catch (err) {
-          new import_obsidian5.Notice(i18n.renameFailed(err instanceof Error ? err.message : String(err)));
+          new import_obsidian6.Notice(i18n.renameFailed(err instanceof Error ? err.message : String(err)));
         }
       }
     });
@@ -3994,20 +4464,21 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
   // =========================================================
   getFocusedAbstractTarget() {
     const curCard = this.renderedCards[this.focusedCardIndex];
-    if (this.focusedItemKey === CARD_HEADER_KEY && curCard && !curCard.isRootCard) {
+    if (this.focusedItemKey === CARD_HEADER_KEY && curCard && !curCard.isRootCard && !curCard.isRecentCard) {
       return getFolderByPath(this.app, curCard.folderPath);
     }
     if (this.focusedItemKey?.startsWith("folder:")) {
       return getFolderByPath(this.app, this.focusedItemKey.slice(7));
     }
-    if (this.focusedItemKey?.startsWith("file:")) {
-      return getFileByPath(this.app, this.focusedItemKey.slice(5));
+    const filePath = extractFilePathFromKey(this.focusedItemKey);
+    if (filePath) {
+      return getFileByPath(this.app, filePath);
     }
     return null;
   }
   renameFocusedItem() {
     const target = this.getFocusedAbstractTarget();
-    if (!target || target instanceof import_obsidian5.TFolder && target.isRoot()) return;
+    if (!target || target instanceof import_obsidian6.TFolder && target.isRoot()) return;
     this.promptRename(target);
   }
   async deleteFocusedOrSelected() {
@@ -4016,7 +4487,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     let deleted = 0;
     for (const p of paths) {
       const target = this.app.vault.getAbstractFileByPath(p);
-      if (!target || target instanceof import_obsidian5.TFolder && target.isRoot()) continue;
+      if (!target || target instanceof import_obsidian6.TFolder && target.isRoot()) continue;
       try {
         await this.app.vault.trash(target, true);
         deleted++;
@@ -4026,7 +4497,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     if (deleted > 0) {
       this.selectedPaths.clear();
       this.selectionAnchorIndex = null;
-      new import_obsidian5.Notice(i18n.trashedItems(deleted));
+      new import_obsidian6.Notice(i18n.trashedItems(deleted));
       this.renderAll();
     }
   }
@@ -4044,29 +4515,29 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
   // [ID 6.5.35] 옵시디언 구버전 호환 파일·폴더 재귀 복제 유틸
   // -> vault.copy()는 Obsidian 1.8.7 이상에서만 존재하므로 readBinary/createBinary + 재귀 폴더 생성으로 전 버전 호환성을 보장함.
   buildUniqueCopyPath(destFolderPath, item, forceSuffix) {
-    const isFile = item instanceof import_obsidian5.TFile;
+    const isFile = item instanceof import_obsidian6.TFile;
     const base = isFile ? item.basename : item.name;
     const ext = isFile && item.extension ? `.${item.extension}` : "";
     if (!forceSuffix) {
-      const direct = (0, import_obsidian5.normalizePath)(destFolderPath ? `${destFolderPath}/${base}${ext}` : `${base}${ext}`);
+      const direct = (0, import_obsidian6.normalizePath)(destFolderPath ? `${destFolderPath}/${base}${ext}` : `${base}${ext}`);
       if (!this.app.vault.getAbstractFileByPath(direct)) return direct;
     }
     for (let n = 1; n < 1e3; n++) {
       const candidateName = `${base} ${n}${ext}`;
-      const candidate = (0, import_obsidian5.normalizePath)(destFolderPath ? `${destFolderPath}/${candidateName}` : candidateName);
+      const candidate = (0, import_obsidian6.normalizePath)(destFolderPath ? `${destFolderPath}/${candidateName}` : candidateName);
       if (!this.app.vault.getAbstractFileByPath(candidate)) return candidate;
     }
     return "";
   }
   async copyAbstractItem(source, destPath) {
-    if (source instanceof import_obsidian5.TFile) {
+    if (source instanceof import_obsidian6.TFile) {
       const data = await this.app.vault.readBinary(source);
       return await this.app.vault.createBinary(destPath, data);
     }
     await this.app.vault.createFolder(destPath);
-    if (source instanceof import_obsidian5.TFolder) {
+    if (source instanceof import_obsidian6.TFolder) {
       for (const child of source.children) {
-        const childDest = (0, import_obsidian5.normalizePath)(`${destPath}/${child.name}`);
+        const childDest = (0, import_obsidian6.normalizePath)(`${destPath}/${child.name}`);
         await this.copyAbstractItem(child, childDest);
       }
     }
@@ -4096,6 +4567,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
   }
   async pasteClipboardToFocusedFolder() {
     if (this.clipboardPaths.length === 0 || !this.clipboardMode) return;
+    if (this.renderedCards[this.focusedCardIndex]?.isRecentCard) return;
     const mode = this.clipboardMode;
     const paths = [...this.clipboardPaths];
     const destFolderPath = this.getFocusedTargetFolderPath();
@@ -4111,7 +4583,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     for (const srcPath of paths) {
       const target = this.app.vault.getAbstractFileByPath(srcPath);
       if (!target) continue;
-      if (target instanceof import_obsidian5.TFolder && this.isInvalidDropDest(destFolderPath, [target.path])) {
+      if (target instanceof import_obsidian6.TFolder && this.isInvalidDropDest(destFolderPath, [target.path])) {
         continue;
       }
       const destPath = this.buildUniqueCopyPath(destFolderPath, target, false);
@@ -4119,7 +4591,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       try {
         const created = await this.copyAbstractItem(target, destPath);
         if (!firstCreatedKey) {
-          firstCreatedKey = created instanceof import_obsidian5.TFolder ? `folder:${created.path}` : `file:${created.path}`;
+          firstCreatedKey = created instanceof import_obsidian6.TFolder ? `folder:${created.path}` : `file:${created.path}`;
         }
         copiedCount++;
       } catch {
@@ -4130,7 +4602,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       this.selectionAnchorIndex = null;
       if (firstCreatedKey) this.focusedItemKey = firstCreatedKey;
       const destName = destFolderPath || this.app.vault.getName();
-      new import_obsidian5.Notice(i18n.copiedItems(copiedCount, destName));
+      new import_obsidian6.Notice(i18n.copiedItems(copiedCount, destName));
       this.renderAll();
       this.scrollFocusedIntoView();
     }
@@ -4166,12 +4638,19 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     }
     const isFlowMode = this.plugin.settings.gridCols === "flow";
     const q = this.searchQuery.trim().toLowerCase();
-    const isCollapsed = isFlowMode && !cardModel.isRootCard && !q && this.plugin.isFlowSectionCollapsed(cardModel.folderPath);
+    const sectionKey = this.getCardOrderKey(cardModel);
+    const isCollapsed = isFlowMode && !cardModel.isRootCard && !q && this.plugin.isFlowSectionCollapsed(sectionKey);
     cardModel.isCollapsedSection = isCollapsed;
-    const folder = getFolderByPath(this.app, cardModel.folderPath);
     const nextItems = [];
-    if (folder && !isCollapsed) {
-      this.collectCardTreeItems(folder, 0, nextItems, !cardModel.isRootCard);
+    if (cardModel.isRecentCard) {
+      if (!isCollapsed) {
+        nextItems.push(...this.collectRecentFileItems(q));
+      }
+    } else {
+      const folder = getFolderByPath(this.app, cardModel.folderPath);
+      if (folder && !isCollapsed) {
+        this.collectCardTreeItems(folder, 0, nextItems, !cardModel.isRootCard);
+      }
     }
     cardModel.items = nextItems;
     const prevBody = cardEl.querySelector(".fb-card-body");
@@ -4180,7 +4659,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     cardEl.querySelector(".fb-flow-scroll-footer")?.remove();
     cardEl.toggleClass("is-section-collapsed", isCollapsed);
     cardEl.querySelector(".fb-section-caret")?.toggleClass("is-collapsed", isCollapsed);
-    if (!cardModel.isRootCard) {
+    if (!cardModel.isRootCard && !cardModel.isRecentCard) {
       const hdrIcon = cardEl.querySelector(".fb-card-header .fb-native-icon");
       const hdrTitle = cardEl.querySelector(".fb-card-header .fb-card-title");
       if (hdrIcon && hdrTitle) {
@@ -4235,7 +4714,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
   setAllSubfoldersExpanded(expanded) {
     const collectAllSubfolders = (folder, out) => {
       for (const child of folder.children) {
-        if (child instanceof import_obsidian5.TFolder) {
+        if (child instanceof import_obsidian6.TFolder) {
           const p = normalizeFolderRef(child);
           if (p) out.push(p);
           collectAllSubfolders(child, out);
@@ -4244,14 +4723,15 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     };
     const isFlowMode = this.plugin.settings.gridCols === "flow";
     const curCard = this.renderedCards[this.focusedCardIndex];
-    if (!curCard || curCard.isRootCard) {
+    if (!curCard || curCard.isRootCard || curCard.isRecentCard) {
       const folderPaths = [];
       const sectionPaths = [];
       const prevCollapsedIdx = /* @__PURE__ */ new Set();
       this.renderedCards.forEach((card, idx) => {
         if (card.isRootCard) return;
-        sectionPaths.push(card.folderPath);
+        sectionPaths.push(this.getCardOrderKey(card));
         if (card.isCollapsedSection) prevCollapsedIdx.add(idx);
+        if (card.isRecentCard) return;
         const folder = getFolderByPath(this.app, card.folderPath);
         if (folder) collectAllSubfolders(folder, folderPaths);
       });
@@ -4321,6 +4801,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
   }
   triageToCardByIndex(cardIdx) {
     if (cardIdx < 0 || cardIdx >= this.renderedCards.length) return;
+    if (this.renderedCards[cardIdx]?.isRecentCard) return;
     const sources = this.resolveCarrySourcePaths();
     if (sources.length === 0) return;
     const targetPath = this.renderedCards[cardIdx].folderPath;
@@ -4378,10 +4859,10 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     let latestMtime = 0;
     const walk = (f) => {
       for (const child of f.children) {
-        if (child instanceof import_obsidian5.TFile) {
+        if (child instanceof import_obsidian6.TFile) {
           count += 1;
           if (child.stat.mtime > latestMtime) latestMtime = child.stat.mtime;
-        } else if (child instanceof import_obsidian5.TFolder) {
+        } else if (child instanceof import_obsidian6.TFolder) {
           count += 1;
           walk(child);
         }
@@ -4392,12 +4873,12 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
   }
   pickAvailableIcon(candidates, fallback = "list") {
     for (const id of candidates) {
-      if ((0, import_obsidian5.getIcon)(id)) return id;
+      if ((0, import_obsidian6.getIcon)(id)) return id;
     }
     return fallback;
   }
   openFolderSortMenu(anchorEl) {
-    const menu = new import_obsidian5.Menu();
+    const menu = new import_obsidian6.Menu();
     menu.addItem(
       (item) => item.setTitle(i18n.sortFolderNameAsc()).setIcon(this.pickAvailableIcon(["arrow-down-az", "arrow-down-a-z", "sort-asc", "arrow-down"])).onClick(() => {
         void this.applyOneShotFolderSort("name-asc");
@@ -4431,8 +4912,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     }
     const currentFolder = parentPath ? getFolderByPath(this.app, parentPath) : this.app.vault.getRoot();
     if (!currentFolder) return;
-    const childFolders = currentFolder.children.filter((c) => c instanceof import_obsidian5.TFolder);
-    const hasRootFiles = currentFolder.children.some((c) => c instanceof import_obsidian5.TFile);
+    const childFolders = currentFolder.children.filter((c) => c instanceof import_obsidian6.TFolder);
+    const hasRootFiles = currentFolder.children.some((c) => c instanceof import_obsidian6.TFile);
     const statsMap = /* @__PURE__ */ new Map();
     if (criterion === "count-desc" || criterion === "mtime-desc") {
       for (const f of childFolders) {
@@ -4456,6 +4937,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     });
     const orderedKeys = [];
     if (hasRootFiles) orderedKeys.push(ROOT_CARD_ORDER_KEY);
+    if (!parentPath && this.plugin.settings.showRecentFilesCard) {
+      orderedKeys.push(RECENT_CARD_ORDER_KEY);
+    }
     for (const f of childFolders) {
       orderedKeys.push(normalizeFolderRef(f));
     }
@@ -4514,7 +4998,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData(DRAG_MIME, JSON.stringify(this.activeDragPaths));
     const firstItem = this.app.vault.getAbstractFileByPath(this.activeDragPaths[0]);
-    const label = firstItem ? firstItem instanceof import_obsidian5.TFile && firstItem.extension === "md" ? firstItem.basename : firstItem.name : path;
+    const label = firstItem ? firstItem instanceof import_obsidian6.TFile && firstItem.extension === "md" ? firstItem.basename : firstItem.name : path;
     const ghost = document.body.createDiv({
       cls: "fb-drag-ghost",
       text: this.activeDragPaths.length > 1 ? i18n.dragGhostMulti(label, this.activeDragPaths.length - 1) : label
@@ -4644,13 +5128,13 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
     for (const srcPath of unique) {
       const target = this.app.vault.getAbstractFileByPath(srcPath);
       if (!target) continue;
-      if (target instanceof import_obsidian5.TFolder && this.isInvalidDropDest(destFolderPath, [target.path])) {
+      if (target instanceof import_obsidian6.TFolder && this.isInvalidDropDest(destFolderPath, [target.path])) {
         skipped++;
         continue;
       }
       const currentParent = normalizeFolderRef(target.parent);
       if (currentParent === destFolderPath) continue;
-      const destPath = (0, import_obsidian5.normalizePath)(destFolderPath ? `${destFolderPath}/${target.name}` : target.name);
+      const destPath = (0, import_obsidian6.normalizePath)(destFolderPath ? `${destFolderPath}/${target.name}` : target.name);
       if (this.app.vault.getAbstractFileByPath(destPath)) {
         skipped++;
         continue;
@@ -4658,7 +5142,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       try {
         await this.app.fileManager.renameFile(target, destPath);
         if (moves.length === 0) {
-          firstMovedType = target instanceof import_obsidian5.TFolder ? "folder" : "file";
+          firstMovedType = target instanceof import_obsidian6.TFolder ? "folder" : "file";
         }
         moves.push({ fromPath: srcPath, toPath: destPath });
       } catch {
@@ -4674,11 +5158,11 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       this.selectionAnchorIndex = null;
       this.focusedItemKey = `${firstMovedType}:${moves[0].toPath}`;
       const destName = destFolderPath || this.app.vault.getName();
-      new import_obsidian5.Notice(i18n.movedItems(moves.length, destName));
+      new import_obsidian6.Notice(i18n.movedItems(moves.length, destName));
       this.renderAll();
       this.scrollFocusedIntoView();
     } else if (skipped > 0) {
-      new import_obsidian5.Notice(i18n.moveFailedConflict());
+      new import_obsidian6.Notice(i18n.moveFailedConflict());
     } else {
       this.syncFocusAndSelectionDOM();
     }
@@ -4698,7 +5182,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       }
     }
     if (restored > 0) {
-      new import_obsidian5.Notice(i18n.undidMove(restored));
+      new import_obsidian6.Notice(i18n.undidMove(restored));
       this.renderAll();
     }
   }
@@ -4840,7 +5324,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       if (!cardEl) continue;
       const cardIdx = Number(cardEl.dataset.cardIndex);
       const card = this.renderedCards[cardIdx];
-      if (!card) continue;
+      if (!card || card.isRecentCard) continue;
       const folderPath = normalizeFolderStr(card.folderPath);
       if (this.isInvalidDropDest(folderPath, this.carryPaths)) continue;
       if (excludeFolderPath !== null && folderPath === excludeFolderPath) continue;
@@ -5256,7 +5740,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       e.stopPropagation();
       const { card, item } = this.findFocusedCardAndIndex();
       if (this.plugin.settings.gridCols === "flow" && this.focusedItemKey === CARD_HEADER_KEY && card && !card.isRootCard) {
-        this.toggleFlowSectionInPlace(this.focusedCardIndex, card.folderPath);
+        this.toggleFlowSectionInPlace(this.focusedCardIndex, this.getCardOrderKey(card));
         return;
       }
       if (item?.type === "folder") {
@@ -5279,11 +5763,11 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       e.preventDefault();
       e.stopPropagation();
       const { card, item } = this.findFocusedCardAndIndex();
-      if (this.focusedItemKey === CARD_HEADER_KEY && card && !card.isRootCard) {
+      if (this.focusedItemKey === CARD_HEADER_KEY && card && !card.isRootCard && !card.isRecentCard) {
         this.navigateToFolder(card.folderPath);
         return;
       }
-      if (e.shiftKey && card && !card.isRootCard) {
+      if (e.shiftKey && card && !card.isRootCard && !card.isRecentCard) {
         this.navigateToFolder(card.folderPath);
         return;
       }
@@ -5292,7 +5776,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       } else if (item?.type === "file") {
         const file = getFileByPath(this.app, item.path);
         if (file) void this.openFile(file, meta);
-      } else if (card && !card.isRootCard) {
+      } else if (card && !card.isRootCard && !card.isRecentCard) {
         this.navigateToFolder(card.folderPath);
       }
       return;
@@ -5302,92 +5786,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian5.ItemView {
       e.stopPropagation();
       this.goUp();
     }
-  }
-};
-
-// src/settings.ts
-var import_obsidian6 = require("obsidian");
-var FolderBoardSettingTab = class extends import_obsidian6.PluginSettingTab {
-  constructor(app, plugin) {
-    super(app, plugin);
-    this.plugin = plugin;
-  }
-  display() {
-    const { containerEl } = this;
-    containerEl.empty();
-    new import_obsidian6.Setting(containerEl).setName(i18n.settingLanguageName()).setDesc(i18n.settingLanguageDesc()).addDropdown(
-      (dd) => dd.addOption("auto", i18n.settingLanguageAuto()).addOption("en", i18n.settingLanguageEn()).addOption("ko", i18n.settingLanguageKo()).setValue(this.plugin.settings.languageMode).onChange(async (value) => {
-        await this.plugin.setLanguageModeSetting(value);
-        this.display();
-      })
-    );
-    new import_obsidian6.Setting(containerEl).setName(i18n.settingCmdAliasName()).setDesc(i18n.settingCmdAliasDesc()).addText(
-      (text) => text.setPlaceholder(i18n.settingCmdAliasPlaceholder()).setValue(this.plugin.settings.openCommandAlias).onChange(async (value) => {
-        this.plugin.settings.openCommandAlias = value;
-        this.plugin.syncCommandNames();
-        await this.plugin.saveSettings();
-      })
-    );
-    new import_obsidian6.Setting(containerEl).setName(i18n.settingLayoutName()).setDesc(i18n.settingLayoutDesc()).addDropdown(
-      (dd) => dd.addOption("flow", i18n.settingLayoutFlow()).addOption("vertical", i18n.settingLayoutVertical()).addOption("horizontal", i18n.settingLayoutHorizontal()).setValue(this.plugin.settings.gridCols).onChange(async (value) => {
-        this.plugin.settings.gridCols = value;
-        await this.plugin.saveSettings();
-        this.plugin.refreshOpenViews();
-      })
-    );
-    new import_obsidian6.Setting(containerEl).setName(i18n.settingSortName()).addDropdown(
-      (dd) => dd.addOption("name", i18n.settingSortOptName()).addOption("mtime", i18n.settingSortOptMtime()).setValue(this.plugin.settings.sortBy).onChange(async (value) => {
-        this.plugin.settings.sortBy = value;
-        await this.plugin.saveSettings();
-        this.plugin.refreshOpenViews();
-      })
-    );
-    new import_obsidian6.Setting(containerEl).setName(i18n.settingOpenBehaviorName()).addDropdown(
-      (dd) => dd.addOption("same-tab", i18n.settingOpenSameTab()).addOption("new-tab", i18n.settingOpenNewTab()).setValue(this.plugin.settings.openBehavior).onChange(async (value) => {
-        this.plugin.settings.openBehavior = value;
-        await this.plugin.saveSettings();
-      })
-    );
-    new import_obsidian6.Setting(containerEl).setName(i18n.settingAutoPinName()).setDesc(i18n.settingAutoPinDesc()).addToggle(
-      (toggle) => toggle.setValue(this.plugin.settings.autoPinTab).onChange(async (value) => {
-        this.plugin.settings.autoPinTab = value;
-        await this.plugin.saveSettings();
-        this.plugin.syncOpenBoardPinState(value);
-      })
-    );
-    new import_obsidian6.Setting(containerEl).setName(i18n.settingAutoCollapseName()).setDesc(i18n.settingAutoCollapseDesc()).addToggle(
-      (toggle) => toggle.setValue(this.plugin.settings.autoCollapseLeftSidebar).onChange(async (value) => {
-        await this.plugin.setAutoCollapseLeftSidebar(value);
-      })
-    );
-    new import_obsidian6.Setting(containerEl).setName(i18n.settingNoteHeaderReturnName()).setDesc(i18n.settingNoteHeaderReturnDesc()).addToggle(
-      (toggle) => toggle.setValue(this.plugin.settings.showReturnButtonInNoteHeader).onChange(async (value) => {
-        this.plugin.settings.showReturnButtonInNoteHeader = value;
-        await this.plugin.saveSettings();
-        this.plugin.syncLeafReturnButtons();
-      })
-    );
-    new import_obsidian6.Setting(containerEl).setName(i18n.settingEdgeBehaviorName()).setDesc(i18n.settingEdgeBehaviorDesc()).addDropdown(
-      (dd) => dd.addOption("adaptive", i18n.settingEdgeAdaptive()).addOption("loop", i18n.settingEdgeLoop()).setValue(this.plugin.settings.verticalEdgeBehavior).onChange(async (value) => {
-        this.plugin.settings.verticalEdgeBehavior = value;
-        await this.plugin.saveSettings();
-      })
-    );
-    new import_obsidian6.Setting(containerEl).setName(i18n.settingResetOrderName()).setDesc(i18n.settingResetOrderDesc()).addButton(
-      (btn) => btn.setButtonText(i18n.reset()).onClick(async () => {
-        await this.plugin.resetAllFolderOrders();
-        this.plugin.refreshOpenViews();
-      })
-    );
-    new import_obsidian6.Setting(containerEl).setName(i18n.settingResetExpandedName()).addButton(
-      (btn) => btn.setButtonText(i18n.reset()).onClick(async () => {
-        await this.plugin.resetAllExpandedStates();
-        this.plugin.refreshOpenViews();
-      })
-    );
-    new import_obsidian6.Setting(containerEl).setName(i18n.settingShortcutsHeading()).setHeading();
-    const shortcutWrap = containerEl.createDiv({ cls: "fb-settings-shortcuts" });
-    renderShortcutsGrid(shortcutWrap);
   }
 };
 
@@ -5410,7 +5808,12 @@ var DEFAULT_SETTINGS = {
   cardRowUnitsByMode: { vertical: {}, horizontal: {} },
   autoPinTab: true,
   autoCollapseLeftSidebar: false,
-  showReturnButtonInNoteHeader: true
+  showReturnButtonInNoteHeader: true,
+  startupPageMode: "none",
+  startupNotePath: "",
+  startupCommandId: "",
+  showRecentFilesCard: true,
+  recentFilesCount: 15
 };
 
 // src/main.ts
@@ -5427,6 +5830,7 @@ var FolderBoardPlugin = class extends import_obsidian7.Plugin {
     this.leftSidebarCollapsedByBoard = false;
     this.lastBoardVisible = false;
     this.sidebarSyncRaf = null;
+    this.startupTimer = null;
   }
   async onload() {
     await this.loadSettings();
@@ -5452,10 +5856,14 @@ var FolderBoardPlugin = class extends import_obsidian7.Plugin {
       }
     });
     this.addSettingTab(new FolderBoardSettingTab(this.app, this));
+    const isAppStartup = !this.app.workspace.layoutReady;
     this.app.workspace.onLayoutReady(() => {
       this.injectFileExplorerLaunchButtons();
       this.syncLeafReturnButtons();
       this.scheduleLeftSidebarSync();
+      if (isAppStartup) {
+        this.scheduleStartupPage();
+      }
     });
     this.registerEvent(
       this.app.workspace.on("layout-change", () => {
@@ -5475,6 +5883,66 @@ var FolderBoardPlugin = class extends import_obsidian7.Plugin {
         this.syncLeafReturnButtons();
       })
     );
+    this.registerEvent(
+      this.app.vault.on("rename", (file, oldPath) => {
+        if (file instanceof import_obsidian7.TFile && this.settings.startupNotePath && this.settings.startupNotePath === oldPath) {
+          this.settings.startupNotePath = file.path;
+          void this.saveSettings();
+          this.syncOpenBoardStartupState();
+        }
+      })
+    );
+  }
+  // [ID 6.6.18] 옵시디언 시작 시 지정 화면 자동 열기 (기존 탭 유지, 타 플러그인 로딩 지연 방어)
+  // -> onLayoutReady 직후 짧은 지연(160ms)을 두어 캘린더 메모 등 타 플러그인 명령어가 모두 등록된 뒤 안전하게 실행함.
+  scheduleStartupPage() {
+    if (this.settings.startupPageMode === "none") return;
+    if (this.startupTimer !== null) {
+      window.clearTimeout(this.startupTimer);
+    }
+    this.startupTimer = window.setTimeout(() => {
+      this.startupTimer = null;
+      void this.applyStartupPage();
+    }, 160);
+  }
+  async applyStartupPage() {
+    const mode = this.settings.startupPageMode;
+    if (mode === "none") return;
+    if (mode === "folder-board") {
+      await this.activateBoardView();
+      return;
+    }
+    if (mode === "note") {
+      const targetPath = (this.settings.startupNotePath || "").trim();
+      if (!targetPath) return;
+      const abstractFile = this.app.vault.getAbstractFileByPath(targetPath);
+      if (!(abstractFile instanceof import_obsidian7.TFile)) return;
+      let existingLeaf = null;
+      this.app.workspace.iterateAllLeaves((leaf) => {
+        if (existingLeaf) return;
+        if (leaf.getRoot() !== this.app.workspace.rootSplit) return;
+        const leafFile = leaf.view?.file;
+        if (leafFile?.path === abstractFile.path) {
+          existingLeaf = leaf;
+        }
+      });
+      if (existingLeaf) {
+        this.app.workspace.setActiveLeaf(existingLeaf, { focus: true });
+      } else {
+        const newLeaf = this.app.workspace.getLeaf("tab");
+        await newLeaf.openFile(abstractFile, { active: true });
+      }
+      return;
+    }
+    if (mode === "command") {
+      const cmdId = (this.settings.startupCommandId || "").trim();
+      if (!cmdId) return;
+      try {
+        const cmds = this.app.commands;
+        cmds?.executeCommandById?.(cmdId);
+      } catch {
+      }
+    }
   }
   // [ID 6.6.13] Folder Board 가시성 기준 좌측 사이드바 스마트 자동 접힘·복원
   // -> 1) 수동 접힘 존중(직접 접어둔 사이드바는 나갔다 와도 안 펼침),
@@ -5674,6 +6142,10 @@ var FolderBoardPlugin = class extends import_obsidian7.Plugin {
     }
   }
   onunload() {
+    if (this.startupTimer !== null) {
+      window.clearTimeout(this.startupTimer);
+      this.startupTimer = null;
+    }
     if (this.sidebarSyncRaf !== null) {
       window.cancelAnimationFrame(this.sidebarSyncRaf);
       this.sidebarSyncRaf = null;
@@ -5722,6 +6194,13 @@ var FolderBoardPlugin = class extends import_obsidian7.Plugin {
       leaf.setPinned(pinned);
       if (leaf.view instanceof FolderBoardView) {
         leaf.view.syncPinButtonState();
+      }
+    }
+  }
+  syncOpenBoardStartupState() {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FOLDER_BOARD)) {
+      if (leaf.view instanceof FolderBoardView) {
+        leaf.view.syncStartupButtonState();
       }
     }
   }
@@ -5825,6 +6304,23 @@ var FolderBoardPlugin = class extends import_obsidian7.Plugin {
     }
     if (typeof this.settings.showReturnButtonInNoteHeader !== "boolean") {
       this.settings.showReturnButtonInNoteHeader = DEFAULT_SETTINGS.showReturnButtonInNoteHeader;
+    }
+    if (this.settings.startupPageMode !== "none" && this.settings.startupPageMode !== "folder-board" && this.settings.startupPageMode !== "note" && this.settings.startupPageMode !== "command") {
+      this.settings.startupPageMode = DEFAULT_SETTINGS.startupPageMode;
+    }
+    if (typeof this.settings.startupNotePath !== "string") {
+      this.settings.startupNotePath = DEFAULT_SETTINGS.startupNotePath;
+    }
+    if (typeof this.settings.startupCommandId !== "string") {
+      this.settings.startupCommandId = DEFAULT_SETTINGS.startupCommandId;
+    }
+    if (typeof this.settings.showRecentFilesCard !== "boolean") {
+      this.settings.showRecentFilesCard = DEFAULT_SETTINGS.showRecentFilesCard;
+    }
+    if (typeof this.settings.recentFilesCount !== "number" || !Number.isFinite(this.settings.recentFilesCount) || this.settings.recentFilesCount < 1) {
+      this.settings.recentFilesCount = DEFAULT_SETTINGS.recentFilesCount;
+    } else {
+      this.settings.recentFilesCount = Math.max(1, Math.min(50, Math.round(this.settings.recentFilesCount)));
     }
     this.expandedSet = new Set(this.settings.expandedFolders || []);
     this.collapsedFlowSet = new Set(this.settings.collapsedFlowSections || []);
