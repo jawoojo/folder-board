@@ -1,7 +1,7 @@
 {
   "name": "folder-board",
   "version": "0.1.0",
-  "description": "2D native folder explorer board for Obsidian with keyboard navigation and drag-and-drop triage.",
+  "description": "Keyboard-first 2D file explorer and folder dashboard with multi-column Flow and drag-split Grid cards, instant quick edit, and drag-and-drop note organizing.",
   "main": "main.js",
   "scripts": {
     "build": "node esbuild.config.mjs production",

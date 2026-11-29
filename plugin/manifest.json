@@ -3,7 +3,7 @@
   "name": "Folder Board",
   "version": "0.1.0",
   "minAppVersion": "1.5.0",
-  "description": "2D native folder explorer board with keyboard navigation, Quick Look preview, and drag-and-drop triage.",
+  "description": "Keyboard-first 2D file explorer and folder dashboard with multi-column Flow and drag-split Grid cards, instant quick edit, and drag-and-drop note organizing.",
   "author": "Folder Board",
   "isDesktopOnly": true
 }
