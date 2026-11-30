@@ -194,6 +194,18 @@ export class FolderBoardSettingTab extends PluginSettingTab {
         })
       );
 
+    // [ID 6.4.10] 탭 상단 헤더 우측(⋮ 왼쪽) 볼트 전환·북마크·설정 버튼 일괄 표시 토글
+    new Setting(containerEl)
+      .setName(i18n.settingHeaderUtilityName())
+      .setDesc(i18n.settingHeaderUtilityDesc())
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.showHeaderUtilityButtons).onChange(async (value) => {
+          this.plugin.settings.showHeaderUtilityButtons = value;
+          await this.plugin.saveSettings();
+          this.plugin.syncLeafReturnButtons();
+        })
+      );
+
     // [ID 6.4.9] 옵시디언 시작 시 자동으로 열 화면 설정 (기존 탭 유지, 폴더 보드·노트·타 플러그인 명령어 선택)
     new Setting(containerEl)
       .setName(i18n.settingStartupPageName())

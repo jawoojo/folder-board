@@ -1322,3 +1322,17 @@
   text-align: right;
   min-width: 0;
 }
+
+/* [ID 6.7.22] 탭 상단 헤더(.view-actions) 우측 유틸리티 버튼(볼트·북마크·설정)과 기본 액션 사이 구분선 */
+.view-actions .fb-header-utility-sep {
+  width: 1px;
+  height: 14px;
+  margin: 0 3px;
+  background-color: var(--background-modifier-border);
+  opacity: 0.75;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+.view-actions .fb-header-utility-sep:last-child {
+  display: none;
+}

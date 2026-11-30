@@ -104,6 +104,7 @@ export const i18n = {
   quickEditAria: () => tr("빠른 편집 (Space)", "Quick Edit (Space)"),
   vaultSwitcherAria: () => tr("볼트 전환 (다른 볼트 열기)", "Switch vault"),
   bookmarksAria: () => tr("북마크 (B)", "Bookmarks (B)"),
+  headerBookmarksAria: () => tr("북마크", "Bookmarks"),
   bookmarksEmpty: () => tr("저장된 북마크가 없습니다", "No bookmarks yet"),
   bookmarksDisabled: () => tr("북마크 코어 플러그인이 꺼져 있습니다", "Bookmarks core plugin is disabled"),
   openBookmarksPane: () => tr("북마크 패널 열기", "Open Bookmarks pane"),
@@ -248,6 +249,14 @@ export const i18n = {
     tr(
       "글쓰기 화면 좌측 상단(← → 옆)에 Folder Board로 즉시 돌아가는 버튼을 표시합니다. (⌘/Ctrl+클릭 시 해당 노트의 폴더 열기)",
       "Shows a 1-click return button next to ← → in note headers to jump straight back to Folder Board. (⌘/Ctrl+click opens the note's folder.)"
+    ),
+
+  settingHeaderUtilityName: () =>
+    tr("상단 헤더에 볼트·북마크·설정 버튼 표시", "Show vault, bookmarks & settings buttons in header"),
+  settingHeaderUtilityDesc: () =>
+    tr(
+      "모든 탭 상단 헤더 오른쪽(⋮ 왼쪽)에 볼트 전환·북마크·설정 버튼을 표시합니다. 보드 밖 노트에서도 좌측 패널 없이 바로 접근할 수 있습니다.",
+      "Shows Vault switcher, Bookmarks, and Settings buttons on the right side of tab headers (left of ⋮) for instant access even outside Folder Board."
     ),
 
   settingStartupPageName: () => tr("옵시디언 시작 시 자동으로 열 화면", "Startup page on launch"),

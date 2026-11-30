@@ -39,6 +39,8 @@ export interface FolderBoardSettings {
   autoPinTab: boolean;
   autoCollapseLeftSidebar: boolean;
   showReturnButtonInNoteHeader: boolean;
+  // [ID 6.1.10] 탭 상단 헤더 오른쪽(⋮ 왼쪽) 볼트 전환·북마크·설정 일괄 표시 여부
+  showHeaderUtilityButtons: boolean;
   // [ID 6.1.8] 옵시디언 시작 시 자동으로 열 화면 설정 (기존 탭 유지)
   startupPageMode: StartupPageMode;
   startupNotePath: string;
@@ -67,6 +69,7 @@ export const DEFAULT_SETTINGS: FolderBoardSettings = {
   autoPinTab: true,
   autoCollapseLeftSidebar: false,
   showReturnButtonInNoteHeader: true,
+  showHeaderUtilityButtons: true,
   startupPageMode: "none",
   startupNotePath: "",
   startupCommandId: "",

@@ -1,6 +1,6 @@
 // [ID 6.6] Folder Board 옵시디언 플러그인 엔트리포인트
 // -> ItemView 등록, 리본/커맨드, 설정 탭, 영속 펼침·접힘 상태 및 사용자 지정 폴더 순서를 관리함.
-import { Command, Plugin, TFile, WorkspaceLeaf, WorkspaceSidedock, setIcon } from "obsidian";
+import { Command, Menu, Plugin, TFile, WorkspaceLeaf, WorkspaceSidedock, getIcon, setIcon } from "obsidian";
 import { FolderBoardView, VIEW_TYPE_FOLDER_BOARD } from "./board-view";
 import { i18n, isKoreanLocale, setLanguageMode } from "./i18n";
 import { FolderBoardSettingTab } from "./settings";
@@ -281,13 +281,20 @@ export default class FolderBoardPlugin extends Plugin {
     document.querySelectorAll(".fb-explorer-launch-btn").forEach((el) => el.remove());
   }
 
-  // [ID 6.6.17] 일반 노트 상단 헤더 좌측(← → 바로 옆) Folder Board 1클릭 복귀 버튼 동기화
-  // -> 본문을 1px도 가리지 않으며, 사이드바·보드 탭·Space 우측 분할 편집기(quickEditLeaf)에는 표시하지 않음.
+  // [ID 6.6.17] 일반 노트 상단 헤더 좌측(← → 옆) 복귀 버튼 + [ID 6.6.19] 모든 탭 우측(.view-actions) 볼트·북마크·설정 버튼 동기화
+  // -> 본문을 1px도 가리지 않으며, Space 우측 분할 편집기(quickEditLeaf) 및 사이드바에는 중복 표시하지 않음.
+  // -> 우측 유틸리티 버튼은 기존 ⋮(더보기)·편집모드 버튼 왼쪽에 삽입해 옵시디언 기본 클릭 습관을 보존함.
   syncLeafReturnButtons(): void {
-    if (!this.settings.showReturnButtonInNoteHeader) {
+    const showReturn = this.settings.showReturnButtonInNoteHeader;
+    const showUtility = this.settings.showHeaderUtilityButtons;
+
+    if (!showReturn) {
       this.removeLeafReturnButtons();
-      return;
     }
+    if (!showUtility) {
+      this.removeLeafHeaderUtilityButtons();
+    }
+    if (!showReturn && !showUtility) return;
 
     const quickEditLeaves = new Set<WorkspaceLeaf>();
     for (const boardLeaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FOLDER_BOARD)) {
@@ -305,46 +312,307 @@ export default class FolderBoardPlugin extends Plugin {
       const isBoard = leaf.view.getViewType() === VIEW_TYPE_FOLDER_BOARD;
       const isQuickEdit = quickEditLeaves.has(leaf);
 
-      if (!isRootTab || isBoard || isQuickEdit) {
-        containerEl.querySelectorAll(".fb-leaf-return-btn").forEach((el) => el.remove());
-        return;
-      }
-
-      const navHost =
-        containerEl.querySelector<HTMLElement>(".view-header .view-header-nav-buttons") ||
-        containerEl.querySelector<HTMLElement>(".view-header .view-header-left");
-      if (!navHost) return;
-
-      const existing = navHost.querySelector<HTMLElement>(".fb-leaf-return-btn");
-      if (existing) {
-        existing.setAttr("aria-label", i18n.noteHeaderReturnAria());
-        return;
-      }
-
-      const btn = navHost.createEl("button", {
-        cls: "clickable-icon view-action fb-leaf-return-btn",
-        attr: { "aria-label": i18n.noteHeaderReturnAria() }
-      });
-      setIcon(btn, "layout-grid");
-      btn.addEventListener("click", (e: MouseEvent) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (e.metaKey || e.ctrlKey) {
-          const leafFile =
-            (leaf.view as { file?: { parent?: { isRoot?: () => boolean; path?: string } | null } | null }).file ??
-            this.app.workspace.getActiveFile();
-          const parent = leafFile?.parent;
-          const folderPath = parent && !parent.isRoot?.() && parent.path ? parent.path : "";
-          void this.activateBoardView(folderPath);
+      // 1) 좌측 복귀 버튼 (일반 루트 탭 전용: 사이드바·보드 탭·Quick Edit 제외)
+      if (showReturn) {
+        if (!isRootTab || isBoard || isQuickEdit) {
+          containerEl.querySelectorAll(".fb-leaf-return-btn").forEach((el) => el.remove());
         } else {
-          void this.activateBoardView();
+          const navHost =
+            containerEl.querySelector<HTMLElement>(".view-header .view-header-nav-buttons") ||
+            containerEl.querySelector<HTMLElement>(".view-header .view-header-left");
+          if (navHost) {
+            const existing = navHost.querySelector<HTMLElement>(".fb-leaf-return-btn");
+            if (existing) {
+              existing.setAttr("aria-label", i18n.noteHeaderReturnAria());
+            } else {
+              const btn = navHost.createEl("button", {
+                cls: "clickable-icon view-action fb-leaf-return-btn",
+                attr: { "aria-label": i18n.noteHeaderReturnAria() }
+              });
+              setIcon(btn, "layout-grid");
+              btn.addEventListener("click", (e: MouseEvent) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.metaKey || e.ctrlKey) {
+                  const leafFile =
+                    (leaf.view as { file?: { parent?: { isRoot?: () => boolean; path?: string } | null } | null }).file ??
+                    this.app.workspace.getActiveFile();
+                  const parent = leafFile?.parent;
+                  const folderPath = parent && !parent.isRoot?.() && parent.path ? parent.path : "";
+                  void this.activateBoardView(folderPath);
+                } else {
+                  void this.activateBoardView();
+                }
+              });
+            }
+          }
         }
-      });
+      }
+
+      // 2) 우측 전역 유틸리티 버튼: 볼트 전환 · 북마크 · 설정 (보드 포함 모든 루트 탭, 사이드바·Quick Edit 제외)
+      if (showUtility) {
+        if (!isRootTab || isQuickEdit) {
+          containerEl
+            .querySelectorAll(".fb-header-utility-btn, .fb-header-utility-sep")
+            .forEach((el) => el.remove());
+        } else {
+          const actionsEl = containerEl.querySelector<HTMLElement>(".view-header .view-actions");
+          if (actionsEl) {
+            const existingVault = actionsEl.querySelector<HTMLElement>(".fb-header-vault-btn");
+            const existingBookmark = actionsEl.querySelector<HTMLElement>(".fb-header-bookmark-btn");
+            const existingSettings = actionsEl.querySelector<HTMLElement>(".fb-header-settings-btn");
+
+            if (existingVault && existingBookmark && existingSettings) {
+              existingVault.setAttr("aria-label", i18n.vaultSwitcherAria());
+              existingBookmark.setAttr("aria-label", isBoard ? i18n.bookmarksAria() : i18n.headerBookmarksAria());
+              existingSettings.setAttr("aria-label", i18n.settingsAria());
+            } else {
+              actionsEl
+                .querySelectorAll(".fb-header-utility-btn, .fb-header-utility-sep")
+                .forEach((el) => el.remove());
+
+              const insertAnchor = actionsEl.firstChild;
+
+              const vaultBtn = document.createElement("button");
+              vaultBtn.className = "clickable-icon view-action fb-header-utility-btn fb-header-vault-btn";
+              vaultBtn.setAttribute("aria-label", i18n.vaultSwitcherAria());
+              setIcon(vaultBtn, this.pickAvailableIcon(["vault", "hard-drive", "layers", "database"], "database"));
+              vaultBtn.addEventListener("click", (e: MouseEvent) => {
+                e.preventDefault();
+                e.stopPropagation();
+                this.openVaultSwitcher();
+              });
+
+              const bookmarkBtn = document.createElement("button");
+              bookmarkBtn.className = "clickable-icon view-action fb-header-utility-btn fb-header-bookmark-btn";
+              bookmarkBtn.setAttribute("aria-label", isBoard ? i18n.bookmarksAria() : i18n.headerBookmarksAria());
+              setIcon(bookmarkBtn, "bookmark");
+              bookmarkBtn.addEventListener("click", (e: MouseEvent) => {
+                e.preventDefault();
+                e.stopPropagation();
+                this.openBookmarksMenu(bookmarkBtn, leaf);
+              });
+
+              const settingsBtn = document.createElement("button");
+              settingsBtn.className = "clickable-icon view-action fb-header-utility-btn fb-header-settings-btn";
+              settingsBtn.setAttribute("aria-label", i18n.settingsAria());
+              setIcon(settingsBtn, "settings");
+              settingsBtn.addEventListener("click", (e: MouseEvent) => {
+                e.preventDefault();
+                e.stopPropagation();
+                this.openObsidianSettings(e.metaKey || e.ctrlKey);
+              });
+              settingsBtn.addEventListener("contextmenu", (e: MouseEvent) => {
+                e.preventDefault();
+                e.stopPropagation();
+                this.openObsidianSettings(true);
+              });
+
+              const sepEl = document.createElement("span");
+              sepEl.className = "fb-header-utility-sep";
+              sepEl.setAttribute("aria-hidden", "true");
+
+              actionsEl.insertBefore(vaultBtn, insertAnchor);
+              actionsEl.insertBefore(bookmarkBtn, insertAnchor);
+              actionsEl.insertBefore(settingsBtn, insertAnchor);
+              actionsEl.insertBefore(sepEl, insertAnchor);
+            }
+          }
+        }
+      }
     });
   }
 
   private removeLeafReturnButtons(): void {
     document.querySelectorAll(".fb-leaf-return-btn").forEach((el) => el.remove());
+  }
+
+  private removeLeafHeaderUtilityButtons(): void {
+    document.querySelectorAll(".fb-header-utility-btn, .fb-header-utility-sep").forEach((el) => el.remove());
+  }
+
+  private pickAvailableIcon(candidates: string[], fallback: string): string {
+    for (const id of candidates) {
+      if (getIcon(id)) return id;
+    }
+    return fallback;
+  }
+
+  // [ID 6.6.19] 공용 볼트 전환기 · 옵시디언 설정 · 코어 북마크 드롭다운 실행기
+  // -> 보드 내부(브레드크럼·B 단축키)와 모든 탭 상단 헤더 유틸리티 버튼이 단일 구현을 공유함.
+  executeObsidianCommand(commandId: string): boolean {
+    const cmds = (
+      this.app as unknown as {
+        commands?: { executeCommandById?: (id: string) => boolean };
+      }
+    ).commands;
+    return Boolean(cmds?.executeCommandById?.(commandId));
+  }
+
+  openVaultSwitcher(): void {
+    this.executeObsidianCommand("app:open-vault");
+  }
+
+  openObsidianSettings(openPluginTab = false): void {
+    const settingApi = (
+      this.app as unknown as {
+        setting?: { open?: () => void; openTabById?: (id: string) => void };
+      }
+    ).setting;
+    if (settingApi?.open) {
+      settingApi.open();
+      if (openPluginTab && settingApi.openTabById) {
+        settingApi.openTabById(this.manifest.id);
+      }
+      return;
+    }
+    this.executeObsidianCommand("app:open-settings");
+  }
+
+  openBookmarksMenu(anchorEl: HTMLElement, sourceLeaf?: WorkspaceLeaf): void {
+    interface ObsidianBookmarkItem {
+      type?: string;
+      title?: string;
+      path?: string;
+      subpath?: string;
+      query?: string;
+      url?: string;
+      items?: ObsidianBookmarkItem[];
+    }
+    interface BookmarksPluginLike {
+      enabled?: boolean;
+      instance?: {
+        items?: ObsidianBookmarkItem[];
+        openBookmark?: (item: ObsidianBookmarkItem, newLeaf?: boolean) => void;
+      };
+    }
+
+    const bookmarksPlugin = (
+      this.app as unknown as {
+        internalPlugins?: { plugins?: { bookmarks?: BookmarksPluginLike } };
+      }
+    ).internalPlugins?.plugins?.bookmarks;
+
+    const menu = new Menu();
+    const enabled = Boolean(bookmarksPlugin?.enabled);
+    const instance = bookmarksPlugin?.instance;
+    const rawItems = enabled && Array.isArray(instance?.items) ? instance!.items! : [];
+    const boardView = sourceLeaf?.view instanceof FolderBoardView ? sourceLeaf.view : null;
+
+    let addedCount = 0;
+
+    const appendItems = (items: ObsidianBookmarkItem[], depth: number) => {
+      const indent = depth > 0 ? "　".repeat(Math.min(depth, 3)) : "";
+      for (const bm of items) {
+        if (bm.type === "group") {
+          const groupTitle = bm.title || "Group";
+          menu.addItem((mi) =>
+            mi
+              .setTitle(`${indent}▸ ${groupTitle}`)
+              .setIcon("bookmark")
+              .setDisabled(true)
+          );
+          if (Array.isArray(bm.items) && bm.items.length > 0) {
+            appendItems(bm.items, depth + 1);
+          }
+          continue;
+        }
+
+        if (bm.type === "folder" && bm.path) {
+          const folderPath = bm.path.replace(/^\/+|\/+$/g, "");
+          const fallbackName = folderPath.split("/").pop() || this.app.vault.getName();
+          const label = bm.title || fallbackName;
+          addedCount++;
+          menu.addItem((mi) =>
+            mi
+              .setTitle(`${indent}${label}`)
+              .setIcon("folder")
+              .onClick(() => {
+                if (boardView) {
+                  boardView.setFolderPath(folderPath);
+                } else {
+                  void this.activateBoardView(folderPath);
+                }
+              })
+          );
+          continue;
+        }
+
+        if (bm.type === "file" && bm.path) {
+          const filePath = bm.path;
+          const af = this.app.vault.getAbstractFileByPath(filePath);
+          const file = af instanceof TFile ? af : null;
+          const fallbackName = file
+            ? file.extension === "md"
+              ? file.basename
+              : file.name
+            : filePath.split("/").pop() || filePath;
+          const label = bm.title || (bm.subpath ? `${fallbackName}${bm.subpath}` : fallbackName);
+          addedCount++;
+          menu.addItem((mi) =>
+            mi
+              .setTitle(`${indent}${label}`)
+              .setIcon("file-text")
+              .onClick(() => {
+                if (boardView) {
+                  if (bm.subpath && instance?.openBookmark) {
+                    instance.openBookmark(bm, false);
+                  } else if (file) {
+                    void boardView.openBookmarkedFile(file);
+                  } else if (instance?.openBookmark) {
+                    instance.openBookmark(bm, false);
+                  }
+                } else if (instance?.openBookmark) {
+                  instance.openBookmark(bm, false);
+                } else if (file) {
+                  void this.app.workspace.getLeaf(false).openFile(file, { active: true });
+                }
+              })
+          );
+          continue;
+        }
+
+        if (bm.type === "search" || bm.type === "graph" || bm.type === "url") {
+          const label = bm.title || bm.query || bm.url || bm.type;
+          const icon = bm.type === "search" ? "search" : bm.type === "graph" ? "git-fork" : "globe";
+          addedCount++;
+          menu.addItem((mi) =>
+            mi
+              .setTitle(`${indent}${label}`)
+              .setIcon(icon)
+              .onClick(() => {
+                instance?.openBookmark?.(bm, false);
+              })
+          );
+        }
+      }
+    };
+
+    if (!enabled) {
+      menu.addItem((mi) => mi.setTitle(i18n.bookmarksDisabled()).setDisabled(true));
+    } else if (rawItems.length === 0) {
+      menu.addItem((mi) => mi.setTitle(i18n.bookmarksEmpty()).setDisabled(true));
+    } else {
+      appendItems(rawItems, 0);
+      if (addedCount === 0) {
+        menu.addItem((mi) => mi.setTitle(i18n.bookmarksEmpty()).setDisabled(true));
+      }
+    }
+
+    if (enabled) {
+      menu.addSeparator();
+      menu.addItem((mi) =>
+        mi
+          .setTitle(i18n.openBookmarksPane())
+          .setIcon("bookmark")
+          .onClick(() => {
+            this.executeObsidianCommand("bookmarks:open");
+          })
+      );
+    }
+
+    const rect = anchorEl.getBoundingClientRect();
+    menu.showAtPosition({ x: Math.round(rect.left), y: Math.round(rect.bottom + 4) });
   }
 
   // [ID 6.6.9] 커맨드 팔레트(Cmd+P) 사용자 지정 문구 및 언어 즉시 반영 (핫키 ID 보존)
@@ -384,9 +652,7 @@ export default class FolderBoardPlugin extends Plugin {
     document.querySelectorAll<HTMLElement>(".fb-explorer-launch-btn").forEach((el) => {
       el.setAttr("aria-label", i18n.explorerLaunchAria());
     });
-    document.querySelectorAll<HTMLElement>(".fb-leaf-return-btn").forEach((el) => {
-      el.setAttr("aria-label", i18n.noteHeaderReturnAria());
-    });
+    this.syncLeafReturnButtons();
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FOLDER_BOARD)) {
       if (leaf.view instanceof FolderBoardView) {
         leaf.view.syncLocaleLabels();
@@ -410,6 +676,7 @@ export default class FolderBoardPlugin extends Plugin {
     }
     this.removeFileExplorerLaunchButtons();
     this.removeLeafReturnButtons();
+    this.removeLeafHeaderUtilityButtons();
     this.app.workspace.detachLeavesOfType(VIEW_TYPE_FOLDER_BOARD);
   }
 
@@ -602,6 +869,9 @@ export default class FolderBoardPlugin extends Plugin {
     }
     if (typeof this.settings.showReturnButtonInNoteHeader !== "boolean") {
       this.settings.showReturnButtonInNoteHeader = DEFAULT_SETTINGS.showReturnButtonInNoteHeader;
+    }
+    if (typeof this.settings.showHeaderUtilityButtons !== "boolean") {
+      this.settings.showHeaderUtilityButtons = DEFAULT_SETTINGS.showHeaderUtilityButtons;
     }
     if (
       this.settings.startupPageMode !== "none" &&
