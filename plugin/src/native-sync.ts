@@ -147,6 +147,7 @@ export interface NativeMenuCallbacks {
   onRequestRename: (file: TAbstractFile) => void;
   onRequestCreateNote: (folderPath: string) => void;
   onRequestCreateFolder: (folderPath: string) => void;
+  onPopulateCustomItems?: (menu: Menu) => void;
 }
 
 function getNativeFileExplorerItems(app: App): Record<string, NativeFileItem> | null {
@@ -652,6 +653,10 @@ export function openNativeFileMenu(
           }
         })
     );
+  }
+
+  if (cb.onPopulateCustomItems && !(target instanceof TFolder && target.isRoot())) {
+    cb.onPopulateCustomItems(menu);
   }
 
   // 옵시디언 코어(캔버스, 베이스 등) 및 모든 커뮤니티 플러그인 메뉴 항목 자동 주입

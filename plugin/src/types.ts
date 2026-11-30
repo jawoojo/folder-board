@@ -6,8 +6,18 @@ export type OpenBehavior = "same-tab" | "new-tab";
 export type LayoutColumns = "flow" | "vertical" | "horizontal";
 export type VerticalEdgeBehavior = "adaptive" | "loop";
 export type LanguageMode = "auto" | "en" | "ko";
-export type FlowWindowSizeSpec = "sm" | "md" | "lg" | number;
+export type FlowWindowSizeSpec = "sm" | "md" | "lg" | "inf" | number;
 export type StartupPageMode = "none" | "folder-board" | "note" | "command";
+export type HighlightColor = "gray" | "yellow" | "green" | "blue" | "purple" | "pink" | "orange";
+export const HIGHLIGHT_COLORS: readonly HighlightColor[] = [
+  "gray",
+  "yellow",
+  "green",
+  "blue",
+  "purple",
+  "pink",
+  "orange"
+] as const;
 
 export interface FolderBoardSettings {
   languageMode: LanguageMode;
@@ -48,6 +58,10 @@ export interface FolderBoardSettings {
   // [ID 6.1.9] 루트 보드 최근 수정 파일 가상 카드 표시 여부 및 개수(5/10/15/20)
   showRecentFilesCard: boolean;
   recentFilesCount: number;
+  // [ID 6.1.11] 파일·폴더 이름 텍스트 형광펜 색상 · 굵게(Bold) 강조 및 최근 사용 형광펜 색상
+  itemHighlights: Record<string, HighlightColor>;
+  boldItems: string[];
+  lastHighlightColor: HighlightColor;
 }
 
 export const DEFAULT_SETTINGS: FolderBoardSettings = {
@@ -74,7 +88,10 @@ export const DEFAULT_SETTINGS: FolderBoardSettings = {
   startupNotePath: "",
   startupCommandId: "",
   showRecentFilesCard: false,
-  recentFilesCount: 15
+  recentFilesCount: 15,
+  itemHighlights: {},
+  boldItems: [],
+  lastHighlightColor: "gray"
 };
 
 export interface CardTreeItem {

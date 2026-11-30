@@ -22,6 +22,10 @@ export function getShortcutGroups(): ShortcutGroup[] {
         { keys: ["Tab / Shift+Tab"], desc: tr("다음 · 이전 카드로 순차 이동", "Move to next / previous card") },
         { keys: ["⌘/Ctrl", "←/→"], desc: tr("첫 번째 · 마지막 카드로 점프", "Jump to first / last card") },
         { keys: ["⌘/Ctrl", "↑/↓"], desc: tr("현재 카드 맨 위 · 맨 아래로 점프", "Jump to top / bottom of current card") },
+        {
+          keys: ["PgUp / PgDn · U / D"],
+          desc: tr("현재 카드 내 15개씩 빠른 이동 (Mac: Fn+↑/↓)", "Jump 15 items up/down in current card (Mac: Fn+↑/↓)")
+        },
         { keys: ["1 ~ 9"], desc: tr("N번째 카드로 즉시 점프", "Jump to Nth card") },
         { keys: ["Enter"], desc: tr("노트 열기 / 폴더 안으로 진입", "Open note / enter folder") },
         { keys: ["⌘/Ctrl", "Enter"], desc: tr("새 탭에서 노트 열기", "Open note in new tab") },
@@ -57,6 +61,14 @@ export function getShortcutGroups(): ShortcutGroup[] {
         { keys: ["⌘/Ctrl", "Z"], desc: tr("마지막 이동 되돌리기", "Undo last move") },
         { keys: ["N / Shift+N"], desc: tr("포커스 폴더에 새 노트 / 새 폴더 생성", "New note / new folder in focused folder") },
         { keys: ["F2 / R"], desc: tr("제자리 이름 바꾸기", "Inline rename") },
+        {
+          keys: ["= · ⌘/Ctrl+Shift+H"],
+          desc: tr("파일·폴더 형광펜 팔레트 (= 연타: 최근 색 즉시 적용/해제)", "Highlight palette (double-tap = : toggle last color)")
+        },
+        {
+          keys: ["⌘/Ctrl+B · *"],
+          desc: tr("파일·폴더 이름 굵게(Bold) 토글", "Toggle bold on file / folder name")
+        },
         { keys: ["⌘/Ctrl", "⌫"], desc: tr("선택 항목 휴지통으로 삭제 (또는 Delete)", "Move selected items to trash (or Delete)") }
       ]
     },
@@ -75,7 +87,7 @@ export function getShortcutGroups(): ShortcutGroup[] {
         },
         {
           keys: [tr("Flow 하단 호버", "Hover Flow Bottom")],
-          desc: tr("소(4) · 중(15) · 대(1열) 선택 및 최대 200줄 드래그", "S(4) · M(15) · L(1 col) presets & drag up to 200 rows")
+          desc: tr("소(4) · 중(15) · 대(1열) · ∞(자동 확장) 및 최대 200줄 드래그", "S(4) · M(15) · L(1 col) · ∞(auto-grow) & drag up to 200 rows")
         }
       ]
     }

@@ -147,19 +147,45 @@ var i18n = {
   cardRowUnitsMinBadge: (units) => tr(`${i18n.cardRowUnitsLabel(units)} (\uCD5C\uC18C)`, `${i18n.cardRowUnitsLabel(units)} (min)`),
   cardHeightResizeAria: () => tr("\uCE74\uB4DC \uB192\uC774 \uC870\uC808 (\uC0C1\uD558 \uB4DC\uB798\uADF8 \xB7 \uB354\uBE14\uD074\uB9AD \uC804\uCCB4/\uAE30\uBCF8)", "Resize card height (drag up/down \xB7 double-click toggle full)"),
   rootMoveGripAria: () => tr("\uB4DC\uB798\uADF8\uD558\uAC70\uB098 Shift+\u2190/\u2192\uB85C \uC9C1\uC18D \uCE74\uB4DC \uC704\uCE58 \uC774\uB3D9", "Drag or press Shift+\u2190/\u2192 to reorder Direct card"),
-  flowFooterAria: () => tr("\uB4DC\uB798\uADF8\uB85C \uAE38\uC774 \uC870\uC808 \uB610\uB294 \uC18C/\uC911/\uB300 \uC120\uD0DD", "Drag to resize or pick S / M / L"),
+  flowFooterAria: () => tr("\uB4DC\uB798\uADF8\uB85C \uAE38\uC774 \uC870\uC808 \uB610\uB294 \uC18C/\uC911/\uB300/\u221E \uC120\uD0DD", "Drag to resize or pick S / M / L / \u221E"),
   flowDragHandleAria: () => tr("\uC704\uC544\uB798 \uB4DC\uB798\uADF8\uB85C \uAE38\uC774 \uC870\uC808", "Drag up/down to resize"),
   flowPresetSm: () => tr("\uC18C", "S"),
   flowPresetMd: () => tr("\uC911", "M"),
   flowPresetLg: () => tr("\uB300", "L"),
+  flowPresetInf: () => "\u221E",
   flowPresetSmAria: (n) => tr(`\uC18C (${n}\uAC1C)`, `Small (${n} items)`),
   flowPresetMdAria: (n) => tr(`\uC911 (\uAE30\uBCF8 ${n}\uAC1C)`, `Medium (default ${n} items)`),
   flowPresetLgAria: () => tr("\uB300 (1\uC5F4 \uAF49\uCC28\uAC8C)", "Large (fit 1 column)"),
+  flowPresetInfAria: (max) => tr(`\uBB34\uD55C (\uD30C\uC77C \uCD94\uAC00 \uC2DC \uCD5C\uB300 ${max}\uAC1C\uAE4C\uC9C0 \uC790\uB3D9 \uD655\uC7A5)`, `Infinite (auto-grow up to ${max} items)`),
   flowDragRowsMaxLimit: (rows) => tr(`${rows}\uAC1C \xB7 \uCD5C\uB300`, `${rows} items \xB7 max`),
   flowDragRowsCols: (rows, cols) => tr(`${rows}\uAC1C (${cols}\uC5F4)`, `${rows} items (${cols} cols)`),
   flowDragRows: (rows) => tr(`${rows}\uAC1C`, `${rows} items`),
   // Selection, Carry, Clipboard, Drag ghost
   selectedCount: (n) => tr(`${n}\uAC1C \uC120\uD0DD\uB428`, `${n} selected`),
+  // Highlight & Bold
+  highlightAction: () => tr("\uD615\uAD11\uD39C", "Highlight"),
+  highlightClear: () => tr("\uD615\uAD11\uD39C \uC9C0\uC6B0\uAE30", "Clear highlight"),
+  highlightColorName: (color) => {
+    switch (color) {
+      case "gray":
+        return tr("\uD68C\uC0C9", "Gray");
+      case "yellow":
+        return tr("\uB178\uB791", "Yellow");
+      case "green":
+        return tr("\uCD08\uB85D", "Green");
+      case "blue":
+        return tr("\uD30C\uB791", "Blue");
+      case "purple":
+        return tr("\uBCF4\uB77C", "Purple");
+      case "pink":
+        return tr("\uBD84\uD64D", "Pink");
+      case "orange":
+        return tr("\uC8FC\uD669", "Orange");
+    }
+  },
+  highlightPaletteHint: () => tr("1~7 \uC0C9 \uC120\uD0DD \xB7 = \uCD5C\uADFC \uC0C9 \xB7 0 \uC9C0\uC6B0\uAE30", "1\u20137 pick \xB7 = last color \xB7 0 clear"),
+  boldAction: () => tr("\uAD75\uAC8C", "Bold"),
+  boldRemove: () => tr("\uAD75\uAC8C \uD574\uC81C", "Remove bold"),
   carryPill: (n, target) => tr(`${n}\uAC1C \u2192 ${target}`, `${n} ${n === 1 ? "item" : "items"} \u2192 ${target}`),
   clipboardCopied: (n) => tr(`${n}\uAC1C \uBCF5\uC0AC\uB428 \xB7 \u2318V \uBD99\uC5EC\uB123\uAE30`, `${n} copied \xB7 \u2318V to paste`),
   clipboardCut: (n) => tr(`${n}\uAC1C \uC798\uB77C\uB0C4 \xB7 \u2318V \uC774\uB3D9`, `${n} cut \xB7 \u2318V to move`),
@@ -355,6 +381,10 @@ function getShortcutGroups() {
         { keys: ["Tab / Shift+Tab"], desc: tr("\uB2E4\uC74C \xB7 \uC774\uC804 \uCE74\uB4DC\uB85C \uC21C\uCC28 \uC774\uB3D9", "Move to next / previous card") },
         { keys: ["\u2318/Ctrl", "\u2190/\u2192"], desc: tr("\uCCAB \uBC88\uC9F8 \xB7 \uB9C8\uC9C0\uB9C9 \uCE74\uB4DC\uB85C \uC810\uD504", "Jump to first / last card") },
         { keys: ["\u2318/Ctrl", "\u2191/\u2193"], desc: tr("\uD604\uC7AC \uCE74\uB4DC \uB9E8 \uC704 \xB7 \uB9E8 \uC544\uB798\uB85C \uC810\uD504", "Jump to top / bottom of current card") },
+        {
+          keys: ["PgUp / PgDn \xB7 U / D"],
+          desc: tr("\uD604\uC7AC \uCE74\uB4DC \uB0B4 15\uAC1C\uC529 \uBE60\uB978 \uC774\uB3D9 (Mac: Fn+\u2191/\u2193)", "Jump 15 items up/down in current card (Mac: Fn+\u2191/\u2193)")
+        },
         { keys: ["1 ~ 9"], desc: tr("N\uBC88\uC9F8 \uCE74\uB4DC\uB85C \uC989\uC2DC \uC810\uD504", "Jump to Nth card") },
         { keys: ["Enter"], desc: tr("\uB178\uD2B8 \uC5F4\uAE30 / \uD3F4\uB354 \uC548\uC73C\uB85C \uC9C4\uC785", "Open note / enter folder") },
         { keys: ["\u2318/Ctrl", "Enter"], desc: tr("\uC0C8 \uD0ED\uC5D0\uC11C \uB178\uD2B8 \uC5F4\uAE30", "Open note in new tab") },
@@ -390,6 +420,14 @@ function getShortcutGroups() {
         { keys: ["\u2318/Ctrl", "Z"], desc: tr("\uB9C8\uC9C0\uB9C9 \uC774\uB3D9 \uB418\uB3CC\uB9AC\uAE30", "Undo last move") },
         { keys: ["N / Shift+N"], desc: tr("\uD3EC\uCEE4\uC2A4 \uD3F4\uB354\uC5D0 \uC0C8 \uB178\uD2B8 / \uC0C8 \uD3F4\uB354 \uC0DD\uC131", "New note / new folder in focused folder") },
         { keys: ["F2 / R"], desc: tr("\uC81C\uC790\uB9AC \uC774\uB984 \uBC14\uAFB8\uAE30", "Inline rename") },
+        {
+          keys: ["= \xB7 \u2318/Ctrl+Shift+H"],
+          desc: tr("\uD30C\uC77C\xB7\uD3F4\uB354 \uD615\uAD11\uD39C \uD314\uB808\uD2B8 (= \uC5F0\uD0C0: \uCD5C\uADFC \uC0C9 \uC989\uC2DC \uC801\uC6A9/\uD574\uC81C)", "Highlight palette (double-tap = : toggle last color)")
+        },
+        {
+          keys: ["\u2318/Ctrl+B \xB7 *"],
+          desc: tr("\uD30C\uC77C\xB7\uD3F4\uB354 \uC774\uB984 \uAD75\uAC8C(Bold) \uD1A0\uAE00", "Toggle bold on file / folder name")
+        },
         { keys: ["\u2318/Ctrl", "\u232B"], desc: tr("\uC120\uD0DD \uD56D\uBAA9 \uD734\uC9C0\uD1B5\uC73C\uB85C \uC0AD\uC81C (\uB610\uB294 Delete)", "Move selected items to trash (or Delete)") }
       ]
     },
@@ -408,7 +446,7 @@ function getShortcutGroups() {
         },
         {
           keys: [tr("Flow \uD558\uB2E8 \uD638\uBC84", "Hover Flow Bottom")],
-          desc: tr("\uC18C(4) \xB7 \uC911(15) \xB7 \uB300(1\uC5F4) \uC120\uD0DD \uBC0F \uCD5C\uB300 200\uC904 \uB4DC\uB798\uADF8", "S(4) \xB7 M(15) \xB7 L(1 col) presets & drag up to 200 rows")
+          desc: tr("\uC18C(4) \xB7 \uC911(15) \xB7 \uB300(1\uC5F4) \xB7 \u221E(\uC790\uB3D9 \uD655\uC7A5) \uBC0F \uCD5C\uB300 200\uC904 \uB4DC\uB798\uADF8", "S(4) \xB7 M(15) \xB7 L(1 col) \xB7 \u221E(auto-grow) & drag up to 200 rows")
         }
       ]
     }
@@ -1112,6 +1150,9 @@ function openNativeFileMenu(app, event, target, cb) {
       })
     );
   }
+  if (cb.onPopulateCustomItems && !(target instanceof import_obsidian5.TFolder && target.isRoot())) {
+    cb.onPopulateCustomItems(menu);
+  }
   app.workspace.trigger("file-menu", menu, target, "file-explorer-context-menu", cb.leaf);
   menu.showAtMouseEvent(event);
 }
@@ -1125,6 +1166,46 @@ function getFileByPath(app, path) {
   return abs instanceof import_obsidian5.TFile ? abs : null;
 }
 
+// src/types.ts
+var HIGHLIGHT_COLORS = [
+  "gray",
+  "yellow",
+  "green",
+  "blue",
+  "purple",
+  "pink",
+  "orange"
+];
+var DEFAULT_SETTINGS = {
+  languageMode: "auto",
+  gridCols: "flow",
+  sortBy: "name",
+  openBehavior: "same-tab",
+  verticalEdgeBehavior: "adaptive",
+  expandedFolders: [],
+  folderOrderByMode: { flow: {}, vertical: {}, horizontal: {} },
+  collapsedFlowSections: [],
+  flowWindowSizes: {},
+  flowColumnWidth: 270,
+  quickLookSplitRatio: 0.4,
+  openCommandAlias: "",
+  verticalCols: 3,
+  horizontalCols: 3,
+  cardRowUnitsByMode: { vertical: {}, horizontal: {} },
+  autoPinTab: true,
+  autoCollapseLeftSidebar: false,
+  showReturnButtonInNoteHeader: true,
+  showHeaderUtilityButtons: true,
+  startupPageMode: "none",
+  startupNotePath: "",
+  startupCommandId: "",
+  showRecentFilesCard: false,
+  recentFilesCount: 15,
+  itemHighlights: {},
+  boldItems: [],
+  lastHighlightColor: "gray"
+};
+
 // src/board-view.ts
 var VIEW_TYPE_FOLDER_BOARD = "folder-board-view";
 var DRAG_MIME = "application/x-obsidian-folder-board";
@@ -1134,6 +1215,7 @@ var ROOT_CARD_ORDER_KEY = "__root__";
 var RECENT_CARD_ORDER_KEY = "__recent__";
 var FLOW_SIZE_SM = 4;
 var FLOW_WINDOW_SIZE = 15;
+var CARD_PAGE_JUMP_STEP = 15;
 var FLOW_MAX_DRAG_COLS = 4;
 var FLOW_MAX_DRAG_ROWS = 200;
 var FLOW_COL_GAP = 24;
@@ -1225,6 +1307,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
     this.flowVertLastColX = null;
     this.hScrollFadeTimer = null;
     this.resizeBadgeEl = null;
+    this.highlightPaletteEl = null;
+    this.highlightPaletteCleanup = null;
     this.lastCanvasHeight = 0;
     // [ID 6.5.32] 뷰 전용 Obsidian Scope -> 옵시디언 글로벌 Cmd+F/A/D 단축키보다 우선해 보드 활성 시 안전하게 가로챔
     this.viewScope = null;
@@ -1483,6 +1567,41 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
       }
       return true;
     });
+    registerModAndCtrl(["b", "\u3160"], (evt) => {
+      if (this.isInputFocused() || this.handledKeyEvents.has(evt)) return true;
+      if (this.getStyleTargetPaths().length > 0) {
+        this.handledKeyEvents.add(evt);
+        evt.preventDefault();
+        evt.stopImmediatePropagation();
+        void this.toggleBoldForTargets();
+        return false;
+      }
+      return true;
+    });
+    for (const key of ["h", "\u3157"]) {
+      scope.register(["Mod", "Shift"], key, (evt) => {
+        if (this.isInputFocused() || this.handledKeyEvents.has(evt)) return true;
+        if (this.highlightPaletteEl || this.getStyleTargetPaths().length > 0) {
+          this.handledKeyEvents.add(evt);
+          evt.preventDefault();
+          evt.stopImmediatePropagation();
+          this.triggerHighlightShortcut();
+          return false;
+        }
+        return true;
+      });
+      scope.register(["Ctrl", "Shift"], key, (evt) => {
+        if (this.isInputFocused() || this.handledKeyEvents.has(evt)) return true;
+        if (this.highlightPaletteEl || this.getStyleTargetPaths().length > 0) {
+          this.handledKeyEvents.add(evt);
+          evt.preventDefault();
+          evt.stopImmediatePropagation();
+          this.triggerHighlightShortcut();
+          return false;
+        }
+        return true;
+      });
+    }
     this.viewScope = scope;
   }
   syncScopeState() {
@@ -1539,6 +1658,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
     }, 800);
   }
   async onClose() {
+    this.closeHighlightPalette(false);
     this.closeQuickEditLeaf(false);
     if (this.scopeActive && this.viewScope) {
       this.app.keymap.popScope(this.viewScope);
@@ -2412,8 +2532,279 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
       onMutated: () => this.renderAll(),
       onRequestRename: (file) => this.promptRename(file),
       onRequestCreateNote: (folderPath) => this.promptCreateNote(folderPath),
-      onRequestCreateFolder: (folderPath) => this.promptCreateFolder(folderPath)
+      onRequestCreateFolder: (folderPath) => this.promptCreateFolder(folderPath),
+      onPopulateCustomItems: (menu) => this.populateStyleContextMenu(menu, target)
     });
+  }
+  // [ID 6.5.81] 파일·폴더 이름 텍스트 전용 형광펜(6색 + 지우기) & 굵게(Bold) 강조 시스템
+  // -> 인플레이스 DOM 갱신으로 깜빡임 없이 반영하고, 다중 선택 일괄 적용 · 우클릭 메뉴 · 키보드 팔레트(= / ⌘+Shift+H)를 지원함.
+  applyItemTextStyle(el, path) {
+    for (const c of HIGHLIGHT_COLORS) {
+      el.removeClass(`fb-hl-${c}`);
+    }
+    const hl = this.plugin.getItemHighlight(path);
+    if (hl) {
+      el.addClass(`fb-hl-${hl}`);
+    }
+    el.toggleClass("fb-item-bold", this.plugin.isItemBold(path));
+  }
+  syncItemStylesInPlace(targetPaths) {
+    if (!this.gridEl) return;
+    const filterSet = targetPaths ? new Set(targetPaths.map((p) => normalizeFolderStr(p))) : null;
+    this.gridEl.querySelectorAll(".fb-card:not(.is-root-card)").forEach((cardEl) => {
+      const folderPath = normalizeFolderStr(cardEl.dataset.dropFolder);
+      if (!folderPath || filterSet && !filterSet.has(folderPath)) return;
+      const titleEl = cardEl.querySelector(".fb-card-header .fb-card-title");
+      if (titleEl) this.applyItemTextStyle(titleEl, folderPath);
+    });
+    this.gridEl.querySelectorAll(".fb-row").forEach((rowEl) => {
+      const rawPath = rowEl.dataset.path;
+      if (!rawPath) return;
+      const cleanPath = normalizeFolderStr(rawPath);
+      if (filterSet && !filterSet.has(cleanPath)) return;
+      const labelEl = rowEl.querySelector(".fb-name-label");
+      if (labelEl) this.applyItemTextStyle(labelEl, cleanPath);
+    });
+  }
+  getStyleTargetPaths() {
+    if (this.selectedPaths.size > 0) {
+      return [...this.selectedPaths].filter(Boolean);
+    }
+    const { card, item } = this.findFocusedCardAndIndex();
+    if (!card) return [];
+    if (this.focusedItemKey === CARD_HEADER_KEY) {
+      if (!card.isRootCard && !card.isRecentCard && card.folderPath) {
+        return [card.folderPath];
+      }
+      return [];
+    }
+    return item?.path ? [item.path] : [];
+  }
+  getStyleAnchorElement() {
+    const focusedRow = this.gridEl?.querySelector(".fb-row.is-focused");
+    if (focusedRow) return focusedRow;
+    const focusedHeader = this.gridEl?.querySelector(".fb-card-header.is-header-focused");
+    if (focusedHeader) return focusedHeader;
+    const focusedCard = this.gridEl?.querySelector(
+      `.fb-card[data-card-index="${this.focusedCardIndex}"]`
+    );
+    return focusedCard ?? this.shellEl ?? null;
+  }
+  async applyHighlightToTargets(paths, color) {
+    if (paths.length === 0) return;
+    await this.plugin.setItemsHighlight(paths, color);
+    this.syncItemStylesInPlace(paths);
+  }
+  async toggleBoldForTargets(explicitPaths) {
+    const paths = explicitPaths ?? this.getStyleTargetPaths();
+    if (paths.length === 0) return;
+    await this.plugin.toggleItemsBold(paths);
+    this.syncItemStylesInPlace(paths);
+  }
+  triggerHighlightShortcut() {
+    const targets = this.getStyleTargetPaths();
+    if (this.highlightPaletteEl) {
+      const lastColor = this.plugin.settings.lastHighlightColor;
+      const allSame = targets.length > 0 && targets.every((p) => this.plugin.getItemHighlight(p) === lastColor);
+      this.closeHighlightPalette(true);
+      if (targets.length > 0) {
+        void this.applyHighlightToTargets(targets, allSame ? null : lastColor);
+      }
+      return;
+    }
+    if (targets.length === 0) return;
+    const anchor = this.getStyleAnchorElement();
+    if (!anchor) return;
+    this.openHighlightPalette(targets, anchor);
+  }
+  closeHighlightPalette(restoreFocus = true) {
+    if (this.highlightPaletteCleanup) {
+      this.highlightPaletteCleanup();
+      this.highlightPaletteCleanup = null;
+    }
+    if (this.highlightPaletteEl) {
+      this.highlightPaletteEl.remove();
+      this.highlightPaletteEl = null;
+    }
+    if (restoreFocus) {
+      requestAnimationFrame(() => this.shellEl?.focus());
+    }
+  }
+  openHighlightPalette(targets, anchorEl) {
+    this.closeHighlightPalette(false);
+    const palette = document.body.createDiv({ cls: "fb-hl-palette" });
+    const row = palette.createDiv({ cls: "fb-hl-palette-row" });
+    const firstColor = this.plugin.getItemHighlight(targets[0]);
+    const commonColor = firstColor && targets.every((p) => this.plugin.getItemHighlight(p) === firstColor) ? firstColor : null;
+    const options = [...HIGHLIGHT_COLORS, null];
+    const buttons = [];
+    let cursorIdx = commonColor ? HIGHLIGHT_COLORS.indexOf(commonColor) : HIGHLIGHT_COLORS.indexOf(this.plugin.settings.lastHighlightColor);
+    if (cursorIdx < 0) cursorIdx = 0;
+    const syncCursor = () => {
+      buttons.forEach((btn, idx) => {
+        btn.toggleClass("is-cursor", idx === cursorIdx);
+      });
+    };
+    const commitChoice = (choice) => {
+      this.closeHighlightPalette(true);
+      void this.applyHighlightToTargets(targets, choice);
+    };
+    options.forEach((opt, idx) => {
+      const isClear = opt === null;
+      const btn = row.createEl("button", {
+        cls: "fb-hl-swatch " + (isClear ? "is-clear" : `is-${opt}`) + (!isClear && commonColor === opt ? " is-current" : ""),
+        text: isClear ? "0" : String(idx + 1),
+        attr: {
+          type: "button",
+          "aria-label": isClear ? `${i18n.highlightClear()} (0 / \u232B)` : `${i18n.highlightColorName(opt)} (${idx + 1})`
+        }
+      });
+      btn.addEventListener("mouseenter", () => {
+        cursorIdx = idx;
+        syncCursor();
+      });
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        commitChoice(opt);
+      });
+      buttons.push(btn);
+    });
+    palette.createDiv({ cls: "fb-hl-palette-hint", text: i18n.highlightPaletteHint() });
+    syncCursor();
+    const anchorRect = anchorEl.getBoundingClientRect();
+    const palRect = palette.getBoundingClientRect();
+    const margin = 8;
+    const left = Math.max(
+      margin,
+      Math.min(anchorRect.left + 12, window.innerWidth - palRect.width - margin)
+    );
+    const spaceBelow = window.innerHeight - anchorRect.bottom;
+    const top = spaceBelow >= palRect.height + 10 ? anchorRect.bottom + 4 : Math.max(margin, anchorRect.top - palRect.height - 4);
+    palette.style.left = `${Math.round(left)}px`;
+    palette.style.top = `${Math.round(top)}px`;
+    const onKeydown = (e) => {
+      if (this.handledKeyEvents.has(e)) return;
+      const meta = e.metaKey || e.ctrlKey;
+      const code = e.code;
+      if (e.key === "Escape") {
+        this.handledKeyEvents.add(e);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        this.closeHighlightPalette(true);
+        return;
+      }
+      if (!meta && !e.shiftKey && !e.altKey && code === "Equal" || meta && e.shiftKey && !e.altKey && code === "KeyH") {
+        this.handledKeyEvents.add(e);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const lastColor = this.plugin.settings.lastHighlightColor;
+        const allSame = targets.every((p) => this.plugin.getItemHighlight(p) === lastColor);
+        commitChoice(allSame ? null : lastColor);
+        return;
+      }
+      if (!meta && !e.altKey && (/^Digit[1-9]$/.test(code) || /^Numpad[1-9]$/.test(code))) {
+        const num = Number(code.slice(-1));
+        if (num >= 1 && num <= HIGHLIGHT_COLORS.length) {
+          this.handledKeyEvents.add(e);
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          commitChoice(HIGHLIGHT_COLORS[num - 1]);
+          return;
+        }
+      }
+      if (!meta && !e.altKey && (code === "Digit0" || code === "Numpad0" || e.key === "Backspace" || e.key === "Delete")) {
+        this.handledKeyEvents.add(e);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        commitChoice(null);
+        return;
+      }
+      if (!meta && !e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        this.handledKeyEvents.add(e);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const dir = e.key === "ArrowRight" ? 1 : -1;
+        cursorIdx = (cursorIdx + dir + options.length) % options.length;
+        syncCursor();
+        return;
+      }
+      if (!meta && !e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "Tab")) {
+        this.handledKeyEvents.add(e);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (!meta && !e.altKey && (e.key === "Enter" || e.code === "Space")) {
+        this.handledKeyEvents.add(e);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        commitChoice(options[cursorIdx]);
+        return;
+      }
+    };
+    const onPointerDown = (e) => {
+      if (e.target instanceof Node && palette.contains(e.target)) return;
+      this.closeHighlightPalette(false);
+    };
+    const onWindowBlur = () => {
+      this.closeHighlightPalette(false);
+    };
+    window.addEventListener("keydown", onKeydown, true);
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("blur", onWindowBlur);
+    this.highlightPaletteEl = palette;
+    this.highlightPaletteCleanup = () => {
+      window.removeEventListener("keydown", onKeydown, true);
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("blur", onWindowBlur);
+    };
+  }
+  populateStyleContextMenu(menu, target) {
+    const targets = this.selectedPaths.size > 0 && this.selectedPaths.has(target.path) ? [...this.selectedPaths] : [target.path];
+    const firstColor = this.plugin.getItemHighlight(targets[0]);
+    const commonColor = firstColor && targets.every((p) => this.plugin.getItemHighlight(p) === firstColor) ? firstColor : null;
+    const anyHighlighted = targets.some((p) => this.plugin.getItemHighlight(p) !== null);
+    const allBold = targets.every((p) => this.plugin.isItemBold(p));
+    const populateColorItems = (targetMenu) => {
+      for (const color of HIGHLIGHT_COLORS) {
+        targetMenu.addItem((mi) => {
+          mi.setTitle(i18n.highlightColorName(color)).setChecked(commonColor === color).onClick(() => {
+            void this.applyHighlightToTargets(targets, commonColor === color ? null : color);
+          });
+          const iconEl = mi.iconEl;
+          if (iconEl) {
+            iconEl.empty();
+            iconEl.createSpan({ cls: `fb-menu-swatch is-${color}` });
+          }
+        });
+      }
+      if (anyHighlighted) {
+        targetMenu.addSeparator();
+        targetMenu.addItem(
+          (mi) => mi.setTitle(i18n.highlightClear()).setIcon("x").onClick(() => {
+            void this.applyHighlightToTargets(targets, null);
+          })
+        );
+      }
+    };
+    menu.addItem((item) => {
+      item.setTitle(i18n.highlightAction()).setIcon("highlighter").setSection("folder-board-style");
+      const sub = item.setSubmenu?.();
+      if (sub) {
+        populateColorItems(sub);
+      } else {
+        item.onClick(() => {
+          const anchor = this.getStyleAnchorElement();
+          if (anchor) this.openHighlightPalette(targets, anchor);
+        });
+      }
+    });
+    menu.addItem(
+      (item) => item.setTitle(allBold ? i18n.boldRemove() : i18n.boldAction()).setIcon("bold").setChecked(allBold).setSection("folder-board-style").onClick(() => {
+        void this.toggleBoldForTargets(targets);
+      })
+    );
   }
   refreshNativeDecorationsInPlace() {
     if (!this.gridEl) return;
@@ -2682,6 +3073,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
     const maxDragItems = Math.max(maxOneCol * FLOW_MAX_DRAG_COLS, FLOW_MAX_DRAG_ROWS);
     if (spec === "sm") return Math.min(cardModel.items.length, FLOW_SIZE_SM);
     if (spec === "lg") return Math.min(cardModel.items.length, maxOneCol);
+    if (spec === "inf") return Math.min(cardModel.items.length, maxDragItems);
     if (typeof spec === "number" && Number.isFinite(spec)) {
       const clamped = Math.max(2, Math.min(Math.round(spec), maxDragItems));
       return Math.min(cardModel.items.length, clamped);
@@ -3100,6 +3492,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
       }
       const iconEl = titleWrap.createSpan({ cls: "fb-native-icon" });
       const nameEl = titleWrap.createSpan({ cls: "fb-card-title", text: cardModel.title });
+      this.applyItemTextStyle(nameEl, cardModel.folderPath);
       applyNativeDecoration(this.app, cardModel.folderPath, iconEl, nameEl, "folder", !cardModel.isCollapsedSection);
       if (isFlowMode) {
         headerEl.createDiv({ cls: "fb-section-rule" });
@@ -3260,6 +3653,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
       });
       (0, import_obsidian6.setIcon)(dragHandle, "chevrons-up-down");
       sizeBar.createSpan({ cls: "fb-flow-size-sep" });
+      const maxOneColForPresets = this.getFlowMaxOneColumnItems(cardModel);
+      const maxInfLimit = Math.max(maxOneColForPresets * FLOW_MAX_DRAG_COLS, FLOW_MAX_DRAG_ROWS);
       const sizePresets = [
         { spec: "sm", label: i18n.flowPresetSm(), aria: i18n.flowPresetSmAria(FLOW_SIZE_SM) },
         { spec: "md", label: i18n.flowPresetMd(), aria: i18n.flowPresetMdAria(FLOW_WINDOW_SIZE) }
@@ -3267,6 +3662,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
       if (cardModel.items.length > FLOW_WINDOW_SIZE) {
         sizePresets.push({ spec: "lg", label: i18n.flowPresetLg(), aria: i18n.flowPresetLgAria() });
       }
+      sizePresets.push({ spec: "inf", label: i18n.flowPresetInf(), aria: i18n.flowPresetInfAria(maxInfLimit) });
       let suppressNextClick = false;
       for (const preset of sizePresets) {
         const isActive = activeSizeSpec === preset.spec || typeof activeSizeSpec === "number" && (preset.spec === "sm" && activeSizeSpec === FLOW_SIZE_SM || preset.spec === "md" && activeSizeSpec === FLOW_WINDOW_SIZE);
@@ -3345,6 +3741,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
             finalSpec = "md";
           } else if (latestRows === maxOneCol && cardModel.items.length > FLOW_WINDOW_SIZE) {
             finalSpec = "lg";
+          } else if (latestRows >= maxDragLimit && cardModel.items.length >= maxDragLimit) {
+            finalSpec = "inf";
           }
           void this.plugin.setFlowWindowSizeSpec(winKey, finalSpec);
           this.patchCardInPlace(cardIdx);
@@ -3383,7 +3781,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
         });
         (0, import_obsidian6.setIcon)(caret, "chevron-down");
         const fIcon = row.createSpan({ cls: "fb-native-icon" });
-        const fTitle = row.createSpan({ cls: "tree-item-inner nav-folder-title-content", text: item.name });
+        const fTitle = row.createSpan({ cls: "tree-item-inner nav-folder-title-content" });
+        const fLabel = fTitle.createSpan({ cls: "fb-name-label", text: item.name });
+        this.applyItemTextStyle(fLabel, item.path);
         applyNativeDecoration(this.app, item.path, fIcon, fTitle, "folder", Boolean(item.expanded));
         if (item.childCount !== void 0) {
           row.createSpan({ cls: "fb-row-count", text: String(item.childCount) });
@@ -3449,7 +3849,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
         });
         row.style.paddingLeft = `${10 + item.depth * 14}px`;
         const nIcon = row.createSpan({ cls: "fb-native-icon" });
-        const nTitle = row.createSpan({ cls: "tree-item-inner nav-file-title-content", text: item.name });
+        const nTitle = row.createSpan({ cls: "tree-item-inner nav-file-title-content" });
+        const nLabel = nTitle.createSpan({ cls: "fb-name-label", text: item.name });
+        this.applyItemTextStyle(nLabel, item.path);
         applyNativeDecoration(this.app, item.path, nIcon, nTitle, "file-text");
         row.addEventListener("click", (e) => this.handleFileClick(e, item.path, cardIdx, itemIdx));
         row.addEventListener("dblclick", (e) => {
@@ -5274,6 +5676,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
   }
   handleKeydown(e) {
     if (this.handledKeyEvents.has(e)) return;
+    if (this.highlightPaletteEl) return;
     if (!this.isViewActive()) return;
     const meta = e.metaKey || e.ctrlKey;
     const code = e.code;
@@ -5393,6 +5796,22 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
       else this.promptCreateNote();
       return;
     }
+    if (!meta && !e.shiftKey && !e.altKey && code === "Equal" || meta && e.shiftKey && !e.altKey && code === "KeyH") {
+      if (this.highlightPaletteEl || this.getStyleTargetPaths().length > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.triggerHighlightShortcut();
+      }
+      return;
+    }
+    if (meta && !e.shiftKey && !e.altKey && code === "KeyB" || !meta && !e.altKey && (e.key === "*" || code === "NumpadMultiply")) {
+      if (this.getStyleTargetPaths().length > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        void this.toggleBoldForTargets();
+      }
+      return;
+    }
     if (!meta && !e.shiftKey && !e.altKey && code === "KeyB") {
       e.preventDefault();
       e.stopPropagation();
@@ -5421,6 +5840,29 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
         ArrowDown: "down"
       };
       this.beginOrStepCarry(dirMap[e.key]);
+      return;
+    }
+    const isPageKey = e.key === "PageDown" || e.key === "PageUp";
+    const isUDKey = !e.shiftKey && (code === "KeyD" || code === "KeyU");
+    if (!meta && !e.altKey && (isPageKey || isUDKey)) {
+      e.preventDefault();
+      e.stopPropagation();
+      const { card, itemIndex } = this.findFocusedCardAndIndex();
+      if (!card || card.items.length === 0) return;
+      const isDown = e.key === "PageDown" || code === "KeyD";
+      const delta = isDown ? CARD_PAGE_JUMP_STEP : -CARD_PAGE_JUMP_STEP;
+      const targetIdx = itemIndex === -1 ? isDown ? Math.min(card.items.length - 1, CARD_PAGE_JUMP_STEP - 1) : 0 : Math.max(0, Math.min(card.items.length - 1, itemIndex + delta));
+      if (isPageKey && e.shiftKey) {
+        const anchor = this.selectionAnchorIndex ?? (itemIndex >= 0 ? itemIndex : 0);
+        this.selectionAnchorIndex = anchor;
+        this.ensureFlowWindowIncludes(this.focusedCardIndex, targetIdx);
+        this.selectRangeInCard(this.focusedCardIndex, anchor, targetIdx);
+      } else {
+        this.focusCardItem(this.focusedCardIndex, targetIdx, {
+          clearSelection: true,
+          updatePreview: true
+        });
+      }
       return;
     }
     if (meta && !e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
@@ -5684,34 +6126,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
   }
 };
 
-// src/types.ts
-var DEFAULT_SETTINGS = {
-  languageMode: "auto",
-  gridCols: "flow",
-  sortBy: "name",
-  openBehavior: "same-tab",
-  verticalEdgeBehavior: "adaptive",
-  expandedFolders: [],
-  folderOrderByMode: { flow: {}, vertical: {}, horizontal: {} },
-  collapsedFlowSections: [],
-  flowWindowSizes: {},
-  flowColumnWidth: 270,
-  quickLookSplitRatio: 0.4,
-  openCommandAlias: "",
-  verticalCols: 3,
-  horizontalCols: 3,
-  cardRowUnitsByMode: { vertical: {}, horizontal: {} },
-  autoPinTab: true,
-  autoCollapseLeftSidebar: false,
-  showReturnButtonInNoteHeader: true,
-  showHeaderUtilityButtons: true,
-  startupPageMode: "none",
-  startupNotePath: "",
-  startupCommandId: "",
-  showRecentFilesCard: false,
-  recentFilesCount: 15
-};
-
 // src/main.ts
 var FolderBoardPlugin = class extends import_obsidian7.Plugin {
   constructor() {
@@ -5719,6 +6133,7 @@ var FolderBoardPlugin = class extends import_obsidian7.Plugin {
     this.settings = { ...DEFAULT_SETTINGS };
     this.expandedSet = /* @__PURE__ */ new Set();
     this.collapsedFlowSet = /* @__PURE__ */ new Set();
+    this.boldSet = /* @__PURE__ */ new Set();
     this.openBoardCmd = null;
     this.openBoardHereCmd = null;
     // [ID 6.6.13] Folder Board 활성 시 좌측 사이드바 자동 접힘/복원 상태 추적
@@ -5786,6 +6201,12 @@ var FolderBoardPlugin = class extends import_obsidian7.Plugin {
           void this.saveSettings();
           this.syncOpenBoardStartupState();
         }
+        void this.renameItemStylePaths(oldPath, file.path);
+      })
+    );
+    this.registerEvent(
+      this.app.vault.on("delete", (file) => {
+        void this.deleteItemStylePaths(file.path);
       })
     );
   }
@@ -6413,13 +6834,136 @@ var FolderBoardPlugin = class extends import_obsidian7.Plugin {
     } else {
       this.settings.recentFilesCount = Math.max(1, Math.min(50, Math.round(this.settings.recentFilesCount)));
     }
+    const validHighlightSet = new Set(HIGHLIGHT_COLORS);
+    const sanitizedHighlights = {};
+    if (this.settings.itemHighlights && typeof this.settings.itemHighlights === "object") {
+      for (const [k, v] of Object.entries(this.settings.itemHighlights)) {
+        if (typeof k === "string" && k && typeof v === "string" && validHighlightSet.has(v)) {
+          sanitizedHighlights[k] = v;
+        }
+      }
+    }
+    this.settings.itemHighlights = sanitizedHighlights;
+    if (!validHighlightSet.has(this.settings.lastHighlightColor)) {
+      this.settings.lastHighlightColor = DEFAULT_SETTINGS.lastHighlightColor;
+    }
+    const rawBold = Array.isArray(this.settings.boldItems) ? this.settings.boldItems.filter((p) => typeof p === "string" && p.length > 0) : [];
     this.expandedSet = new Set(this.settings.expandedFolders || []);
     this.collapsedFlowSet = new Set(this.settings.collapsedFlowSections || []);
+    this.boldSet = new Set(rawBold);
   }
   async saveSettings() {
     this.settings.expandedFolders = [...this.expandedSet];
     this.settings.collapsedFlowSections = [...this.collapsedFlowSet];
+    this.settings.boldItems = [...this.boldSet];
     await this.saveData(this.settings);
+  }
+  // [ID 6.6.20] 파일·폴더 이름 텍스트 형광펜 색상 및 굵게(Bold) 영속 관리 + 경로 변경/삭제 자동 추적
+  getItemHighlight(path) {
+    const clean = path.replace(/^\/+|\/+$/g, "");
+    return this.settings.itemHighlights[clean] ?? null;
+  }
+  isItemBold(path) {
+    const clean = path.replace(/^\/+|\/+$/g, "");
+    return this.boldSet.has(clean);
+  }
+  async setItemsHighlight(paths, color) {
+    let changed = false;
+    for (const raw of paths) {
+      const clean = raw.replace(/^\/+|\/+$/g, "");
+      if (!clean) continue;
+      if (color === null) {
+        if (clean in this.settings.itemHighlights) {
+          delete this.settings.itemHighlights[clean];
+          changed = true;
+        }
+      } else if (this.settings.itemHighlights[clean] !== color) {
+        this.settings.itemHighlights[clean] = color;
+        changed = true;
+      }
+    }
+    if (color !== null && this.settings.lastHighlightColor !== color) {
+      this.settings.lastHighlightColor = color;
+      changed = true;
+    }
+    if (changed) {
+      await this.saveSettings();
+    }
+  }
+  async toggleItemsBold(paths) {
+    const cleaned = [...new Set(paths.map((p) => p.replace(/^\/+|\/+$/g, "")).filter(Boolean))];
+    if (cleaned.length === 0) return false;
+    const allBold = cleaned.every((p) => this.boldSet.has(p));
+    const nextBold = !allBold;
+    for (const p of cleaned) {
+      if (nextBold) this.boldSet.add(p);
+      else this.boldSet.delete(p);
+    }
+    await this.saveSettings();
+    return nextBold;
+  }
+  async renameItemStylePaths(oldPath, newPath) {
+    const cleanOld = oldPath.replace(/^\/+|\/+$/g, "");
+    const cleanNew = newPath.replace(/^\/+|\/+$/g, "");
+    if (!cleanOld || !cleanNew || cleanOld === cleanNew) return;
+    const prefix = `${cleanOld}/`;
+    let changed = false;
+    const nextHighlights = {};
+    for (const [k, v] of Object.entries(this.settings.itemHighlights)) {
+      if (k === cleanOld) {
+        nextHighlights[cleanNew] = v;
+        changed = true;
+      } else if (k.startsWith(prefix)) {
+        nextHighlights[`${cleanNew}/${k.slice(prefix.length)}`] = v;
+        changed = true;
+      } else {
+        nextHighlights[k] = v;
+      }
+    }
+    if (changed) {
+      this.settings.itemHighlights = nextHighlights;
+    }
+    const nextBold = /* @__PURE__ */ new Set();
+    let boldChanged = false;
+    for (const k of this.boldSet) {
+      if (k === cleanOld) {
+        nextBold.add(cleanNew);
+        boldChanged = true;
+      } else if (k.startsWith(prefix)) {
+        nextBold.add(`${cleanNew}/${k.slice(prefix.length)}`);
+        boldChanged = true;
+      } else {
+        nextBold.add(k);
+      }
+    }
+    if (boldChanged) {
+      this.boldSet = nextBold;
+      changed = true;
+    }
+    if (changed) {
+      await this.saveSettings();
+    }
+  }
+  async deleteItemStylePaths(deletedPath) {
+    const clean = deletedPath.replace(/^\/+|\/+$/g, "");
+    if (!clean) return;
+    const prefix = `${clean}/`;
+    let changed = false;
+    for (const k of Object.keys(this.settings.itemHighlights)) {
+      if (k === clean || k.startsWith(prefix)) {
+        delete this.settings.itemHighlights[k];
+        changed = true;
+      }
+    }
+    for (const k of [...this.boldSet]) {
+      if (k === clean || k.startsWith(prefix)) {
+        this.boldSet.delete(k);
+        changed = true;
+      }
+    }
+    if (changed) {
+      await this.saveSettings();
+    }
   }
   isFolderExpanded(path) {
     return this.expandedSet.has(path);
@@ -6474,7 +7018,9 @@ var FolderBoardPlugin = class extends import_obsidian7.Plugin {
     await this.saveSettings();
   }
   hasAnyDynamicFlowWindow() {
-    return Object.values(this.settings.flowWindowSizes).some((v) => v === "lg" || typeof v === "number");
+    return Object.values(this.settings.flowWindowSizes).some(
+      (v) => v === "lg" || v === "inf" || typeof v === "number"
+    );
   }
   // [ID 6.6.10] Vertical/Horizontal 모드별 독립 12분할 카드 높이(3=1/4 .. 12=전체) 영속 관리
   getCardRowUnits(mode, key) {

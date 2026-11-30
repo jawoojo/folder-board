@@ -29,7 +29,15 @@ import {
   invalidateNativeIconCache,
   openNativeFileMenu
 } from "./native-sync";
-import type { BoardCardModel, CardTreeItem, FlowWindowSizeSpec, LayoutColumns, MoveUndoEntry } from "./types";
+import {
+  HIGHLIGHT_COLORS,
+  type BoardCardModel,
+  type CardTreeItem,
+  type FlowWindowSizeSpec,
+  type HighlightColor,
+  type LayoutColumns,
+  type MoveUndoEntry
+} from "./types";
 
 export const VIEW_TYPE_FOLDER_BOARD = "folder-board-view";
 const DRAG_MIME = "application/x-obsidian-folder-board";
@@ -39,6 +47,7 @@ const ROOT_CARD_ORDER_KEY = "__root__";
 const RECENT_CARD_ORDER_KEY = "__recent__";
 const FLOW_SIZE_SM = 4;
 const FLOW_WINDOW_SIZE = 15;
+const CARD_PAGE_JUMP_STEP = 15;
 const FLOW_MAX_DRAG_COLS = 4;
 const FLOW_MAX_DRAG_ROWS = 200;
 const FLOW_COL_GAP = 24;
@@ -180,6 +189,8 @@ export class FolderBoardView extends ItemView {
   private flowVertLastColX: number | null = null;
   private hScrollFadeTimer: number | null = null;
   private resizeBadgeEl: HTMLElement | null = null;
+  private highlightPaletteEl: HTMLElement | null = null;
+  private highlightPaletteCleanup: (() => void) | null = null;
   private lastCanvasHeight = 0;
   // [ID 6.5.32] 뷰 전용 Obsidian Scope -> 옵시디언 글로벌 Cmd+F/A/D 단축키보다 우선해 보드 활성 시 안전하게 가로챔
   private viewScope: Scope | null = null;
@@ -512,6 +523,44 @@ export class FolderBoardView extends ItemView {
       return true;
     });
 
+    // [ID 6.5.81] Cmd/Ctrl + B: 파일·폴더 이름 굵게(Bold) 토글 / Cmd/Ctrl + Shift + H: 형광펜 팔레트(연타 시 최근 색 토글)
+    registerModAndCtrl(["b", "ㅠ"], (evt) => {
+      if (this.isInputFocused() || this.handledKeyEvents.has(evt)) return true;
+      if (this.getStyleTargetPaths().length > 0) {
+        this.handledKeyEvents.add(evt);
+        evt.preventDefault();
+        evt.stopImmediatePropagation();
+        void this.toggleBoldForTargets();
+        return false;
+      }
+      return true;
+    });
+
+    for (const key of ["h", "ㅗ"]) {
+      scope.register(["Mod", "Shift"], key, (evt) => {
+        if (this.isInputFocused() || this.handledKeyEvents.has(evt)) return true;
+        if (this.highlightPaletteEl || this.getStyleTargetPaths().length > 0) {
+          this.handledKeyEvents.add(evt);
+          evt.preventDefault();
+          evt.stopImmediatePropagation();
+          this.triggerHighlightShortcut();
+          return false;
+        }
+        return true;
+      });
+      scope.register(["Ctrl", "Shift"], key, (evt) => {
+        if (this.isInputFocused() || this.handledKeyEvents.has(evt)) return true;
+        if (this.highlightPaletteEl || this.getStyleTargetPaths().length > 0) {
+          this.handledKeyEvents.add(evt);
+          evt.preventDefault();
+          evt.stopImmediatePropagation();
+          this.triggerHighlightShortcut();
+          return false;
+        }
+        return true;
+      });
+    }
+
     this.viewScope = scope;
   }
 
@@ -584,6 +633,7 @@ export class FolderBoardView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.closeHighlightPalette(false);
     this.closeQuickEditLeaf(false);
     if (this.scopeActive && this.viewScope) {
       this.app.keymap.popScope(this.viewScope);
@@ -1614,8 +1664,339 @@ export class FolderBoardView extends ItemView {
       onMutated: () => this.renderAll(),
       onRequestRename: (file) => this.promptRename(file),
       onRequestCreateNote: (folderPath) => this.promptCreateNote(folderPath),
-      onRequestCreateFolder: (folderPath) => this.promptCreateFolder(folderPath)
+      onRequestCreateFolder: (folderPath) => this.promptCreateFolder(folderPath),
+      onPopulateCustomItems: (menu) => this.populateStyleContextMenu(menu, target)
     });
+  }
+
+  // [ID 6.5.81] 파일·폴더 이름 텍스트 전용 형광펜(6색 + 지우기) & 굵게(Bold) 강조 시스템
+  // -> 인플레이스 DOM 갱신으로 깜빡임 없이 반영하고, 다중 선택 일괄 적용 · 우클릭 메뉴 · 키보드 팔레트(= / ⌘+Shift+H)를 지원함.
+  private applyItemTextStyle(el: HTMLElement, path: string): void {
+    for (const c of HIGHLIGHT_COLORS) {
+      el.removeClass(`fb-hl-${c}`);
+    }
+    const hl = this.plugin.getItemHighlight(path);
+    if (hl) {
+      el.addClass(`fb-hl-${hl}`);
+    }
+    el.toggleClass("fb-item-bold", this.plugin.isItemBold(path));
+  }
+
+  private syncItemStylesInPlace(targetPaths?: string[]): void {
+    if (!this.gridEl) return;
+    const filterSet = targetPaths ? new Set(targetPaths.map((p) => normalizeFolderStr(p))) : null;
+
+    this.gridEl.querySelectorAll<HTMLElement>(".fb-card:not(.is-root-card)").forEach((cardEl) => {
+      const folderPath = normalizeFolderStr(cardEl.dataset.dropFolder);
+      if (!folderPath || (filterSet && !filterSet.has(folderPath))) return;
+      const titleEl = cardEl.querySelector<HTMLElement>(".fb-card-header .fb-card-title");
+      if (titleEl) this.applyItemTextStyle(titleEl, folderPath);
+    });
+
+    this.gridEl.querySelectorAll<HTMLElement>(".fb-row").forEach((rowEl) => {
+      const rawPath = rowEl.dataset.path;
+      if (!rawPath) return;
+      const cleanPath = normalizeFolderStr(rawPath);
+      if (filterSet && !filterSet.has(cleanPath)) return;
+      const labelEl = rowEl.querySelector<HTMLElement>(".fb-name-label");
+      if (labelEl) this.applyItemTextStyle(labelEl, cleanPath);
+    });
+  }
+
+  private getStyleTargetPaths(): string[] {
+    if (this.selectedPaths.size > 0) {
+      return [...this.selectedPaths].filter(Boolean);
+    }
+    const { card, item } = this.findFocusedCardAndIndex();
+    if (!card) return [];
+    if (this.focusedItemKey === CARD_HEADER_KEY) {
+      if (!card.isRootCard && !card.isRecentCard && card.folderPath) {
+        return [card.folderPath];
+      }
+      return [];
+    }
+    return item?.path ? [item.path] : [];
+  }
+
+  private getStyleAnchorElement(): HTMLElement | null {
+    const focusedRow = this.gridEl?.querySelector<HTMLElement>(".fb-row.is-focused");
+    if (focusedRow) return focusedRow;
+    const focusedHeader = this.gridEl?.querySelector<HTMLElement>(".fb-card-header.is-header-focused");
+    if (focusedHeader) return focusedHeader;
+    const focusedCard = this.gridEl?.querySelector<HTMLElement>(
+      `.fb-card[data-card-index="${this.focusedCardIndex}"]`
+    );
+    return focusedCard ?? this.shellEl ?? null;
+  }
+
+  private async applyHighlightToTargets(paths: string[], color: HighlightColor | null): Promise<void> {
+    if (paths.length === 0) return;
+    await this.plugin.setItemsHighlight(paths, color);
+    this.syncItemStylesInPlace(paths);
+  }
+
+  private async toggleBoldForTargets(explicitPaths?: string[]): Promise<void> {
+    const paths = explicitPaths ?? this.getStyleTargetPaths();
+    if (paths.length === 0) return;
+    await this.plugin.toggleItemsBold(paths);
+    this.syncItemStylesInPlace(paths);
+  }
+
+  private triggerHighlightShortcut(): void {
+    const targets = this.getStyleTargetPaths();
+    if (this.highlightPaletteEl) {
+      // [ID 6.5.81] 팔레트가 열린 상태에서 = / ⌘+Shift+H 연타 시 최근 사용 색상을 즉시 적용(이미 같은 색이면 해제)
+      const lastColor = this.plugin.settings.lastHighlightColor;
+      const allSame = targets.length > 0 && targets.every((p) => this.plugin.getItemHighlight(p) === lastColor);
+      this.closeHighlightPalette(true);
+      if (targets.length > 0) {
+        void this.applyHighlightToTargets(targets, allSame ? null : lastColor);
+      }
+      return;
+    }
+    if (targets.length === 0) return;
+    const anchor = this.getStyleAnchorElement();
+    if (!anchor) return;
+    this.openHighlightPalette(targets, anchor);
+  }
+
+  private closeHighlightPalette(restoreFocus = true): void {
+    if (this.highlightPaletteCleanup) {
+      this.highlightPaletteCleanup();
+      this.highlightPaletteCleanup = null;
+    }
+    if (this.highlightPaletteEl) {
+      this.highlightPaletteEl.remove();
+      this.highlightPaletteEl = null;
+    }
+    if (restoreFocus) {
+      requestAnimationFrame(() => this.shellEl?.focus());
+    }
+  }
+
+  private openHighlightPalette(targets: string[], anchorEl: HTMLElement): void {
+    this.closeHighlightPalette(false);
+
+    const palette = document.body.createDiv({ cls: "fb-hl-palette" });
+    const row = palette.createDiv({ cls: "fb-hl-palette-row" });
+
+    const firstColor = this.plugin.getItemHighlight(targets[0]);
+    const commonColor =
+      firstColor && targets.every((p) => this.plugin.getItemHighlight(p) === firstColor) ? firstColor : null;
+
+    const options: Array<HighlightColor | null> = [...HIGHLIGHT_COLORS, null];
+    const buttons: HTMLButtonElement[] = [];
+
+    let cursorIdx = commonColor
+      ? HIGHLIGHT_COLORS.indexOf(commonColor)
+      : HIGHLIGHT_COLORS.indexOf(this.plugin.settings.lastHighlightColor);
+    if (cursorIdx < 0) cursorIdx = 0;
+
+    const syncCursor = () => {
+      buttons.forEach((btn, idx) => {
+        btn.toggleClass("is-cursor", idx === cursorIdx);
+      });
+    };
+
+    const commitChoice = (choice: HighlightColor | null) => {
+      this.closeHighlightPalette(true);
+      void this.applyHighlightToTargets(targets, choice);
+    };
+
+    options.forEach((opt, idx) => {
+      const isClear = opt === null;
+      const btn = row.createEl("button", {
+        cls:
+          "fb-hl-swatch " +
+          (isClear ? "is-clear" : `is-${opt}`) +
+          (!isClear && commonColor === opt ? " is-current" : ""),
+        text: isClear ? "0" : String(idx + 1),
+        attr: {
+          type: "button",
+          "aria-label": isClear ? `${i18n.highlightClear()} (0 / ⌫)` : `${i18n.highlightColorName(opt)} (${idx + 1})`
+        }
+      });
+      btn.addEventListener("mouseenter", () => {
+        cursorIdx = idx;
+        syncCursor();
+      });
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        commitChoice(opt);
+      });
+      buttons.push(btn);
+    });
+
+    palette.createDiv({ cls: "fb-hl-palette-hint", text: i18n.highlightPaletteHint() });
+    syncCursor();
+
+    // 포커스 항목 근처에 배치하고 뷰포트 밖으로 나가지 않도록 클램프
+    const anchorRect = anchorEl.getBoundingClientRect();
+    const palRect = palette.getBoundingClientRect();
+    const margin = 8;
+    const left = Math.max(
+      margin,
+      Math.min(anchorRect.left + 12, window.innerWidth - palRect.width - margin)
+    );
+    const spaceBelow = window.innerHeight - anchorRect.bottom;
+    const top =
+      spaceBelow >= palRect.height + 10
+        ? anchorRect.bottom + 4
+        : Math.max(margin, anchorRect.top - palRect.height - 4);
+    palette.style.left = `${Math.round(left)}px`;
+    palette.style.top = `${Math.round(top)}px`;
+
+    const onKeydown = (e: KeyboardEvent) => {
+      if (this.handledKeyEvents.has(e)) return;
+      const meta = e.metaKey || e.ctrlKey;
+      const code = e.code;
+
+      if (e.key === "Escape") {
+        this.handledKeyEvents.add(e);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        this.closeHighlightPalette(true);
+        return;
+      }
+      if ((!meta && !e.shiftKey && !e.altKey && code === "Equal") || (meta && e.shiftKey && !e.altKey && code === "KeyH")) {
+        this.handledKeyEvents.add(e);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const lastColor = this.plugin.settings.lastHighlightColor;
+        const allSame = targets.every((p) => this.plugin.getItemHighlight(p) === lastColor);
+        commitChoice(allSame ? null : lastColor);
+        return;
+      }
+      if (!meta && !e.altKey && (/^Digit[1-9]$/.test(code) || /^Numpad[1-9]$/.test(code))) {
+        const num = Number(code.slice(-1));
+        if (num >= 1 && num <= HIGHLIGHT_COLORS.length) {
+          this.handledKeyEvents.add(e);
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          commitChoice(HIGHLIGHT_COLORS[num - 1]);
+          return;
+        }
+      }
+      if (
+        !meta &&
+        !e.altKey &&
+        (code === "Digit0" || code === "Numpad0" || e.key === "Backspace" || e.key === "Delete")
+      ) {
+        this.handledKeyEvents.add(e);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        commitChoice(null);
+        return;
+      }
+      if (!meta && !e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        this.handledKeyEvents.add(e);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const dir = e.key === "ArrowRight" ? 1 : -1;
+        cursorIdx = (cursorIdx + dir + options.length) % options.length;
+        syncCursor();
+        return;
+      }
+      if (!meta && !e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "Tab")) {
+        this.handledKeyEvents.add(e);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (!meta && !e.altKey && (e.key === "Enter" || e.code === "Space")) {
+        this.handledKeyEvents.add(e);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        commitChoice(options[cursorIdx]);
+        return;
+      }
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.target instanceof Node && palette.contains(e.target)) return;
+      this.closeHighlightPalette(false);
+    };
+
+    const onWindowBlur = () => {
+      this.closeHighlightPalette(false);
+    };
+
+    window.addEventListener("keydown", onKeydown, true);
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("blur", onWindowBlur);
+
+    this.highlightPaletteEl = palette;
+    this.highlightPaletteCleanup = () => {
+      window.removeEventListener("keydown", onKeydown, true);
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("blur", onWindowBlur);
+    };
+  }
+
+  private populateStyleContextMenu(menu: Menu, target: TAbstractFile): void {
+    const targets =
+      this.selectedPaths.size > 0 && this.selectedPaths.has(target.path)
+        ? [...this.selectedPaths]
+        : [target.path];
+
+    const firstColor = this.plugin.getItemHighlight(targets[0]);
+    const commonColor =
+      firstColor && targets.every((p) => this.plugin.getItemHighlight(p) === firstColor) ? firstColor : null;
+    const anyHighlighted = targets.some((p) => this.plugin.getItemHighlight(p) !== null);
+    const allBold = targets.every((p) => this.plugin.isItemBold(p));
+
+    const populateColorItems = (targetMenu: Menu) => {
+      for (const color of HIGHLIGHT_COLORS) {
+        targetMenu.addItem((mi) => {
+          mi.setTitle(i18n.highlightColorName(color))
+            .setChecked(commonColor === color)
+            .onClick(() => {
+              void this.applyHighlightToTargets(targets, commonColor === color ? null : color);
+            });
+          const iconEl = (mi as unknown as { iconEl?: HTMLElement }).iconEl;
+          if (iconEl) {
+            iconEl.empty();
+            iconEl.createSpan({ cls: `fb-menu-swatch is-${color}` });
+          }
+        });
+      }
+      if (anyHighlighted) {
+        targetMenu.addSeparator();
+        targetMenu.addItem((mi) =>
+          mi
+            .setTitle(i18n.highlightClear())
+            .setIcon("x")
+            .onClick(() => {
+              void this.applyHighlightToTargets(targets, null);
+            })
+        );
+      }
+    };
+
+    menu.addItem((item) => {
+      item.setTitle(i18n.highlightAction()).setIcon("highlighter").setSection("folder-board-style");
+      const sub = (item as unknown as { setSubmenu?: () => Menu }).setSubmenu?.();
+      if (sub) {
+        populateColorItems(sub);
+      } else {
+        item.onClick(() => {
+          const anchor = this.getStyleAnchorElement();
+          if (anchor) this.openHighlightPalette(targets, anchor);
+        });
+      }
+    });
+
+    menu.addItem((item) =>
+      item
+        .setTitle(allBold ? i18n.boldRemove() : i18n.boldAction())
+        .setIcon("bold")
+        .setChecked(allBold)
+        .setSection("folder-board-style")
+        .onClick(() => {
+          void this.toggleBoldForTargets(targets);
+        })
+    );
   }
 
   private refreshNativeDecorationsInPlace(): void {
@@ -1928,6 +2309,8 @@ export class FolderBoardView extends ItemView {
 
     if (spec === "sm") return Math.min(cardModel.items.length, FLOW_SIZE_SM);
     if (spec === "lg") return Math.min(cardModel.items.length, maxOneCol);
+    // [ID 6.5.79] Flow 무한(∞) 모드 -> 현재 허용 최대치(maxDragItems)까지 제한을 열어 파일이 늘어난 만큼 자동 확장됨.
+    if (spec === "inf") return Math.min(cardModel.items.length, maxDragItems);
     if (typeof spec === "number" && Number.isFinite(spec)) {
       const clamped = Math.max(2, Math.min(Math.round(spec), maxDragItems));
       return Math.min(cardModel.items.length, clamped);
@@ -2428,6 +2811,7 @@ export class FolderBoardView extends ItemView {
 
       const iconEl = titleWrap.createSpan({ cls: "fb-native-icon" });
       const nameEl = titleWrap.createSpan({ cls: "fb-card-title", text: cardModel.title });
+      this.applyItemTextStyle(nameEl, cardModel.folderPath);
       applyNativeDecoration(this.app, cardModel.folderPath, iconEl, nameEl, "folder", !cardModel.isCollapsedSection);
 
       if (isFlowMode) {
@@ -2625,13 +3009,17 @@ export class FolderBoardView extends ItemView {
       setIcon(dragHandle, "chevrons-up-down");
       sizeBar.createSpan({ cls: "fb-flow-size-sep" });
 
-      const sizePresets: Array<{ spec: "sm" | "md" | "lg"; label: string; aria: string }> = [
+      const maxOneColForPresets = this.getFlowMaxOneColumnItems(cardModel);
+      const maxInfLimit = Math.max(maxOneColForPresets * FLOW_MAX_DRAG_COLS, FLOW_MAX_DRAG_ROWS);
+      const sizePresets: Array<{ spec: "sm" | "md" | "lg" | "inf"; label: string; aria: string }> = [
         { spec: "sm", label: i18n.flowPresetSm(), aria: i18n.flowPresetSmAria(FLOW_SIZE_SM) },
         { spec: "md", label: i18n.flowPresetMd(), aria: i18n.flowPresetMdAria(FLOW_WINDOW_SIZE) }
       ];
       if (cardModel.items.length > FLOW_WINDOW_SIZE) {
         sizePresets.push({ spec: "lg", label: i18n.flowPresetLg(), aria: i18n.flowPresetLgAria() });
       }
+      // [ID 6.5.79] 항목이 15개 이하일 때도 미리 ∞(무한)를 지정해 두면 추후 파일 추가 시 자동 확장되도록 항상 노출함
+      sizePresets.push({ spec: "inf", label: i18n.flowPresetInf(), aria: i18n.flowPresetInfAria(maxInfLimit) });
 
       let suppressNextClick = false;
       for (const preset of sizePresets) {
@@ -2733,6 +3121,8 @@ export class FolderBoardView extends ItemView {
             finalSpec = "md";
           } else if (latestRows === maxOneCol && cardModel.items.length > FLOW_WINDOW_SIZE) {
             finalSpec = "lg";
+          } else if (latestRows >= maxDragLimit && cardModel.items.length >= maxDragLimit) {
+            finalSpec = "inf";
           }
 
           void this.plugin.setFlowWindowSizeSpec(winKey, finalSpec);
@@ -2792,7 +3182,9 @@ export class FolderBoardView extends ItemView {
         setIcon(caret, "chevron-down");
 
         const fIcon = row.createSpan({ cls: "fb-native-icon" });
-        const fTitle = row.createSpan({ cls: "tree-item-inner nav-folder-title-content", text: item.name });
+        const fTitle = row.createSpan({ cls: "tree-item-inner nav-folder-title-content" });
+        const fLabel = fTitle.createSpan({ cls: "fb-name-label", text: item.name });
+        this.applyItemTextStyle(fLabel, item.path);
         applyNativeDecoration(this.app, item.path, fIcon, fTitle, "folder", Boolean(item.expanded));
 
         if (item.childCount !== undefined) {
@@ -2869,7 +3261,9 @@ export class FolderBoardView extends ItemView {
         row.style.paddingLeft = `${10 + item.depth * 14}px`;
 
         const nIcon = row.createSpan({ cls: "fb-native-icon" });
-        const nTitle = row.createSpan({ cls: "tree-item-inner nav-file-title-content", text: item.name });
+        const nTitle = row.createSpan({ cls: "tree-item-inner nav-file-title-content" });
+        const nLabel = nTitle.createSpan({ cls: "fb-name-label", text: item.name });
+        this.applyItemTextStyle(nLabel, item.path);
         applyNativeDecoration(this.app, item.path, nIcon, nTitle, "file-text");
 
         row.addEventListener("click", (e) => this.handleFileClick(e, item.path, cardIdx, itemIdx));
@@ -5061,6 +5455,8 @@ export class FolderBoardView extends ItemView {
 
   private handleKeydown(e: KeyboardEvent): void {
     if (this.handledKeyEvents.has(e)) return;
+    // [ID 6.5.81] 형광펜 팔레트가 열려 있는 동안 보드 방향키·단축키가 이중 실행되지 않도록 즉시 차단
+    if (this.highlightPaletteEl) return;
     if (!this.isViewActive()) return;
     const meta = e.metaKey || e.ctrlKey;
     const code = e.code;
@@ -5211,6 +5607,28 @@ export class FolderBoardView extends ItemView {
       return;
     }
 
+    // [ID 6.5.81] = / ⌘+Shift+H: 형광펜 팔레트(= 연타 시 최근 색 토글), ⌘+B / *: 굵게(Bold) 토글
+    if ((!meta && !e.shiftKey && !e.altKey && code === "Equal") || (meta && e.shiftKey && !e.altKey && code === "KeyH")) {
+      if (this.highlightPaletteEl || this.getStyleTargetPaths().length > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.triggerHighlightShortcut();
+      }
+      return;
+    }
+
+    if (
+      (meta && !e.shiftKey && !e.altKey && code === "KeyB") ||
+      (!meta && !e.altKey && (e.key === "*" || code === "NumpadMultiply"))
+    ) {
+      if (this.getStyleTargetPaths().length > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        void this.toggleBoldForTargets();
+      }
+      return;
+    }
+
     // [ID 6.5.72] B: 북마크 드롭다운 메뉴 즉시 열기 (헤더 북마크 버튼 우선, 숨김 시 보드 우측 툴바 기준)
     if (!meta && !e.shiftKey && !e.altKey && code === "KeyB") {
       e.preventDefault();
@@ -5252,6 +5670,39 @@ export class FolderBoardView extends ItemView {
         ArrowDown: "down"
       } as const;
       this.beginOrStepCarry(dirMap[e.key]);
+      return;
+    }
+
+    // [ID 6.5.80] PageUp/PageDown (Mac Fn+↑/↓) · U/D: 현재 카드 내 15개씩 빠른 점프 (Tab·방향키 흐름 보존)
+    // -> 목표 항목이 이미 현재 화면에 보이면 스크롤하지 않고 커서만 이동하며, 화면 밖으로 나갈 때만 ensureFlowWindowIncludes로 최소 스크롤함.
+    const isPageKey = e.key === "PageDown" || e.key === "PageUp";
+    const isUDKey = !e.shiftKey && (code === "KeyD" || code === "KeyU");
+    if (!meta && !e.altKey && (isPageKey || isUDKey)) {
+      e.preventDefault();
+      e.stopPropagation();
+      const { card, itemIndex } = this.findFocusedCardAndIndex();
+      if (!card || card.items.length === 0) return;
+
+      const isDown = e.key === "PageDown" || code === "KeyD";
+      const delta = isDown ? CARD_PAGE_JUMP_STEP : -CARD_PAGE_JUMP_STEP;
+      const targetIdx =
+        itemIndex === -1
+          ? isDown
+            ? Math.min(card.items.length - 1, CARD_PAGE_JUMP_STEP - 1)
+            : 0
+          : Math.max(0, Math.min(card.items.length - 1, itemIndex + delta));
+
+      if (isPageKey && e.shiftKey) {
+        const anchor = this.selectionAnchorIndex ?? (itemIndex >= 0 ? itemIndex : 0);
+        this.selectionAnchorIndex = anchor;
+        this.ensureFlowWindowIncludes(this.focusedCardIndex, targetIdx);
+        this.selectRangeInCard(this.focusedCardIndex, anchor, targetIdx);
+      } else {
+        this.focusCardItem(this.focusedCardIndex, targetIdx, {
+          clearSelection: true,
+          updatePreview: true
+        });
+      }
       return;
     }
 

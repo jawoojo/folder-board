@@ -6,8 +6,10 @@ import { i18n, isKoreanLocale, setLanguageMode } from "./i18n";
 import { FolderBoardSettingTab } from "./settings";
 import {
   DEFAULT_SETTINGS,
+  HIGHLIGHT_COLORS,
   type FlowWindowSizeSpec,
   type FolderBoardSettings,
+  type HighlightColor,
   type LanguageMode,
   type LayoutColumns
 } from "./types";
@@ -16,6 +18,7 @@ export default class FolderBoardPlugin extends Plugin {
   settings: FolderBoardSettings = { ...DEFAULT_SETTINGS };
   private expandedSet = new Set<string>();
   private collapsedFlowSet = new Set<string>();
+  private boldSet = new Set<string>();
   private openBoardCmd: Command | null = null;
   private openBoardHereCmd: Command | null = null;
   // [ID 6.6.13] Folder Board 활성 시 좌측 사이드바 자동 접힘/복원 상태 추적
@@ -85,6 +88,7 @@ export default class FolderBoardPlugin extends Plugin {
       })
     );
     // [ID 6.6.18] 시작 노트로 지정된 파일의 이름/폴더가 변경되면 설정 경로도 자동 동기화
+    // [ID 6.6.20] 파일·폴더 이름 변경/이동 및 삭제 시 형광펜·굵게 경로도 보드 개폐 여부와 무관하게 자동 추적함
     this.registerEvent(
       this.app.vault.on("rename", (file, oldPath) => {
         if (file instanceof TFile && this.settings.startupNotePath && this.settings.startupNotePath === oldPath) {
@@ -92,6 +96,12 @@ export default class FolderBoardPlugin extends Plugin {
           void this.saveSettings();
           this.syncOpenBoardStartupState();
         }
+        void this.renameItemStylePaths(oldPath, file.path);
+      })
+    );
+    this.registerEvent(
+      this.app.vault.on("delete", (file) => {
+        void this.deleteItemStylePaths(file.path);
       })
     );
   }
@@ -899,14 +909,149 @@ export default class FolderBoardPlugin extends Plugin {
     } else {
       this.settings.recentFilesCount = Math.max(1, Math.min(50, Math.round(this.settings.recentFilesCount)));
     }
+    const validHighlightSet = new Set<string>(HIGHLIGHT_COLORS);
+    const sanitizedHighlights: Record<string, HighlightColor> = {};
+    if (this.settings.itemHighlights && typeof this.settings.itemHighlights === "object") {
+      for (const [k, v] of Object.entries(this.settings.itemHighlights)) {
+        if (typeof k === "string" && k && typeof v === "string" && validHighlightSet.has(v)) {
+          sanitizedHighlights[k] = v as HighlightColor;
+        }
+      }
+    }
+    this.settings.itemHighlights = sanitizedHighlights;
+    if (!validHighlightSet.has(this.settings.lastHighlightColor)) {
+      this.settings.lastHighlightColor = DEFAULT_SETTINGS.lastHighlightColor;
+    }
+    const rawBold = Array.isArray(this.settings.boldItems)
+      ? this.settings.boldItems.filter((p): p is string => typeof p === "string" && p.length > 0)
+      : [];
     this.expandedSet = new Set(this.settings.expandedFolders || []);
     this.collapsedFlowSet = new Set(this.settings.collapsedFlowSections || []);
+    this.boldSet = new Set(rawBold);
   }
 
   async saveSettings(): Promise<void> {
     this.settings.expandedFolders = [...this.expandedSet];
     this.settings.collapsedFlowSections = [...this.collapsedFlowSet];
+    this.settings.boldItems = [...this.boldSet];
     await this.saveData(this.settings);
+  }
+
+  // [ID 6.6.20] 파일·폴더 이름 텍스트 형광펜 색상 및 굵게(Bold) 영속 관리 + 경로 변경/삭제 자동 추적
+  getItemHighlight(path: string): HighlightColor | null {
+    const clean = path.replace(/^\/+|\/+$/g, "");
+    return this.settings.itemHighlights[clean] ?? null;
+  }
+
+  isItemBold(path: string): boolean {
+    const clean = path.replace(/^\/+|\/+$/g, "");
+    return this.boldSet.has(clean);
+  }
+
+  async setItemsHighlight(paths: string[], color: HighlightColor | null): Promise<void> {
+    let changed = false;
+    for (const raw of paths) {
+      const clean = raw.replace(/^\/+|\/+$/g, "");
+      if (!clean) continue;
+      if (color === null) {
+        if (clean in this.settings.itemHighlights) {
+          delete this.settings.itemHighlights[clean];
+          changed = true;
+        }
+      } else if (this.settings.itemHighlights[clean] !== color) {
+        this.settings.itemHighlights[clean] = color;
+        changed = true;
+      }
+    }
+    if (color !== null && this.settings.lastHighlightColor !== color) {
+      this.settings.lastHighlightColor = color;
+      changed = true;
+    }
+    if (changed) {
+      await this.saveSettings();
+    }
+  }
+
+  async toggleItemsBold(paths: string[]): Promise<boolean> {
+    const cleaned = [...new Set(paths.map((p) => p.replace(/^\/+|\/+$/g, "")).filter(Boolean))];
+    if (cleaned.length === 0) return false;
+    const allBold = cleaned.every((p) => this.boldSet.has(p));
+    const nextBold = !allBold;
+    for (const p of cleaned) {
+      if (nextBold) this.boldSet.add(p);
+      else this.boldSet.delete(p);
+    }
+    await this.saveSettings();
+    return nextBold;
+  }
+
+  private async renameItemStylePaths(oldPath: string, newPath: string): Promise<void> {
+    const cleanOld = oldPath.replace(/^\/+|\/+$/g, "");
+    const cleanNew = newPath.replace(/^\/+|\/+$/g, "");
+    if (!cleanOld || !cleanNew || cleanOld === cleanNew) return;
+    const prefix = `${cleanOld}/`;
+    let changed = false;
+
+    const nextHighlights: Record<string, HighlightColor> = {};
+    for (const [k, v] of Object.entries(this.settings.itemHighlights)) {
+      if (k === cleanOld) {
+        nextHighlights[cleanNew] = v;
+        changed = true;
+      } else if (k.startsWith(prefix)) {
+        nextHighlights[`${cleanNew}/${k.slice(prefix.length)}`] = v;
+        changed = true;
+      } else {
+        nextHighlights[k] = v;
+      }
+    }
+    if (changed) {
+      this.settings.itemHighlights = nextHighlights;
+    }
+
+    const nextBold = new Set<string>();
+    let boldChanged = false;
+    for (const k of this.boldSet) {
+      if (k === cleanOld) {
+        nextBold.add(cleanNew);
+        boldChanged = true;
+      } else if (k.startsWith(prefix)) {
+        nextBold.add(`${cleanNew}/${k.slice(prefix.length)}`);
+        boldChanged = true;
+      } else {
+        nextBold.add(k);
+      }
+    }
+    if (boldChanged) {
+      this.boldSet = nextBold;
+      changed = true;
+    }
+
+    if (changed) {
+      await this.saveSettings();
+    }
+  }
+
+  private async deleteItemStylePaths(deletedPath: string): Promise<void> {
+    const clean = deletedPath.replace(/^\/+|\/+$/g, "");
+    if (!clean) return;
+    const prefix = `${clean}/`;
+    let changed = false;
+
+    for (const k of Object.keys(this.settings.itemHighlights)) {
+      if (k === clean || k.startsWith(prefix)) {
+        delete this.settings.itemHighlights[k];
+        changed = true;
+      }
+    }
+    for (const k of [...this.boldSet]) {
+      if (k === clean || k.startsWith(prefix)) {
+        this.boldSet.delete(k);
+        changed = true;
+      }
+    }
+    if (changed) {
+      await this.saveSettings();
+    }
   }
 
   isFolderExpanded(path: string): boolean {
@@ -971,7 +1116,9 @@ export default class FolderBoardPlugin extends Plugin {
   }
 
   hasAnyDynamicFlowWindow(): boolean {
-    return Object.values(this.settings.flowWindowSizes).some((v) => v === "lg" || typeof v === "number");
+    return Object.values(this.settings.flowWindowSizes).some(
+      (v) => v === "lg" || v === "inf" || typeof v === "number"
+    );
   }
 
   // [ID 6.6.10] Vertical/Horizontal 모드별 독립 12분할 카드 높이(3=1/4 .. 12=전체) 영속 관리

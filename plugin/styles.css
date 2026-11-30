@@ -1336,3 +1336,199 @@
 .view-actions .fb-header-utility-sep:last-child {
   display: none;
 }
+
+/* [ID 6.7.23] 파일·폴더 이름 텍스트 전용 마일드 형광펜 & 굵게(Bold) 강조 + 키보드 팔레트 팝업 */
+.fb-name-label {
+  display: inline;
+}
+.fb-name-label.fb-hl-gray,
+.fb-name-label.fb-hl-yellow,
+.fb-name-label.fb-hl-green,
+.fb-name-label.fb-hl-blue,
+.fb-name-label.fb-hl-purple,
+.fb-name-label.fb-hl-pink,
+.fb-name-label.fb-hl-orange,
+.fb-card-title.fb-hl-gray,
+.fb-card-title.fb-hl-yellow,
+.fb-card-title.fb-hl-green,
+.fb-card-title.fb-hl-blue,
+.fb-card-title.fb-hl-purple,
+.fb-card-title.fb-hl-pink,
+.fb-card-title.fb-hl-orange {
+  padding: 1px 5px;
+  border-radius: 4px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.fb-hl-gray {
+  background-color: color-mix(in srgb, var(--text-normal) 11%, transparent);
+}
+.fb-hl-yellow {
+  background-color: rgba(var(--color-yellow-rgb, 234, 179, 8), 0.24);
+}
+.fb-hl-green {
+  background-color: rgba(var(--color-green-rgb, 34, 197, 94), 0.20);
+}
+.fb-hl-blue {
+  background-color: rgba(var(--color-blue-rgb, 59, 130, 246), 0.20);
+}
+.fb-hl-purple {
+  background-color: rgba(var(--color-purple-rgb, 168, 85, 247), 0.20);
+}
+.fb-hl-pink {
+  background-color: rgba(var(--color-pink-rgb, 236, 72, 153), 0.20);
+}
+.fb-hl-orange {
+  background-color: rgba(var(--color-orange-rgb, 249, 115, 22), 0.22);
+}
+.theme-dark .fb-hl-gray {
+  background-color: color-mix(in srgb, var(--text-normal) 16%, transparent);
+}
+.theme-dark .fb-hl-yellow {
+  background-color: rgba(var(--color-yellow-rgb, 234, 179, 8), 0.23);
+}
+.theme-dark .fb-hl-green {
+  background-color: rgba(var(--color-green-rgb, 34, 197, 94), 0.22);
+}
+.theme-dark .fb-hl-blue {
+  background-color: rgba(var(--color-blue-rgb, 59, 130, 246), 0.25);
+}
+.theme-dark .fb-hl-purple {
+  background-color: rgba(var(--color-purple-rgb, 168, 85, 247), 0.25);
+}
+.theme-dark .fb-hl-pink {
+  background-color: rgba(var(--color-pink-rgb, 236, 72, 153), 0.23);
+}
+.theme-dark .fb-hl-orange {
+  background-color: rgba(var(--color-orange-rgb, 249, 115, 22), 0.23);
+}
+
+.fb-name-label.fb-item-bold {
+  font-weight: 700 !important;
+  color: var(--text-normal);
+}
+.nav-folder-title .fb-name-label.fb-item-bold,
+.fb-card-title.fb-item-bold {
+  font-weight: 800 !important;
+  color: var(--text-normal);
+}
+
+/* 키보드 형광펜 팔레트 팝업 (= / ⌘+Shift+H) */
+.fb-hl-palette {
+  position: fixed;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px 6px;
+  border-radius: var(--radius-m, 8px);
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border-hover);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  user-select: none;
+}
+.fb-hl-palette-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.fb-hl-swatch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1.5px solid transparent;
+  background-color: transparent;
+  cursor: pointer;
+  color: var(--text-normal);
+  font-size: 11px;
+  font-weight: 600;
+  transition: transform 90ms ease, border-color 90ms ease, background-color 90ms ease;
+}
+.fb-hl-swatch:hover {
+  transform: translateY(-1px);
+  border-color: var(--background-modifier-border-hover);
+}
+.fb-hl-swatch.is-cursor {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 1px var(--interactive-accent);
+}
+.fb-hl-swatch.is-current::after {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: var(--text-normal);
+  opacity: 0.75;
+}
+.fb-hl-swatch.is-gray {
+  background-color: color-mix(in srgb, var(--text-normal) 17%, transparent);
+}
+.fb-hl-swatch.is-yellow {
+  background-color: rgba(var(--color-yellow-rgb, 234, 179, 8), 0.36);
+}
+.fb-hl-swatch.is-green {
+  background-color: rgba(var(--color-green-rgb, 34, 197, 94), 0.32);
+}
+.fb-hl-swatch.is-blue {
+  background-color: rgba(var(--color-blue-rgb, 59, 130, 246), 0.32);
+}
+.fb-hl-swatch.is-purple {
+  background-color: rgba(var(--color-purple-rgb, 168, 85, 247), 0.32);
+}
+.fb-hl-swatch.is-pink {
+  background-color: rgba(var(--color-pink-rgb, 236, 72, 153), 0.32);
+}
+.fb-hl-swatch.is-orange {
+  background-color: rgba(var(--color-orange-rgb, 249, 115, 22), 0.34);
+}
+.fb-hl-swatch.is-clear {
+  background-color: var(--background-secondary);
+  border-color: var(--background-modifier-border);
+  color: var(--text-muted);
+}
+.fb-hl-swatch.is-clear.is-cursor {
+  border-color: var(--interactive-accent);
+}
+.fb-hl-palette-hint {
+  font-size: 10.5px;
+  color: var(--text-faint);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* 우클릭 메뉴 형광펜 색상 점 */
+.fb-menu-swatch {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+}
+.fb-menu-swatch.is-gray {
+  background-color: color-mix(in srgb, var(--text-muted) 65%, transparent);
+}
+.fb-menu-swatch.is-yellow {
+  background-color: rgba(var(--color-yellow-rgb, 234, 179, 8), 0.75);
+}
+.fb-menu-swatch.is-green {
+  background-color: rgba(var(--color-green-rgb, 34, 197, 94), 0.72);
+}
+.fb-menu-swatch.is-blue {
+  background-color: rgba(var(--color-blue-rgb, 59, 130, 246), 0.72);
+}
+.fb-menu-swatch.is-purple {
+  background-color: rgba(var(--color-purple-rgb, 168, 85, 247), 0.72);
+}
+.fb-menu-swatch.is-pink {
+  background-color: rgba(var(--color-pink-rgb, 236, 72, 153), 0.72);
+}
+.fb-menu-swatch.is-orange {
+  background-color: rgba(var(--color-orange-rgb, 249, 115, 22), 0.75);
+}

@@ -1,7 +1,7 @@
 // [ID 6.9] 다국어(i18n) 지원 모듈 — 옵시디언 언어 자동 감지(한국어 → ko, 그 외 모든 언어 → en) 및 수동 선택
 // -> 사용자가 설정에서 언어를 바꾸면 플러그인 재시작 없이 설정 탭·툴바·메뉴·모달·단축키 안내가 즉시 반영됨.
 import { moment } from "obsidian";
-import type { LanguageMode } from "./types";
+import type { HighlightColor, LanguageMode } from "./types";
 
 export type ResolvedLocale = "ko" | "en";
 
@@ -148,14 +148,17 @@ export const i18n = {
   rootMoveGripAria: () =>
     tr("드래그하거나 Shift+←/→로 직속 카드 위치 이동", "Drag or press Shift+←/→ to reorder Direct card"),
   flowFooterAria: () =>
-    tr("드래그로 길이 조절 또는 소/중/대 선택", "Drag to resize or pick S / M / L"),
+    tr("드래그로 길이 조절 또는 소/중/대/∞ 선택", "Drag to resize or pick S / M / L / ∞"),
   flowDragHandleAria: () => tr("위아래 드래그로 길이 조절", "Drag up/down to resize"),
   flowPresetSm: () => tr("소", "S"),
   flowPresetMd: () => tr("중", "M"),
   flowPresetLg: () => tr("대", "L"),
+  flowPresetInf: () => "∞",
   flowPresetSmAria: (n: number) => tr(`소 (${n}개)`, `Small (${n} items)`),
   flowPresetMdAria: (n: number) => tr(`중 (기본 ${n}개)`, `Medium (default ${n} items)`),
   flowPresetLgAria: () => tr("대 (1열 꽉차게)", "Large (fit 1 column)"),
+  flowPresetInfAria: (max: number) =>
+    tr(`무한 (파일 추가 시 최대 ${max}개까지 자동 확장)`, `Infinite (auto-grow up to ${max} items)`),
   flowDragRowsMaxLimit: (rows: number) => tr(`${rows}개 · 최대`, `${rows} items · max`),
   flowDragRowsCols: (rows: number, cols: number) =>
     tr(`${rows}개 (${cols}열)`, `${rows} items (${cols} cols)`),
@@ -163,6 +166,31 @@ export const i18n = {
 
   // Selection, Carry, Clipboard, Drag ghost
   selectedCount: (n: number) => tr(`${n}개 선택됨`, `${n} selected`),
+
+  // Highlight & Bold
+  highlightAction: () => tr("형광펜", "Highlight"),
+  highlightClear: () => tr("형광펜 지우기", "Clear highlight"),
+  highlightColorName: (color: HighlightColor) => {
+    switch (color) {
+      case "gray":
+        return tr("회색", "Gray");
+      case "yellow":
+        return tr("노랑", "Yellow");
+      case "green":
+        return tr("초록", "Green");
+      case "blue":
+        return tr("파랑", "Blue");
+      case "purple":
+        return tr("보라", "Purple");
+      case "pink":
+        return tr("분홍", "Pink");
+      case "orange":
+        return tr("주황", "Orange");
+    }
+  },
+  highlightPaletteHint: () => tr("1~7 색 선택 · = 최근 색 · 0 지우기", "1–7 pick · = last color · 0 clear"),
+  boldAction: () => tr("굵게", "Bold"),
+  boldRemove: () => tr("굵게 해제", "Remove bold"),
   carryPill: (n: number, target: string) => tr(`${n}개 → ${target}`, `${n} ${n === 1 ? "item" : "items"} → ${target}`),
   clipboardCopied: (n: number) => tr(`${n}개 복사됨 · ⌘V 붙여넣기`, `${n} copied · ⌘V to paste`),
   clipboardCut: (n: number) => tr(`${n}개 잘라냄 · ⌘V 이동`, `${n} cut · ⌘V to move`),
