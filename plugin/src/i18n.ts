@@ -219,6 +219,8 @@ export const i18n = {
     tr("대상 폴더에 같은 이름이 있거나 이동할 수 없는 경로입니다.", "Destination already has a same-named item or cannot be moved there."),
   undidMove: (n: number) =>
     tr(`${n}개 항목 이동을 되돌렸습니다.`, `Undid move for ${n} ${n === 1 ? "item" : "items"}.`),
+  undidStyle: (n: number) =>
+    tr(`${n}개 항목 스타일 변경을 되돌렸습니다.`, `Undid style change for ${n} ${n === 1 ? "item" : "items"}.`),
 
   // Settings tab
   settingLanguageName: () => tr("언어 (Language)", "Language"),

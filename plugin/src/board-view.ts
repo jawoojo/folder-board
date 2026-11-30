@@ -32,6 +32,7 @@ import {
 import {
   HIGHLIGHT_COLORS,
   type BoardCardModel,
+  type BoardUndoEntry,
   type CardTreeItem,
   type FlowWindowSizeSpec,
   type HighlightColor,
@@ -116,7 +117,7 @@ export class FolderBoardView extends ItemView {
   private selectedPaths = new Set<string>();
   private selectionAnchorIndex: number | null = null;
   private shelfPaths: string[] = [];
-  private undoStack: MoveUndoEntry[] = [];
+  private undoStack: BoardUndoEntry[] = [];
   private quickLookOpen = false;
   private quickLookPath: string | null = null;
   // [ID 6.5.43] Space 네이티브 우측 분할 편집기(WorkspaceLeaf 1개 재사용) + 분할 비율 영속화
@@ -518,6 +519,19 @@ export class FolderBoardView extends ItemView {
         evt.preventDefault();
         evt.stopImmediatePropagation();
         void this.pasteClipboardToFocusedFolder();
+        return false;
+      }
+      return true;
+    });
+
+    // [ID 6.5.82] Cmd/Ctrl + Z: 이동 · 형광펜 · 굵게 변경 실행 취소 (Obsidian/Electron 기본 Undo보다 우선 가로챔)
+    registerModAndCtrl(["z", "ㅋ"], (evt) => {
+      if (this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) return true;
+      if (this.undoStack.length > 0) {
+        this.handledKeyEvents.add(evt);
+        evt.preventDefault();
+        evt.stopImmediatePropagation();
+        void this.undoLastMove();
         return false;
       }
       return true;
@@ -1729,17 +1743,42 @@ export class FolderBoardView extends ItemView {
     return focusedCard ?? this.shellEl ?? null;
   }
 
+  private pushUndoEntry(entry: BoardUndoEntry): void {
+    this.undoStack.push(entry);
+    if (this.undoStack.length > 40) this.undoStack.shift();
+  }
+
   private async applyHighlightToTargets(paths: string[], color: HighlightColor | null): Promise<void> {
-    if (paths.length === 0) return;
-    await this.plugin.setItemsHighlight(paths, color);
-    this.syncItemStylesInPlace(paths);
+    const cleaned = [...new Set(paths.map((p) => normalizeFolderStr(p)).filter(Boolean))];
+    if (cleaned.length === 0) return;
+    const changedItems = cleaned
+      .filter((p) => this.plugin.getItemHighlight(p) !== color)
+      .map((p) => ({
+        path: p,
+        prevHighlight: this.plugin.getItemHighlight(p),
+        prevBold: this.plugin.isItemBold(p)
+      }));
+    if (changedItems.length > 0) {
+      this.pushUndoEntry({ kind: "style", items: changedItems });
+    }
+    await this.plugin.setItemsHighlight(cleaned, color);
+    this.syncItemStylesInPlace(cleaned);
   }
 
   private async toggleBoldForTargets(explicitPaths?: string[]): Promise<void> {
-    const paths = explicitPaths ?? this.getStyleTargetPaths();
-    if (paths.length === 0) return;
-    await this.plugin.toggleItemsBold(paths);
-    this.syncItemStylesInPlace(paths);
+    const rawPaths = explicitPaths ?? this.getStyleTargetPaths();
+    const cleaned = [...new Set(rawPaths.map((p) => normalizeFolderStr(p)).filter(Boolean))];
+    if (cleaned.length === 0) return;
+    this.pushUndoEntry({
+      kind: "style",
+      items: cleaned.map((p) => ({
+        path: p,
+        prevHighlight: this.plugin.getItemHighlight(p),
+        prevBold: this.plugin.isItemBold(p)
+      }))
+    });
+    await this.plugin.toggleItemsBold(cleaned);
+    this.syncItemStylesInPlace(cleaned);
   }
 
   private triggerHighlightShortcut(): void {
@@ -5160,8 +5199,7 @@ export class FolderBoardView extends ItemView {
     }
 
     if (moves.length > 0) {
-      this.undoStack.push({ moves });
-      if (this.undoStack.length > 25) this.undoStack.shift();
+      this.pushUndoEntry({ kind: "move", moves });
 
       const movedSources = new Set(moves.map((m) => m.fromPath));
       this.shelfPaths = this.shelfPaths.filter((p) => !movedSources.has(p));
@@ -5180,9 +5218,23 @@ export class FolderBoardView extends ItemView {
     }
   }
 
+  // [ID 6.5.82] 통합 실행 취소 (Cmd/Ctrl+Z) -> 파일 이동과 형광펜·굵게 스타일 변경을 시간 역순으로 복원
   private async undoLastMove(): Promise<void> {
     const entry = this.undoStack.pop();
     if (!entry) return;
+
+    if (entry.kind === "style") {
+      await this.plugin.restoreItemStyles(
+        entry.items.map((it) => ({
+          path: it.path,
+          highlight: it.prevHighlight,
+          bold: it.prevBold
+        }))
+      );
+      this.syncItemStylesInPlace(entry.items.map((it) => it.path));
+      new Notice(i18n.undidStyle(entry.items.length));
+      return;
+    }
 
     let restored = 0;
     for (const move of entry.moves) {

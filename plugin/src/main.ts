@@ -985,6 +985,37 @@ export default class FolderBoardPlugin extends Plugin {
     return nextBold;
   }
 
+  // [ID 6.6.21] Cmd+Z 실행 취소용 다중 항목 형광펜·굵게 상태 일괄 복원
+  async restoreItemStyles(
+    items: Array<{ path: string; highlight: HighlightColor | null; bold: boolean }>
+  ): Promise<void> {
+    let changed = false;
+    for (const item of items) {
+      const clean = item.path.replace(/^\/+|\/+$/g, "");
+      if (!clean) continue;
+      if (item.highlight === null) {
+        if (clean in this.settings.itemHighlights) {
+          delete this.settings.itemHighlights[clean];
+          changed = true;
+        }
+      } else if (this.settings.itemHighlights[clean] !== item.highlight) {
+        this.settings.itemHighlights[clean] = item.highlight;
+        changed = true;
+      }
+      const hadBold = this.boldSet.has(clean);
+      if (item.bold && !hadBold) {
+        this.boldSet.add(clean);
+        changed = true;
+      } else if (!item.bold && hadBold) {
+        this.boldSet.delete(clean);
+        changed = true;
+      }
+    }
+    if (changed) {
+      await this.saveSettings();
+    }
+  }
+
   private async renameItemStylePaths(oldPath: string, newPath: string): Promise<void> {
     const cleanOld = oldPath.replace(/^\/+|\/+$/g, "");
     const cleanNew = newPath.replace(/^\/+|\/+$/g, "");

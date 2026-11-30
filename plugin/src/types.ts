@@ -116,8 +116,20 @@ export interface BoardCardModel {
 }
 
 export interface MoveUndoEntry {
+  kind: "move";
   moves: Array<{
     fromPath: string;
     toPath: string;
   }>;
 }
+
+export interface StyleUndoEntry {
+  kind: "style";
+  items: Array<{
+    path: string;
+    prevHighlight: HighlightColor | null;
+    prevBold: boolean;
+  }>;
+}
+
+export type BoardUndoEntry = MoveUndoEntry | StyleUndoEntry;

@@ -58,7 +58,7 @@ export function getShortcutGroups(): ShortcutGroup[] {
         { keys: ["Shift", "↑/↓"], desc: tr("범위 다중 선택", "Range multi-select") },
         { keys: ["⌘/Ctrl", "A"], desc: tr("현재 카드 전체 선택", "Select all in current card") },
         { keys: ["⌘/Ctrl", "C / X / V"], desc: tr("파일 · 폴더 복사 · 잘라내기 · 붙여넣기", "Copy / cut / paste files & folders") },
-        { keys: ["⌘/Ctrl", "Z"], desc: tr("마지막 이동 되돌리기", "Undo last move") },
+        { keys: ["⌘/Ctrl", "Z"], desc: tr("마지막 이동 · 형광펜/굵게 되돌리기", "Undo last move / highlight / bold") },
         { keys: ["N / Shift+N"], desc: tr("포커스 폴더에 새 노트 / 새 폴더 생성", "New note / new folder in focused folder") },
         { keys: ["F2 / R"], desc: tr("제자리 이름 바꾸기", "Inline rename") },
         {

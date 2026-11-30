@@ -207,6 +207,7 @@ var i18n = {
   movedItems: (n, dest) => tr(`${n}\uAC1C \uD56D\uBAA9\uC744 '${dest}'\uB85C \uC774\uB3D9\uD588\uC2B5\uB2C8\uB2E4.`, `Moved ${n} ${n === 1 ? "item" : "items"} to '${dest}'.`),
   moveFailedConflict: () => tr("\uB300\uC0C1 \uD3F4\uB354\uC5D0 \uAC19\uC740 \uC774\uB984\uC774 \uC788\uAC70\uB098 \uC774\uB3D9\uD560 \uC218 \uC5C6\uB294 \uACBD\uB85C\uC785\uB2C8\uB2E4.", "Destination already has a same-named item or cannot be moved there."),
   undidMove: (n) => tr(`${n}\uAC1C \uD56D\uBAA9 \uC774\uB3D9\uC744 \uB418\uB3CC\uB838\uC2B5\uB2C8\uB2E4.`, `Undid move for ${n} ${n === 1 ? "item" : "items"}.`),
+  undidStyle: (n) => tr(`${n}\uAC1C \uD56D\uBAA9 \uC2A4\uD0C0\uC77C \uBCC0\uACBD\uC744 \uB418\uB3CC\uB838\uC2B5\uB2C8\uB2E4.`, `Undid style change for ${n} ${n === 1 ? "item" : "items"}.`),
   // Settings tab
   settingLanguageName: () => tr("\uC5B8\uC5B4 (Language)", "Language"),
   settingLanguageDesc: () => tr(
@@ -417,7 +418,7 @@ function getShortcutGroups() {
         { keys: ["Shift", "\u2191/\u2193"], desc: tr("\uBC94\uC704 \uB2E4\uC911 \uC120\uD0DD", "Range multi-select") },
         { keys: ["\u2318/Ctrl", "A"], desc: tr("\uD604\uC7AC \uCE74\uB4DC \uC804\uCCB4 \uC120\uD0DD", "Select all in current card") },
         { keys: ["\u2318/Ctrl", "C / X / V"], desc: tr("\uD30C\uC77C \xB7 \uD3F4\uB354 \uBCF5\uC0AC \xB7 \uC798\uB77C\uB0B4\uAE30 \xB7 \uBD99\uC5EC\uB123\uAE30", "Copy / cut / paste files & folders") },
-        { keys: ["\u2318/Ctrl", "Z"], desc: tr("\uB9C8\uC9C0\uB9C9 \uC774\uB3D9 \uB418\uB3CC\uB9AC\uAE30", "Undo last move") },
+        { keys: ["\u2318/Ctrl", "Z"], desc: tr("\uB9C8\uC9C0\uB9C9 \uC774\uB3D9 \xB7 \uD615\uAD11\uD39C/\uAD75\uAC8C \uB418\uB3CC\uB9AC\uAE30", "Undo last move / highlight / bold") },
         { keys: ["N / Shift+N"], desc: tr("\uD3EC\uCEE4\uC2A4 \uD3F4\uB354\uC5D0 \uC0C8 \uB178\uD2B8 / \uC0C8 \uD3F4\uB354 \uC0DD\uC131", "New note / new folder in focused folder") },
         { keys: ["F2 / R"], desc: tr("\uC81C\uC790\uB9AC \uC774\uB984 \uBC14\uAFB8\uAE30", "Inline rename") },
         {
@@ -1567,6 +1568,17 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
       }
       return true;
     });
+    registerModAndCtrl(["z", "\u314B"], (evt) => {
+      if (this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) return true;
+      if (this.undoStack.length > 0) {
+        this.handledKeyEvents.add(evt);
+        evt.preventDefault();
+        evt.stopImmediatePropagation();
+        void this.undoLastMove();
+        return false;
+      }
+      return true;
+    });
     registerModAndCtrl(["b", "\u3160"], (evt) => {
       if (this.isInputFocused() || this.handledKeyEvents.has(evt)) return true;
       if (this.getStyleTargetPaths().length > 0) {
@@ -2590,16 +2602,38 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
     );
     return focusedCard ?? this.shellEl ?? null;
   }
+  pushUndoEntry(entry) {
+    this.undoStack.push(entry);
+    if (this.undoStack.length > 40) this.undoStack.shift();
+  }
   async applyHighlightToTargets(paths, color) {
-    if (paths.length === 0) return;
-    await this.plugin.setItemsHighlight(paths, color);
-    this.syncItemStylesInPlace(paths);
+    const cleaned = [...new Set(paths.map((p) => normalizeFolderStr(p)).filter(Boolean))];
+    if (cleaned.length === 0) return;
+    const changedItems = cleaned.filter((p) => this.plugin.getItemHighlight(p) !== color).map((p) => ({
+      path: p,
+      prevHighlight: this.plugin.getItemHighlight(p),
+      prevBold: this.plugin.isItemBold(p)
+    }));
+    if (changedItems.length > 0) {
+      this.pushUndoEntry({ kind: "style", items: changedItems });
+    }
+    await this.plugin.setItemsHighlight(cleaned, color);
+    this.syncItemStylesInPlace(cleaned);
   }
   async toggleBoldForTargets(explicitPaths) {
-    const paths = explicitPaths ?? this.getStyleTargetPaths();
-    if (paths.length === 0) return;
-    await this.plugin.toggleItemsBold(paths);
-    this.syncItemStylesInPlace(paths);
+    const rawPaths = explicitPaths ?? this.getStyleTargetPaths();
+    const cleaned = [...new Set(rawPaths.map((p) => normalizeFolderStr(p)).filter(Boolean))];
+    if (cleaned.length === 0) return;
+    this.pushUndoEntry({
+      kind: "style",
+      items: cleaned.map((p) => ({
+        path: p,
+        prevHighlight: this.plugin.getItemHighlight(p),
+        prevBold: this.plugin.isItemBold(p)
+      }))
+    });
+    await this.plugin.toggleItemsBold(cleaned);
+    this.syncItemStylesInPlace(cleaned);
   }
   triggerHighlightShortcut() {
     const targets = this.getStyleTargetPaths();
@@ -5446,8 +5480,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
       }
     }
     if (moves.length > 0) {
-      this.undoStack.push({ moves });
-      if (this.undoStack.length > 25) this.undoStack.shift();
+      this.pushUndoEntry({ kind: "move", moves });
       const movedSources = new Set(moves.map((m) => m.fromPath));
       this.shelfPaths = this.shelfPaths.filter((p) => !movedSources.has(p));
       this.selectedPaths.clear();
@@ -5463,9 +5496,22 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
       this.syncFocusAndSelectionDOM();
     }
   }
+  // [ID 6.5.82] 통합 실행 취소 (Cmd/Ctrl+Z) -> 파일 이동과 형광펜·굵게 스타일 변경을 시간 역순으로 복원
   async undoLastMove() {
     const entry = this.undoStack.pop();
     if (!entry) return;
+    if (entry.kind === "style") {
+      await this.plugin.restoreItemStyles(
+        entry.items.map((it) => ({
+          path: it.path,
+          highlight: it.prevHighlight,
+          bold: it.prevBold
+        }))
+      );
+      this.syncItemStylesInPlace(entry.items.map((it) => it.path));
+      new import_obsidian6.Notice(i18n.undidStyle(entry.items.length));
+      return;
+    }
     let restored = 0;
     for (const move of entry.moves) {
       const target = this.app.vault.getAbstractFileByPath(move.toPath);
@@ -6901,6 +6947,34 @@ var FolderBoardPlugin = class extends import_obsidian7.Plugin {
     }
     await this.saveSettings();
     return nextBold;
+  }
+  // [ID 6.6.21] Cmd+Z 실행 취소용 다중 항목 형광펜·굵게 상태 일괄 복원
+  async restoreItemStyles(items) {
+    let changed = false;
+    for (const item of items) {
+      const clean = item.path.replace(/^\/+|\/+$/g, "");
+      if (!clean) continue;
+      if (item.highlight === null) {
+        if (clean in this.settings.itemHighlights) {
+          delete this.settings.itemHighlights[clean];
+          changed = true;
+        }
+      } else if (this.settings.itemHighlights[clean] !== item.highlight) {
+        this.settings.itemHighlights[clean] = item.highlight;
+        changed = true;
+      }
+      const hadBold = this.boldSet.has(clean);
+      if (item.bold && !hadBold) {
+        this.boldSet.add(clean);
+        changed = true;
+      } else if (!item.bold && hadBold) {
+        this.boldSet.delete(clean);
+        changed = true;
+      }
+    }
+    if (changed) {
+      await this.saveSettings();
+    }
   }
   async renameItemStylePaths(oldPath, newPath) {
     const cleanOld = oldPath.replace(/^\/+|\/+$/g, "");
