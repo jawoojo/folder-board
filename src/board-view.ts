@@ -610,8 +610,35 @@ export class FolderBoardView extends ItemView {
       });
     }
 
-    // [ID 6.5.87] F2(이름 바꾸기) · ⌘/Ctrl+⌫·Delete(삭제) · ⌘/Ctrl+Enter(새 탭 열기)도 보드 viewScope에 등록
-    // -> 옵시디언 글로벌 키맵(F2 = workspace:edit-file-title 등)이 먼저 소비해 handleKeydown의 e.defaultPrevented에 걸리는 현상 원천 차단.
+    // [ID 6.5.87] F2(이름 바꾸기) · ⌘/Ctrl+⌫·Delete(삭제) · ⌘/Ctrl+Enter(새 탭 열기) · Option/Alt+방향키(들고 이동)도 보드 viewScope에 등록
+    // -> 옵시디언 글로벌 키맵(F2, Alt+←/→ 등)이 먼저 소비해 handleKeydown의 e.defaultPrevented에 걸리는 현상 원천 차단.
+    const carryDirMap = {
+      ArrowLeft: "left",
+      ArrowRight: "right",
+      ArrowUp: "up",
+      ArrowDown: "down"
+    } as const;
+    for (const dirKey of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"] as const) {
+      scope.register(["Alt"], dirKey, (evt) => {
+        if (
+          hasForeignMod(evt) ||
+          isPrimaryMod(evt) ||
+          evt.shiftKey ||
+          this.isInputFocused() ||
+          this.highlightPaletteEl ||
+          this.handledKeyEvents.has(evt)
+        ) {
+          return true;
+        }
+        if (this.renderedCards.length === 0) return true;
+        this.handledKeyEvents.add(evt);
+        evt.preventDefault();
+        evt.stopImmediatePropagation();
+        this.beginOrStepCarry(carryDirMap[dirKey]);
+        return false;
+      });
+    }
+
     scope.register([], "F2", (evt) => {
       if (hasForeignMod(evt) || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
         return true;

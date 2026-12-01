@@ -1674,6 +1674,25 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
         return false;
       });
     }
+    const carryDirMap = {
+      ArrowLeft: "left",
+      ArrowRight: "right",
+      ArrowUp: "up",
+      ArrowDown: "down"
+    };
+    for (const dirKey of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]) {
+      scope.register(["Alt"], dirKey, (evt) => {
+        if (hasForeignMod(evt) || isPrimaryMod(evt) || evt.shiftKey || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
+          return true;
+        }
+        if (this.renderedCards.length === 0) return true;
+        this.handledKeyEvents.add(evt);
+        evt.preventDefault();
+        evt.stopImmediatePropagation();
+        this.beginOrStepCarry(carryDirMap[dirKey]);
+        return false;
+      });
+    }
     scope.register([], "F2", (evt) => {
       if (hasForeignMod(evt) || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
         return true;
