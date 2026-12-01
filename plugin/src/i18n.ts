@@ -1,6 +1,6 @@
 // [ID 6.9] 다국어(i18n) 지원 모듈 — 옵시디언 언어 자동 감지(한국어 → ko, 그 외 모든 언어 → en) 및 수동 선택
 // -> 사용자가 설정에서 언어를 바꾸면 플러그인 재시작 없이 설정 탭·툴바·메뉴·모달·단축키 안내가 즉시 반영됨.
-import { moment } from "obsidian";
+import { Platform, moment } from "obsidian";
 import type { HighlightColor, LanguageMode } from "./types";
 
 export type ResolvedLocale = "ko" | "en";
@@ -61,9 +61,20 @@ export const i18n = {
   // Explorer launch & Command Palette
   explorerLaunchAria: () =>
     tr("Folder Board 열기 (⌘/Ctrl+클릭: 현재 폴더)", "Open Folder Board (⌘/Ctrl+click: current folder)"),
-  noteHeaderReturnAria: () =>
-    tr("Folder Board로 돌아가기 (⌘/Ctrl+클릭: 이 노트의 폴더)", "Return to Folder Board (⌘/Ctrl+click: this note's folder)"),
+  noteHeaderReturnAria: () => {
+    const mod = Platform.isMacOS ? "⌘" : "Ctrl";
+    const alt = Platform.isMacOS ? "Option" : "Alt";
+    return tr(
+      `현재 탭 닫고 Folder Board로 돌아가기 (${alt}+클릭: 탭 유지 · ${mod}+클릭: 이 노트의 폴더)`,
+      `Close tab & return to Folder Board (${alt}+click: keep tab · ${mod}+click: this note's folder)`
+    );
+  },
   defaultCommandAlias: () => tr("폴더 보드 열기", ""),
+  closeAndReturnCommandLabel: () =>
+    tr(
+      "Close current tab & return to Folder Board · 현재 탭 닫고 폴더 보드로 돌아가기",
+      "Close current tab & return to Folder Board"
+    ),
   currentFolderSuffix: () => tr("현재 폴더", "current folder"),
 
   // Toolbar & Buttons
@@ -102,6 +113,7 @@ export const i18n = {
       "Pin tab — keep Folder Board open and open notes beside it"
     ),
   quickEditAria: () => tr("빠른 편집 (Space)", "Quick Edit (Space)"),
+  quickEditExpandAria: () => tr("전체 화면으로 열기", "Open in full view"),
   vaultSwitcherAria: () => tr("볼트 전환 (다른 볼트 열기)", "Switch vault"),
   bookmarksAria: () => tr("북마크 (B)", "Bookmarks (B)"),
   headerBookmarksAria: () => tr("북마크", "Bookmarks"),
@@ -277,8 +289,8 @@ export const i18n = {
     tr("노트 상단 헤더에 보드 복귀 버튼 표시", "Show return-to-board button in note header"),
   settingNoteHeaderReturnDesc: () =>
     tr(
-      "글쓰기 화면 좌측 상단(← → 옆)에 Folder Board로 즉시 돌아가는 버튼을 표시합니다. (⌘/Ctrl+클릭 시 해당 노트의 폴더 열기)",
-      "Shows a 1-click return button next to ← → in note headers to jump straight back to Folder Board. (⌘/Ctrl+click opens the note's folder.)"
+      "글쓰기 화면 좌측 상단(← → 옆)에 현재 비고정 탭을 닫고 Folder Board로 돌아가는 버튼을 표시합니다. (Option/Alt+클릭: 탭 유지 · ⌘/Ctrl+클릭: 해당 노트의 폴더 · 핀 고정 탭은 닫히지 않음). 옵시디언 설정 → 단축키에서 '현재 탭 닫고 폴더 보드로 돌아가기' 명령에 원하는 키(추천: Ctrl+Shift+Enter)를 지정할 수 있습니다.",
+      "Shows a 1-click button next to ← → in note headers that closes the current unpinned tab and returns to Folder Board (Alt/Option+click keeps tab, ⌘/Ctrl+click opens its folder, pinned tabs stay open). Tip: bind a hotkey (e.g. Ctrl+Shift+Enter) to 'Close current tab & return to Folder Board' in Obsidian Settings → Hotkeys."
     ),
 
   settingHeaderUtilityName: () =>

@@ -1,6 +1,6 @@
 // [ID 6.6] Folder Board 옵시디언 플러그인 엔트리포인트
 // -> ItemView 등록, 리본/커맨드, 설정 탭, 영속 펼침·접힘 상태 및 사용자 지정 폴더 순서를 관리함.
-import { Command, Menu, Plugin, TFile, WorkspaceLeaf, WorkspaceSidedock, getIcon, setIcon } from "obsidian";
+import { Command, ItemView, Menu, Plugin, TFile, WorkspaceLeaf, WorkspaceSidedock, getIcon, setIcon } from "obsidian";
 import { FolderBoardView, VIEW_TYPE_FOLDER_BOARD } from "./board-view";
 import { i18n, isKoreanLocale, setLanguageMode } from "./i18n";
 import { FolderBoardSettingTab } from "./settings";
@@ -21,6 +21,7 @@ export default class FolderBoardPlugin extends Plugin {
   private boldSet = new Set<string>();
   private openBoardCmd: Command | null = null;
   private openBoardHereCmd: Command | null = null;
+  private closeReturnBoardCmd: Command | null = null;
   // [ID 6.6.13] Folder Board 활성 시 좌측 사이드바 자동 접힘/복원 상태 추적
   // -> 보드가 직접 접었을 때만(leftSidebarCollapsedByBoard) 다른 탭 전환 시 복원해 수동 접힘 상태를 존중함.
   private leftSidebarCollapsedByBoard = false;
@@ -53,6 +54,16 @@ export default class FolderBoardPlugin extends Plugin {
         const active = this.app.workspace.getActiveFile();
         const folderPath = active?.parent && !active.parent.isRoot() ? active.parent.path : "";
         void this.activateBoardView(folderPath);
+      }
+    });
+
+    // [ID 6.6.23] 현재 비고정 탭(또는 Space Quick Edit 분할창)을 닫고 Folder Board로 복귀하는 커맨드
+    // -> 강제 기본 단축키를 넣지 않아 충돌을 막고, 사용자가 옵시디언 설정 → 단축키에서 원하는 키(예: Ctrl+Shift+Enter)를 자유 지정함.
+    this.closeReturnBoardCmd = this.addCommand({
+      id: "close-tab-and-return-to-folder-board",
+      name: i18n.closeAndReturnCommandLabel(),
+      callback: () => {
+        void this.closeTabAndReturnToBoard();
       }
     });
 
@@ -291,9 +302,8 @@ export default class FolderBoardPlugin extends Plugin {
     document.querySelectorAll(".fb-explorer-launch-btn").forEach((el) => el.remove());
   }
 
-  // [ID 6.6.17] 일반 노트 상단 헤더 좌측(← → 옆) 복귀 버튼 + [ID 6.6.19] 모든 탭 우측(.view-actions) 볼트·북마크·설정 버튼 동기화
-  // -> 본문을 1px도 가리지 않으며, Space 우측 분할 편집기(quickEditLeaf) 및 사이드바에는 중복 표시하지 않음.
-  // -> 우측 유틸리티 버튼은 기존 ⋮(더보기)·편집모드 버튼 왼쪽에 삽입해 옵시디언 기본 클릭 습관을 보존함.
+  // [ID 6.6.17] 일반 노트 상단 헤더 좌측(← → 옆) 복귀 버튼 + [ID 6.6.19] 모든 탭 우측(.view-actions) 볼트·북마크·설정 버튼
+  // + [ID 6.6.22] Space Quick Edit 분할창 전용 전체 화면 확장(⤢) 버튼 동기화
   syncLeafReturnButtons(): void {
     const showReturn = this.settings.showReturnButtonInNoteHeader;
     const showUtility = this.settings.showHeaderUtilityButtons;
@@ -304,13 +314,12 @@ export default class FolderBoardPlugin extends Plugin {
     if (!showUtility) {
       this.removeLeafHeaderUtilityButtons();
     }
-    if (!showReturn && !showUtility) return;
 
-    const quickEditLeaves = new Set<WorkspaceLeaf>();
+    const quickEditOwnerMap = new Map<WorkspaceLeaf, FolderBoardView>();
     for (const boardLeaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FOLDER_BOARD)) {
       if (boardLeaf.view instanceof FolderBoardView) {
         const qe = boardLeaf.view.getQuickEditLeaf();
-        if (qe) quickEditLeaves.add(qe);
+        if (qe) quickEditOwnerMap.set(qe, boardLeaf.view);
       }
     }
 
@@ -320,7 +329,33 @@ export default class FolderBoardPlugin extends Plugin {
 
       const isRootTab = leaf.getRoot() === this.app.workspace.rootSplit;
       const isBoard = leaf.view.getViewType() === VIEW_TYPE_FOLDER_BOARD;
-      const isQuickEdit = quickEditLeaves.has(leaf);
+      const quickEditOwner = quickEditOwnerMap.get(leaf) ?? null;
+      const isQuickEdit = quickEditOwner !== null;
+
+      // 0) Space Quick Edit 전용 전체 화면 확장(⤢) 버튼 (호버 시 단축키 툴팁 표시)
+      if (!isQuickEdit) {
+        containerEl.querySelectorAll(".fb-quick-expand-btn").forEach((el) => el.remove());
+      } else {
+        const actionsEl = containerEl.querySelector<HTMLElement>(".view-header .view-actions");
+        if (actionsEl) {
+          const existingExpand = actionsEl.querySelector<HTMLElement>(".fb-quick-expand-btn");
+          if (existingExpand) {
+            existingExpand.setAttr("aria-label", i18n.quickEditExpandAria());
+          } else {
+            const expandBtn = document.createElement("button");
+            expandBtn.className = "clickable-icon view-action fb-quick-expand-btn";
+            expandBtn.setAttribute("aria-label", i18n.quickEditExpandAria());
+            expandBtn.setAttribute("data-tooltip-position", "bottom");
+            setIcon(expandBtn, "maximize-2");
+            expandBtn.addEventListener("click", (e: MouseEvent) => {
+              e.preventDefault();
+              e.stopPropagation();
+              void quickEditOwner.promoteQuickEditToFullView();
+            });
+            actionsEl.insertBefore(expandBtn, actionsEl.firstChild);
+          }
+        }
+      }
 
       // 1) 좌측 복귀 버튼 (일반 루트 탭 전용: 사이드바·보드 탭·Quick Edit 제외)
       if (showReturn) {
@@ -337,21 +372,27 @@ export default class FolderBoardPlugin extends Plugin {
             } else {
               const btn = navHost.createEl("button", {
                 cls: "clickable-icon view-action fb-leaf-return-btn",
-                attr: { "aria-label": i18n.noteHeaderReturnAria() }
+                attr: {
+                  "aria-label": i18n.noteHeaderReturnAria(),
+                  "data-tooltip-position": "bottom"
+                }
               });
               setIcon(btn, "layout-grid");
               btn.addEventListener("click", (e: MouseEvent) => {
                 e.preventDefault();
                 e.stopPropagation();
+                let targetFolder: string | undefined;
                 if (e.metaKey || e.ctrlKey) {
                   const leafFile =
                     (leaf.view as { file?: { parent?: { isRoot?: () => boolean; path?: string } | null } | null }).file ??
                     this.app.workspace.getActiveFile();
                   const parent = leafFile?.parent;
-                  const folderPath = parent && !parent.isRoot?.() && parent.path ? parent.path : "";
-                  void this.activateBoardView(folderPath);
+                  targetFolder = parent && !parent.isRoot?.() && parent.path ? parent.path : "";
+                }
+                if (e.altKey) {
+                  void this.activateBoardView(targetFolder);
                 } else {
-                  void this.activateBoardView();
+                  void this.closeTabAndReturnToBoard(leaf, targetFolder);
                 }
               });
             }
@@ -439,6 +480,10 @@ export default class FolderBoardPlugin extends Plugin {
 
   private removeLeafHeaderUtilityButtons(): void {
     document.querySelectorAll(".fb-header-utility-btn, .fb-header-utility-sep").forEach((el) => el.remove());
+  }
+
+  private removeQuickEditExpandButtons(): void {
+    document.querySelectorAll(".fb-quick-expand-btn").forEach((el) => el.remove());
   }
 
   private pickAvailableIcon(candidates: string[], fallback: string): string {
@@ -651,6 +696,9 @@ export default class FolderBoardPlugin extends Plugin {
     if (this.openBoardHereCmd) {
       this.openBoardHereCmd.name = `${prefix}${this.buildOpenCommandLabel(true)}`;
     }
+    if (this.closeReturnBoardCmd) {
+      this.closeReturnBoardCmd.name = `${prefix}${i18n.closeAndReturnCommandLabel()}`;
+    }
   }
 
   // [ID 6.6.16] 언어 설정 변경 시 재시작 없이 명령어·탐색기 버튼·열린 보드 뷰 일괄 갱신
@@ -687,10 +735,11 @@ export default class FolderBoardPlugin extends Plugin {
     this.removeFileExplorerLaunchButtons();
     this.removeLeafReturnButtons();
     this.removeLeafHeaderUtilityButtons();
+    this.removeQuickEditExpandButtons();
     this.app.workspace.detachLeavesOfType(VIEW_TYPE_FOLDER_BOARD);
   }
 
-  async activateBoardView(folderPath?: string): Promise<void> {
+  async activateBoardView(folderPath?: string): Promise<WorkspaceLeaf> {
     const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_FOLDER_BOARD);
     let leaf: WorkspaceLeaf;
 
@@ -713,10 +762,67 @@ export default class FolderBoardPlugin extends Plugin {
     if (leaf.getRoot() !== this.app.workspace.rootSplit) {
       this.app.workspace.revealLeaf(leaf);
     }
+    if (leaf.view instanceof FolderBoardView) {
+      leaf.view.suppressKeydownBriefly();
+    }
     this.app.workspace.setActiveLeaf(leaf, { focus: true });
 
     if (folderPath !== undefined && leaf.view instanceof FolderBoardView) {
       leaf.view.setFolderPath(folderPath);
+    }
+
+    return leaf;
+  }
+
+  // [ID 6.6.23] 현재 비고정 탭(또는 Space Quick Edit 분할창)을 안전하게 닫고 Folder Board로 복귀
+  // -> 1) Space Quick Edit 분할창이면 분할창만 닫고 보드로 포커스 복귀,
+  // -> 2) 일반 비고정(unpinned) 루트 탭이면 보드를 먼저 활성화한 뒤 원본 탭을 닫아 빈 화면 방지,
+  // -> 3) 핀 고정(Pinned) 탭·사이드바·보드 탭 자체는 절대 닫지 않고 보드로만 전환함.
+  private isLeafPinned(leaf: WorkspaceLeaf): boolean {
+    const pinnedProp = (leaf as unknown as { pinned?: boolean }).pinned;
+    if (typeof pinnedProp === "boolean") return pinnedProp;
+    return Boolean(leaf.getViewState().pinned);
+  }
+
+  async closeTabAndReturnToBoard(
+    sourceLeaf?: WorkspaceLeaf | null,
+    folderPath?: string
+  ): Promise<void> {
+    const activeLeaf =
+      sourceLeaf ??
+      this.app.workspace.getActiveViewOfType(ItemView)?.leaf ??
+      this.app.workspace.getMostRecentLeaf(this.app.workspace.rootSplit);
+
+    // 1) Space Quick Edit 분할창(또는 Quick Edit이 열린 보드 탭)에서 호출 시: 분할창만 닫고 보드 포커스 복귀
+    for (const boardLeaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FOLDER_BOARD)) {
+      if (boardLeaf.view instanceof FolderBoardView) {
+        const qe = boardLeaf.view.getQuickEditLeaf();
+        if (qe && (activeLeaf === qe || activeLeaf === boardLeaf)) {
+          boardLeaf.view.closeQuickEditFromOutside();
+          if (folderPath !== undefined) {
+            boardLeaf.view.setFolderPath(folderPath);
+          }
+          return;
+        }
+      }
+    }
+
+    // 2) 일반 루트 탭: Folder Board를 먼저 열거나 활성화한 뒤, 비고정(unpinned) 원본 탭만 안전하게 닫음
+    const shouldCloseSource =
+      Boolean(activeLeaf) &&
+      activeLeaf !== null &&
+      activeLeaf.getRoot() === this.app.workspace.rootSplit &&
+      activeLeaf.view.getViewType() !== VIEW_TYPE_FOLDER_BOARD &&
+      !this.isLeafPinned(activeLeaf);
+
+    const boardLeaf = await this.activateBoardView(folderPath);
+
+    if (shouldCloseSource && activeLeaf && activeLeaf !== boardLeaf) {
+      activeLeaf.detach();
+      this.app.workspace.setActiveLeaf(boardLeaf, { focus: true });
+      if (boardLeaf.view instanceof FolderBoardView) {
+        boardLeaf.view.focusBoardShell();
+      }
     }
   }
 

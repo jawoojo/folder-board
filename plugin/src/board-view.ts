@@ -8,6 +8,7 @@ import {
   MarkdownView,
   Menu,
   Notice,
+  Platform,
   Scope,
   TAbstractFile,
   TFile,
@@ -87,6 +88,16 @@ interface FolderBoardViewState {
 function normalizeFolderRef(folder: TFolder | null | undefined): string {
   if (!folder || folder.isRoot() || folder.path === "/") return "";
   return folder.path;
+}
+
+// [ID 6.5.85] OS별 주 보조키(macOS: ⌘ 단독, Windows/Linux: Ctrl 단독) 엄격 판별
+// -> macOS에서 Ctrl이 섞인 시스템 단축키(Ctrl+⌘+F 전체화면, Ctrl+⌘+Space 이모지 등)와 사용자 커스텀 Ctrl 단축키를 절대 가로채지 않음.
+function isPrimaryMod(e: KeyboardEvent | MouseEvent): boolean {
+  return Platform.isMacOS ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+}
+
+function hasForeignMod(e: KeyboardEvent): boolean {
+  return Platform.isMacOS ? e.ctrlKey : e.metaKey;
 }
 
 function normalizeFolderStr(path: string | null | undefined): string {
@@ -192,6 +203,8 @@ export class FolderBoardView extends ItemView {
   private resizeBadgeEl: HTMLElement | null = null;
   private highlightPaletteEl: HTMLElement | null = null;
   private highlightPaletteCleanup: (() => void) | null = null;
+  // [ID 6.5.84] 전역 핫키(예: Ctrl+Shift+Enter)로 보드에 방금 복귀했을 때 동일 keydown 이벤트의 보드 관통 실행 차단
+  private suppressKeydownUntil = 0;
   private lastCanvasHeight = 0;
   // [ID 6.5.32] 뷰 전용 Obsidian Scope -> 옵시디언 글로벌 Cmd+F/A/D 단축키보다 우선해 보드 활성 시 안전하게 가로챔
   private viewScope: Scope | null = null;
@@ -459,17 +472,19 @@ export class FolderBoardView extends ItemView {
   private setupViewScope(): void {
     const scope = new Scope(this.app.scope);
 
-    // [ID 6.5.34] Mod(Cmd)와 Ctrl 모두 등록 + 한글 IME 키 동시 대응
-    // -> 옵시디언 글로벌 키맵 및 Electron 기본 복사/붙여넣기보다 보드 뷰 Scope가 우선 실행되도록 보장함.
-    const registerModAndCtrl = (keys: string[], handler: (evt: KeyboardEvent) => boolean | void) => {
+    // [ID 6.5.34 / 6.5.85] OS 주 보조키(["Mod"] = macOS ⌘ / Windows·Linux Ctrl)만 등록 + 한글 IME 키 동시 대응
+    // -> macOS에서 불필요하게 Ctrl 조합까지 가로채 Ctrl+⌘+F(전체 화면) 등 시스템·타 앱 단축키를 방해하던 문제를 근본 차단함.
+    const registerMod = (keys: string[], handler: (evt: KeyboardEvent) => boolean | void) => {
       for (const key of keys) {
-        scope.register(["Mod"], key, handler);
-        scope.register(["Ctrl"], key, handler);
+        scope.register(["Mod"], key, (evt) => {
+          if (hasForeignMod(evt)) return true;
+          return handler(evt);
+        });
       }
     };
 
     // Cmd/Ctrl + F: 보드 검색창 포커스
-    registerModAndCtrl(["f", "ㄹ"], (evt) => {
+    registerMod(["f", "ㄹ"], (evt) => {
       this.handledKeyEvents.add(evt);
       evt.preventDefault();
       evt.stopImmediatePropagation();
@@ -478,7 +493,7 @@ export class FolderBoardView extends ItemView {
     });
 
     // Cmd/Ctrl + A: 현재 카드 전체 선택
-    registerModAndCtrl(["a", "ㅁ"], (evt) => {
+    registerMod(["a", "ㅁ"], (evt) => {
       if (this.isInputFocused()) return true;
       this.handledKeyEvents.add(evt);
       evt.preventDefault();
@@ -488,7 +503,7 @@ export class FolderBoardView extends ItemView {
     });
 
     // Cmd/Ctrl + C: 선택/포커스 파일·폴더 복사
-    registerModAndCtrl(["c", "ㅊ"], (evt) => {
+    registerMod(["c", "ㅊ"], (evt) => {
       if (this.isInputFocused() || this.hasSelectedText()) return true;
       if (this.copySelectedOrFocused()) {
         this.handledKeyEvents.add(evt);
@@ -500,7 +515,7 @@ export class FolderBoardView extends ItemView {
     });
 
     // Cmd/Ctrl + X: 선택/포커스 파일·폴더 잘라내기
-    registerModAndCtrl(["x", "ㅌ"], (evt) => {
+    registerMod(["x", "ㅌ"], (evt) => {
       if (this.isInputFocused() || this.hasSelectedText()) return true;
       if (this.cutSelectedOrFocused()) {
         this.handledKeyEvents.add(evt);
@@ -512,7 +527,7 @@ export class FolderBoardView extends ItemView {
     });
 
     // Cmd/Ctrl + V: 복사/잘라낸 항목을 현재 포커스 폴더에 붙여넣기
-    registerModAndCtrl(["v", "ㅍ"], (evt) => {
+    registerMod(["v", "ㅍ"], (evt) => {
       if (this.isInputFocused()) return true;
       if (this.clipboardPaths.length > 0 && this.clipboardMode) {
         this.handledKeyEvents.add(evt);
@@ -525,7 +540,7 @@ export class FolderBoardView extends ItemView {
     });
 
     // [ID 6.5.82] Cmd/Ctrl + Z: 이동 · 형광펜 · 굵게 변경 실행 취소 (Obsidian/Electron 기본 Undo보다 우선 가로챔)
-    registerModAndCtrl(["z", "ㅋ"], (evt) => {
+    registerMod(["z", "ㅋ"], (evt) => {
       if (this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) return true;
       if (this.undoStack.length > 0) {
         this.handledKeyEvents.add(evt);
@@ -538,7 +553,7 @@ export class FolderBoardView extends ItemView {
     });
 
     // [ID 6.5.81] Cmd/Ctrl + B: 파일·폴더 이름 굵게(Bold) 토글 / Cmd/Ctrl + Shift + H: 형광펜 팔레트(연타 시 최근 색 토글)
-    registerModAndCtrl(["b", "ㅠ"], (evt) => {
+    registerMod(["b", "ㅠ"], (evt) => {
       if (this.isInputFocused() || this.handledKeyEvents.has(evt)) return true;
       if (this.getStyleTargetPaths().length > 0) {
         this.handledKeyEvents.add(evt);
@@ -552,18 +567,7 @@ export class FolderBoardView extends ItemView {
 
     for (const key of ["h", "ㅗ"]) {
       scope.register(["Mod", "Shift"], key, (evt) => {
-        if (this.isInputFocused() || this.handledKeyEvents.has(evt)) return true;
-        if (this.highlightPaletteEl || this.getStyleTargetPaths().length > 0) {
-          this.handledKeyEvents.add(evt);
-          evt.preventDefault();
-          evt.stopImmediatePropagation();
-          this.triggerHighlightShortcut();
-          return false;
-        }
-        return true;
-      });
-      scope.register(["Ctrl", "Shift"], key, (evt) => {
-        if (this.isInputFocused() || this.handledKeyEvents.has(evt)) return true;
+        if (hasForeignMod(evt) || this.isInputFocused() || this.handledKeyEvents.has(evt)) return true;
         if (this.highlightPaletteEl || this.getStyleTargetPaths().length > 0) {
           this.handledKeyEvents.add(evt);
           evt.preventDefault();
@@ -742,7 +746,7 @@ export class FolderBoardView extends ItemView {
       this.renderGridAndHeader();
     });
     this.searchInputEl.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
+      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.key === "Escape") {
         e.preventDefault();
         this.searchInputEl.blur();
         this.shellEl?.focus();
@@ -1887,11 +1891,11 @@ export class FolderBoardView extends ItemView {
     palette.style.top = `${Math.round(top)}px`;
 
     const onKeydown = (e: KeyboardEvent) => {
-      if (this.handledKeyEvents.has(e)) return;
-      const meta = e.metaKey || e.ctrlKey;
+      if (this.handledKeyEvents.has(e) || hasForeignMod(e)) return;
+      const meta = isPrimaryMod(e);
       const code = e.code;
 
-      if (e.key === "Escape") {
+      if (!meta && !e.shiftKey && !e.altKey && e.key === "Escape") {
         this.handledKeyEvents.add(e);
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -3502,7 +3506,36 @@ export class FolderBoardView extends ItemView {
     });
   }
 
+  // [ID 6.5.83] Space 빠른 편집 분할창 → 전체 화면 편집기 즉시 승격 (커서·스크롤·편집 모드 유지)
+  async promoteQuickEditToFullView(): Promise<void> {
+    if (!this.isQuickEditLeafAlive() || !this.quickEditLeaf) return;
+    const quickView = this.quickEditLeaf.view;
+    const file =
+      (quickView instanceof FileView ? quickView.file : null) ??
+      (this.quickLookPath ? getFileByPath(this.app, this.quickLookPath) : null);
+    if (!file) return;
+    await this.openFile(file, false);
+  }
+
+  closeQuickEditFromOutside(): void {
+    this.suppressKeydownBriefly();
+    this.closeQuickEditLeaf(true);
+    this.updateToolbarStates();
+  }
+
+  focusBoardShell(): void {
+    requestAnimationFrame(() => {
+      this.shellEl?.focus();
+      this.syncScopeState();
+    });
+  }
+
+  suppressKeydownBriefly(ms = 80): void {
+    this.suppressKeydownUntil = Math.max(this.suppressKeydownUntil, performance.now() + ms);
+  }
+
   private handleQuickEditEscKeydown(e: KeyboardEvent): void {
+    if (e.defaultPrevented) return;
     if (e.key !== "Escape" || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
     if (e.isComposing || e.keyCode === 229) return;
     if (!this.quickLookOpen || !this.isQuickEditLeafAlive() || !this.quickEditLeaf) return;
@@ -3601,6 +3634,9 @@ export class FolderBoardView extends ItemView {
     } catch {
       return;
     }
+
+    // openFile 후 뷰 헤더가 재생성되므로 Quick Edit 전용 확장(⤢) 버튼을 즉시 재동기화
+    this.plugin.syncLeafReturnButtons();
 
     if (createdNew) {
       requestAnimationFrame(() => this.applySavedQuickEditSplitRatio());
@@ -3759,31 +3795,64 @@ export class FolderBoardView extends ItemView {
   }
 
   // [ID 6.5.8] 노트 열기 (미리보기 분할창 우선 정리 · 핀 고정 시 옆 비고정 탭 재사용 / 미고정 시 동일 탭 히스토리 보존)
-  // -> Space 미리보기가 열린 상태에서 Enter·더블클릭으로 노트에 진입하면 우측 분할 편집기를 먼저 닫아 분할 잔류를 방지하고,
-  // -> 탭이 고정(Pinned)된 상태에서는 보드를 덮어쓰지 않고 옆 작업 탭에서 열어 보드를 상시 유지함.
+  // [ID 6.5.83] Quick Edit에 열려 있던 동일 파일을 전체 화면으로 전환할 때는 커서·스크롤·편집 모드를 끊김 없이 복원함.
   private async openFile(file: TFile, forceNewTab = false): Promise<void> {
+    let savedEditorState: {
+      mode: "source" | "preview";
+      cursor?: { line: number; ch: number };
+      scroll?: { left: number; top: number };
+    } | null = null;
+
+    if (this.isQuickEditLeafAlive() && this.quickEditLeaf?.view instanceof MarkdownView) {
+      const qView = this.quickEditLeaf.view;
+      if (qView.file?.path === file.path) {
+        const mode = qView.getMode() === "preview" ? "preview" : "source";
+        savedEditorState = {
+          mode,
+          cursor: qView.editor ? qView.editor.getCursor() : undefined,
+          scroll: qView.editor ? qView.editor.getScrollInfo() : undefined
+        };
+      }
+    }
+
     if (this.quickLookOpen || this.isQuickEditLeafAlive()) {
       this.closeQuickEditLeaf(false);
       this.updateToolbarStates();
     }
 
+    let targetLeaf: WorkspaceLeaf;
     if (forceNewTab || this.plugin.settings.openBehavior === "new-tab") {
-      const newLeaf = this.app.workspace.getLeaf("tab");
-      await newLeaf.openFile(file, { active: true });
-      return;
-    }
-
-    if (this.isLeafPinned()) {
+      targetLeaf = this.app.workspace.getLeaf("tab");
+    } else if (this.isLeafPinned()) {
       const unpinned = this.app.workspace.getLeaf(false);
-      const targetLeaf =
+      targetLeaf =
         unpinned && unpinned !== this.leaf && unpinned !== this.quickEditLeaf
           ? unpinned
           : this.app.workspace.getLeaf("tab");
-      await targetLeaf.openFile(file, { active: true });
-      return;
+    } else {
+      targetLeaf = this.leaf;
     }
 
-    await this.leaf.openFile(file, { active: true });
+    await targetLeaf.openFile(file, {
+      active: true,
+      state: file.extension === "md" && savedEditorState ? { mode: savedEditorState.mode } : undefined
+    });
+
+    if (savedEditorState && savedEditorState.mode === "source") {
+      const applyCursorAndScroll = () => {
+        if (!(targetLeaf.view instanceof MarkdownView) || !targetLeaf.view.editor) return;
+        const ed = targetLeaf.view.editor;
+        if (savedEditorState?.cursor) {
+          ed.setCursor(savedEditorState.cursor);
+        }
+        if (savedEditorState?.scroll) {
+          ed.scrollTo(savedEditorState.scroll.left, savedEditorState.scroll.top);
+        }
+        ed.focus();
+      };
+      applyCursorAndScroll();
+      requestAnimationFrame(applyCursorAndScroll);
+    }
   }
 
   private navigateToFolder(folderPath: string, focusChildFolderPath?: string): void {
@@ -5507,10 +5576,14 @@ export class FolderBoardView extends ItemView {
 
   private handleKeydown(e: KeyboardEvent): void {
     if (this.handledKeyEvents.has(e)) return;
+    // [ID 6.5.84] 옵시디언 전역 핫키가 이미 소비한 이벤트(e.defaultPrevented) 및 방금 보드 활성화 직후 동일 이벤트 관통 차단
+    if (e.defaultPrevented || performance.now() < this.suppressKeydownUntil) return;
+    // [ID 6.5.85] macOS의 Ctrl 조합(Ctrl+⌘+F 전체화면, Ctrl+⌘+Space 이모지 등) 및 Windows의 Win 키 조합은 100% 통과시킴
+    if (hasForeignMod(e)) return;
     // [ID 6.5.81] 형광펜 팔레트가 열려 있는 동안 보드 방향키·단축키가 이중 실행되지 않도록 즉시 차단
     if (this.highlightPaletteEl) return;
     if (!this.isViewActive()) return;
-    const meta = e.metaKey || e.ctrlKey;
+    const meta = isPrimaryMod(e);
     const code = e.code;
 
     // [ID 6.5.31] Cmd/Ctrl + F: 입력창 포커스 여부 및 한글 IME와 무관하게 보드 검색창 포커스
@@ -5522,14 +5595,14 @@ export class FolderBoardView extends ItemView {
     }
 
     if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select")) {
-      if (e.key === "Escape") {
+      if (!meta && !e.shiftKey && !e.altKey && e.key === "Escape") {
         (e.target as HTMLElement).blur();
         this.shellEl?.focus();
       }
       return;
     }
 
-    if (e.key === "Escape") {
+    if (!meta && !e.shiftKey && !e.altKey && e.key === "Escape") {
       if (this.carryPaths.length > 0) {
         e.preventDefault();
         this.cancelCarryMode();
@@ -5998,8 +6071,8 @@ export class FolderBoardView extends ItemView {
       return;
     }
 
-    // [ID 6.5.63] Space: 섹션/하위 폴더 접기·펼치기, 파일이면 1회차 미리보기 열기 → 2회차 우측 편집기 즉시 진입
-    if (e.code === "Space") {
+    // [ID 6.5.63 / 6.5.85] 순수 Space일 때만 동작 -> ⌘+Space·Ctrl+⌘+Space(이모지)·Option/Shift+Space 가로채기 방지
+    if (!meta && !e.shiftKey && !e.altKey && e.code === "Space") {
       e.preventDefault();
       e.stopPropagation();
       const { card, item } = this.findFocusedCardAndIndex();
@@ -6031,6 +6104,7 @@ export class FolderBoardView extends ItemView {
 
     // Enter / Shift+Enter
     if (e.key === "Enter") {
+      if (e.altKey || (meta && e.shiftKey)) return;
       e.preventDefault();
       e.stopPropagation();
       const { card, item } = this.findFocusedCardAndIndex();
@@ -6053,8 +6127,8 @@ export class FolderBoardView extends ItemView {
       return;
     }
 
-    // Backspace: 상위 폴더로 복귀
-    if (e.key === "Backspace" && this.currentFolderPath) {
+    // Backspace: 순수 Backspace일 때만 상위 폴더로 복귀 (Option/Shift+Backspace 등 보조키 조합 통과)
+    if (!meta && !e.shiftKey && !e.altKey && e.key === "Backspace" && this.currentFolderPath) {
       e.preventDefault();
       e.stopPropagation();
       this.goUp();

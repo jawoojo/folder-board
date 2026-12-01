@@ -32,6 +32,13 @@ export function getShortcutGroups(): ShortcutGroup[] {
         { keys: ["Backspace"], desc: tr("상위 폴더로 이동", "Go to parent folder") },
         { keys: ["⌘/Ctrl", "F"], desc: tr("보드 내 검색 (또는 /)", "Search in board (or /)") },
         { keys: ["B"], desc: tr("북마크 메뉴 열기", "Open bookmarks menu") },
+        {
+          keys: [tr("단축키 설정", "Hotkeys")],
+          desc: tr(
+            "현재 탭(또는 빠른 편집) 닫고 보드 복귀 — 옵시디언 단축키에서 자유 지정 (추천: Ctrl+Shift+Enter)",
+            "Close current tab / Quick Edit & return to board — bind in Hotkeys (suggested: Ctrl+Shift+Enter)"
+          )
+        },
         { keys: ["?"], desc: tr("단축키 도움말 열기 · 닫기", "Toggle keyboard shortcuts") }
       ]
     },
@@ -122,7 +129,7 @@ export class ShortcutHelpModal extends Modal {
   constructor(app: App) {
     super(app);
     this.boundKeydown = (e: KeyboardEvent) => {
-      if (e.key === "?" || (e.shiftKey && e.code === "Slash")) {
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === "?" || (e.shiftKey && e.code === "Slash"))) {
         e.preventDefault();
         e.stopPropagation();
         this.close();
