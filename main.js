@@ -2599,15 +2599,55 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
       this.resizeBadgeEl = null;
     }
   }
-  syncCardRowSpansInPlace() {
-    if (this.plugin.settings.gridCols === "flow") return;
+  // [ID 6.5.88] Vertical(화면 단위 열 우선 순차 배치) · Horizontal(열 우선 순차 배치) 카드 좌표/높이 인플레이스 동기화
+  // -> 후순위 작은 카드가 빈틈으로 새치기하는 순서 역전을 막고, 남는 공간이 부족하면 아래를 비운 뒤 다음 열(N열 초과 시 다음 화면 1열)로 진행함.
+  syncCardRowSpansInPlace(override) {
+    const mode = this.plugin.settings.gridCols;
+    if (mode === "flow") return;
     const cardCount = this.renderedCards.length;
-    this.gridEl.querySelectorAll(".fb-card").forEach((cardEl) => {
+    const cardEls = Array.from(this.gridEl.querySelectorAll(".fb-card"));
+    if (mode === "horizontal") {
+      for (const cardEl of cardEls) {
+        const cardKey = cardEl.dataset.orderKey;
+        if (!cardKey) continue;
+        const units = override && override.cardKey === cardKey ? override.units : this.resolveCardRowUnits(cardKey, cardCount);
+        cardEl.style.setProperty("--fb-card-row-span", String(units));
+        cardEl.style.removeProperty("--fb-card-col-start");
+        cardEl.style.removeProperty("--fb-card-row-start");
+      }
+      return;
+    }
+    const effectiveCols = this.getEffectiveCardGridCols(this.getCardGridAvailWidth());
+    let bandIndex = 0;
+    let colIndex = 0;
+    let usedInCol = 0;
+    for (const cardEl of cardEls) {
       const cardKey = cardEl.dataset.orderKey;
-      if (!cardKey) return;
-      const units = this.resolveCardRowUnits(cardKey, cardCount);
+      if (!cardKey) continue;
+      const units = override && override.cardKey === cardKey ? override.units : this.resolveCardRowUnits(cardKey, cardCount);
+      if (usedInCol > 0 && usedInCol + units > GRID_ROW_UNITS_TOTAL) {
+        colIndex++;
+        usedInCol = 0;
+        if (colIndex >= effectiveCols) {
+          colIndex = 0;
+          bandIndex++;
+        }
+      }
+      const colStart = colIndex + 1;
+      const rowStart = bandIndex * GRID_ROW_UNITS_TOTAL + usedInCol + 1;
+      cardEl.style.setProperty("--fb-card-col-start", String(colStart));
+      cardEl.style.setProperty("--fb-card-row-start", String(rowStart));
       cardEl.style.setProperty("--fb-card-row-span", String(units));
-    });
+      usedInCol += units;
+      if (usedInCol >= GRID_ROW_UNITS_TOTAL) {
+        colIndex++;
+        usedInCol = 0;
+        if (colIndex >= effectiveCols) {
+          colIndex = 0;
+          bandIndex++;
+        }
+      }
+    }
   }
   applyGridLayoutClasses(cardCount) {
     const prefLayout = this.plugin.settings.gridCols;
@@ -2980,6 +3020,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
     });
     if (isFlowMode) {
       this.lastCanvasHeight = this.canvasEl.clientHeight;
+    } else {
+      this.syncCardRowSpansInPlace();
     }
     this.scheduleFlowColResizersSync();
   }
@@ -3685,7 +3727,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
         const nextUnits = curUnits >= GRID_ROW_UNITS_TOTAL ? 6 : GRID_ROW_UNITS_TOTAL;
         const allowed = this.getAllowedCardRowUnits(this.getCardGridAvailHeight());
         const clamped = allowed.find((u) => u >= nextUnits) ?? allowed[allowed.length - 1];
-        cardEl.style.setProperty("--fb-card-row-span", String(clamped));
+        this.syncCardRowSpansInPlace({ cardKey, units: clamped });
         void this.plugin.setCardRowUnits(this.getActiveCardGridMode(), cardKey, clamped);
         this.scheduleFlowColResizersSync();
       });
@@ -3718,7 +3760,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian6.ItemView {
           }
           if (bestUnit !== latestUnits) {
             latestUnits = bestUnit;
-            cardEl.style.setProperty("--fb-card-row-span", String(latestUnits));
+            this.syncCardRowSpansInPlace({ cardKey, units: latestUnits });
           }
           const isAtMin = latestUnits === allowed[0] && startH + dy < GRID_CARD_MIN_HEIGHT;
           const label = isAtMin ? i18n.cardRowUnitsMinBadge(latestUnits) : this.formatCardRowUnitsLabel(latestUnits);

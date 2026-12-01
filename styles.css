@@ -255,17 +255,16 @@
 
 .fb-grid {
   display: grid;
-  grid-auto-flow: dense;
   gap: 10px;
   align-items: stretch;
   flex: 1;
   min-height: 100%;
 }
 
-/* [ID 6.7.3] Vertical 모드 (세로 스크롤 · 1~6열 드래그 분할 × 12단위 카드 높이) */
+/* [ID 6.7.3 / 6.7.25] Vertical 모드 (세로 스크롤 · 1~6열 드래그 분할 × 12단위 화면별 열 우선 순차 배치, 새치기 없음) */
 .fb-grid.fb-layout-vertical {
   display: grid;
-  grid-auto-flow: row dense;
+  grid-auto-flow: row;
   grid-template-columns: repeat(var(--fb-grid-cols, 3), minmax(0, 1fr));
   grid-auto-rows: var(--fb-unit-row-h, 52px);
   gap: 10px;
@@ -275,10 +274,10 @@
   width: 100%;
 }
 
-/* [ID 6.7.4] Horizontal 모드 (가로 스크롤 · 화면 N등분 드래그 분할 × 12단위 카드 높이) */
+/* [ID 6.7.4 / 6.7.25] Horizontal 모드 (가로 스크롤 · 열 우선 순차 배치, dense 제거로 후순위 카드 새치기 방지) */
 .fb-grid.fb-layout-horizontal {
   display: grid;
-  grid-auto-flow: column dense;
+  grid-auto-flow: column;
   grid-template-rows: repeat(12, var(--fb-unit-row-h, 52px));
   grid-auto-columns: var(--fb-grid-col-w, 280px);
   gap: 10px;
@@ -289,7 +288,11 @@
   min-width: 100%;
 }
 
-.fb-grid.fb-layout-vertical .fb-card,
+.fb-grid.fb-layout-vertical .fb-card {
+  grid-column: var(--fb-card-col-start, auto);
+  grid-row: var(--fb-card-row-start, auto) / span var(--fb-card-row-span, 6);
+}
+
 .fb-grid.fb-layout-horizontal .fb-card {
   grid-row: span var(--fb-card-row-span, 6);
 }
