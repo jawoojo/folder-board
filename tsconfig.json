@@ -10,6 +10,7 @@
     "moduleResolution": "node",
     "importHelpers": true,
     "isolatedModules": true,
+    "strictBindCallApply": true,
     "strictNullChecks": false,
     "lib": ["DOM", "ES2020"]
   },

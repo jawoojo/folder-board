@@ -232,11 +232,12 @@ export class FolderBoardSettingTab extends PluginSettingTab {
         .setDesc(i18n.settingStartupNoteDesc(curNote))
         .addButton((btn) =>
           btn.setButtonText(i18n.settingStartupNoteChoose()).onClick(() => {
-            new StartupNoteSuggestModal(this.app, async (file) => {
+            new StartupNoteSuggestModal(this.app, (file) => {
               this.plugin.settings.startupNotePath = file.path;
-              await this.plugin.saveSettings();
-              this.plugin.syncOpenBoardStartupState();
-              this.display();
+              void this.plugin.saveSettings().then(() => {
+                this.plugin.syncOpenBoardStartupState();
+                this.display();
+              });
             }).open();
           })
         );
@@ -261,11 +262,12 @@ export class FolderBoardSettingTab extends PluginSettingTab {
         .setDesc(i18n.settingStartupCmdDesc(displayLabel, unavailable))
         .addButton((btn) =>
           btn.setButtonText(i18n.settingStartupCmdChoose()).onClick(() => {
-            new StartupCommandSuggestModal(this.app, async (cmd) => {
+            new StartupCommandSuggestModal(this.app, (cmd) => {
               this.plugin.settings.startupCommandId = cmd.id;
-              await this.plugin.saveSettings();
-              this.plugin.syncOpenBoardStartupState();
-              this.display();
+              void this.plugin.saveSettings().then(() => {
+                this.plugin.syncOpenBoardStartupState();
+                this.display();
+              });
             }).open();
           })
         );

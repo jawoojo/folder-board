@@ -1,6 +1,6 @@
 // [ID 6.9] 다국어(i18n) 지원 모듈 — 옵시디언 언어 자동 감지(한국어 → ko, 그 외 모든 언어 → en) 및 수동 선택
 // -> 사용자가 설정에서 언어를 바꾸면 플러그인 재시작 없이 설정 탭·툴바·메뉴·모달·단축키 안내가 즉시 반영됨.
-import { Platform, moment } from "obsidian";
+import { Platform, getLanguage, moment } from "obsidian";
 import type { HighlightColor, LanguageMode } from "./types";
 
 export type ResolvedLocale = "ko" | "en";
@@ -10,7 +10,7 @@ let currentLanguageMode: LanguageMode = "auto";
 export function detectObsidianLocale(): ResolvedLocale {
   let raw = "";
   try {
-    raw = window.localStorage.getItem("language") || "";
+    raw = typeof getLanguage === "function" ? getLanguage() || "" : "";
   } catch {
     raw = "";
   }

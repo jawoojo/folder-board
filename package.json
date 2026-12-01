@@ -1,0 +1,21 @@
+{
+  "name": "folder-board",
+  "version": "1.0.0",
+  "description": "Browse and organize your vault in a keyboard-first 2D folder dashboard with multi-column flow, drag-split grid cards, instant quick edit, and drag-and-drop organizing.",
+  "main": "main.js",
+  "scripts": {
+    "build": "node esbuild.config.mjs production",
+    "dev": "node esbuild.config.mjs",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.24.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "^0.4.2",
+    "globals": "^17.14.0",
+    "obsidian": "latest",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.74.0"
+  }
+}

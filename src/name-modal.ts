@@ -68,7 +68,7 @@ export class NamePromptModal extends Modal {
       }
     });
 
-    requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
       input.focus();
       input.select();
     });

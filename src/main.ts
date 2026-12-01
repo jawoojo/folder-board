@@ -34,21 +34,20 @@ export default class FolderBoardPlugin extends Plugin {
 
     this.registerView(VIEW_TYPE_FOLDER_BOARD, (leaf) => new FolderBoardView(leaf, this));
 
-    this.addRibbonIcon("layout-grid", "Folder Board", () => {
+    this.addRibbonIcon("layout-grid", "Open folder board", () => {
       void this.activateBoardView();
     });
 
     this.openBoardCmd = this.addCommand({
-      id: "open-folder-board",
+      id: "open",
       name: this.buildOpenCommandLabel(false),
-      hotkeys: [{ modifiers: ["Mod", "Shift"], key: "e" }],
       callback: () => {
         void this.activateBoardView();
       }
     });
 
     this.openBoardHereCmd = this.addCommand({
-      id: "open-folder-board-here",
+      id: "open-here",
       name: this.buildOpenCommandLabel(true),
       callback: () => {
         const active = this.app.workspace.getActiveFile();
@@ -60,7 +59,7 @@ export default class FolderBoardPlugin extends Plugin {
     // [ID 6.6.23] 현재 비고정 탭(또는 Space Quick Edit 분할창)을 닫고 Folder Board로 복귀하는 커맨드
     // -> 강제 기본 단축키를 넣지 않아 충돌을 막고, 사용자가 옵시디언 설정 → 단축키에서 원하는 키(예: Ctrl+Shift+Enter)를 자유 지정함.
     this.closeReturnBoardCmd = this.addCommand({
-      id: "close-tab-and-return-to-folder-board",
+      id: "close-tab-and-return",
       name: i18n.closeAndReturnCommandLabel(),
       callback: () => {
         void this.closeTabAndReturnToBoard();
@@ -342,10 +341,13 @@ export default class FolderBoardPlugin extends Plugin {
           if (existingExpand) {
             existingExpand.setAttr("aria-label", i18n.quickEditExpandAria());
           } else {
-            const expandBtn = document.createElement("button");
-            expandBtn.className = "clickable-icon view-action fb-quick-expand-btn";
-            expandBtn.setAttribute("aria-label", i18n.quickEditExpandAria());
-            expandBtn.setAttribute("data-tooltip-position", "bottom");
+            const expandBtn = createEl("button", {
+              cls: "clickable-icon view-action fb-quick-expand-btn",
+              attr: {
+                "aria-label": i18n.quickEditExpandAria(),
+                "data-tooltip-position": "bottom"
+              }
+            });
             setIcon(expandBtn, "maximize-2");
             expandBtn.addEventListener("click", (e: MouseEvent) => {
               e.preventDefault();
@@ -424,9 +426,10 @@ export default class FolderBoardPlugin extends Plugin {
 
               const insertAnchor = actionsEl.firstChild;
 
-              const vaultBtn = document.createElement("button");
-              vaultBtn.className = "clickable-icon view-action fb-header-utility-btn fb-header-vault-btn";
-              vaultBtn.setAttribute("aria-label", i18n.vaultSwitcherAria());
+              const vaultBtn = createEl("button", {
+                cls: "clickable-icon view-action fb-header-utility-btn fb-header-vault-btn",
+                attr: { "aria-label": i18n.vaultSwitcherAria() }
+              });
               setIcon(vaultBtn, this.pickAvailableIcon(["vault", "hard-drive", "layers", "database"], "database"));
               vaultBtn.addEventListener("click", (e: MouseEvent) => {
                 e.preventDefault();
@@ -434,9 +437,10 @@ export default class FolderBoardPlugin extends Plugin {
                 this.openVaultSwitcher();
               });
 
-              const bookmarkBtn = document.createElement("button");
-              bookmarkBtn.className = "clickable-icon view-action fb-header-utility-btn fb-header-bookmark-btn";
-              bookmarkBtn.setAttribute("aria-label", isBoard ? i18n.bookmarksAria() : i18n.headerBookmarksAria());
+              const bookmarkBtn = createEl("button", {
+                cls: "clickable-icon view-action fb-header-utility-btn fb-header-bookmark-btn",
+                attr: { "aria-label": isBoard ? i18n.bookmarksAria() : i18n.headerBookmarksAria() }
+              });
               setIcon(bookmarkBtn, "bookmark");
               bookmarkBtn.addEventListener("click", (e: MouseEvent) => {
                 e.preventDefault();
@@ -444,9 +448,10 @@ export default class FolderBoardPlugin extends Plugin {
                 this.openBookmarksMenu(bookmarkBtn, leaf);
               });
 
-              const settingsBtn = document.createElement("button");
-              settingsBtn.className = "clickable-icon view-action fb-header-utility-btn fb-header-settings-btn";
-              settingsBtn.setAttribute("aria-label", i18n.settingsAria());
+              const settingsBtn = createEl("button", {
+                cls: "clickable-icon view-action fb-header-utility-btn fb-header-settings-btn",
+                attr: { "aria-label": i18n.settingsAria() }
+              });
               setIcon(settingsBtn, "settings");
               settingsBtn.addEventListener("click", (e: MouseEvent) => {
                 e.preventDefault();
@@ -459,9 +464,10 @@ export default class FolderBoardPlugin extends Plugin {
                 this.openObsidianSettings(true);
               });
 
-              const sepEl = document.createElement("span");
-              sepEl.className = "fb-header-utility-sep";
-              sepEl.setAttribute("aria-hidden", "true");
+              const sepEl = createSpan({
+                cls: "fb-header-utility-sep",
+                attr: { "aria-hidden": "true" }
+              });
 
               actionsEl.insertBefore(vaultBtn, insertAnchor);
               actionsEl.insertBefore(bookmarkBtn, insertAnchor);
@@ -551,7 +557,7 @@ export default class FolderBoardPlugin extends Plugin {
     const menu = new Menu();
     const enabled = Boolean(bookmarksPlugin?.enabled);
     const instance = bookmarksPlugin?.instance;
-    const rawItems = enabled && Array.isArray(instance?.items) ? instance!.items! : [];
+    const rawItems = enabled && Array.isArray(instance?.items) ? instance.items : [];
     const boardView = sourceLeaf?.view instanceof FolderBoardView ? sourceLeaf.view : null;
 
     let addedCount = 0;
@@ -736,7 +742,6 @@ export default class FolderBoardPlugin extends Plugin {
     this.removeLeafReturnButtons();
     this.removeLeafHeaderUtilityButtons();
     this.removeQuickEditExpandButtons();
-    this.app.workspace.detachLeavesOfType(VIEW_TYPE_FOLDER_BOARD);
   }
 
   async activateBoardView(folderPath?: string): Promise<WorkspaceLeaf> {
@@ -760,7 +765,7 @@ export default class FolderBoardPlugin extends Plugin {
     // [ID 6.6.12] 메인 탭 전환 시 revealLeaf()의 갈색 강조 깜박임 방지
     // -> 사이드바 서랍에 도킹된 경우에만 revealLeaf()를 호출하고, 메인 탭은 setActiveLeaf()로 즉시 깔끔하게 전환함.
     if (leaf.getRoot() !== this.app.workspace.rootSplit) {
-      this.app.workspace.revealLeaf(leaf);
+      await this.app.workspace.revealLeaf(leaf);
     }
     if (leaf.view instanceof FolderBoardView) {
       leaf.view.suppressKeydownBriefly();
@@ -853,7 +858,11 @@ export default class FolderBoardPlugin extends Plugin {
 
   async loadSettings(): Promise<void> {
     const saved = (await this.loadData()) as (Omit<Partial<FolderBoardSettings>, "gridCols"> & { gridCols?: unknown }) | null;
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, saved) as FolderBoardSettings;
+    this.settings = Object.assign<FolderBoardSettings, FolderBoardSettings, typeof saved>(
+      {} as FolderBoardSettings,
+      DEFAULT_SETTINGS,
+      saved
+    );
 
     // [ID 6.6.14] 구버전 레이아웃 설정(2/3/4/auto/scroll) → Flow/Vertical/Horizontal 자동 마이그레이션
     const rawLayout: unknown = saved?.gridCols;
@@ -1020,7 +1029,7 @@ export default class FolderBoardPlugin extends Plugin {
     if (this.settings.itemHighlights && typeof this.settings.itemHighlights === "object") {
       for (const [k, v] of Object.entries(this.settings.itemHighlights)) {
         if (typeof k === "string" && k && typeof v === "string" && validHighlightSet.has(v)) {
-          sanitizedHighlights[k] = v as HighlightColor;
+          sanitizedHighlights[k] = v;
         }
       }
     }

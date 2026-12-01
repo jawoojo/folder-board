@@ -1,0 +1,10 @@
+{
+  "id": "folder-board",
+  "name": "Folder Board",
+  "version": "1.0.0",
+  "minAppVersion": "1.8.7",
+  "description": "Browse and organize your vault in a keyboard-first 2D folder dashboard with multi-column flow, drag-split grid cards, instant quick edit, and drag-and-drop organizing.",
+  "author": "jawoojo",
+  "authorUrl": "https://github.com/jawoojo",
+  "isDesktopOnly": true
+}

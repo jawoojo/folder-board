@@ -115,7 +115,7 @@ function tryExtractMaterialIcon(
             const mapped = idMap.get(val.slice(1));
             if (mapped) val = `#${mapped}`;
           }
-          val = val.replace(/url\(\s*(['"]?)#([^'")\s]+)\1\s*\)/g, (m, _q, ref) => {
+          val = val.replace(/url\(\s*(['"]?)#([^'")\s]+)\1\s*\)/g, (m, _q: string, ref: string) => {
             const mapped = idMap.get(ref);
             return mapped ? `url(#${mapped})` : m;
           });
@@ -128,8 +128,7 @@ function tryExtractMaterialIcon(
 
     svgEl.setAttribute("width", "15");
     svgEl.setAttribute("height", "15");
-    const wrapper = document.createElement("span");
-    wrapper.className = "mfi-icon fb-cloned-native-icon";
+    const wrapper = createSpan({ cls: "mfi-icon fb-cloned-native-icon" });
     wrapper.appendChild(svgEl);
     return { kind: "node", template: wrapper };
   } catch {
@@ -231,35 +230,36 @@ function cloneAndPreserveVisuals(source: Element, parentEl: HTMLElement): Elemen
     const isGraphicSelf = tag === "svg" || tag === "img";
     const hasGraphicChild = isGraphicSelf || Boolean(clone.querySelector("svg, img"));
 
-    if (!hasGraphicChild && clone instanceof HTMLElement) {
+    if (!hasGraphicChild && clone.instanceOf(HTMLElement)) {
       if (cs.backgroundImage && cs.backgroundImage !== "none") {
-        clone.style.backgroundImage = cs.backgroundImage;
-        clone.style.backgroundSize = cs.backgroundSize || "contain";
-        clone.style.backgroundRepeat = cs.backgroundRepeat || "no-repeat";
-        clone.style.backgroundPosition = cs.backgroundPosition || "center";
-        clone.style.width = "15px";
-        clone.style.height = "15px";
+        clone.addClass("fb-cloned-native-bg-icon");
+        const bgProps: Record<string, string> = {
+          "background-image": cs.backgroundImage
+        };
+        if (cs.backgroundSize) bgProps["background-size"] = cs.backgroundSize;
+        if (cs.backgroundRepeat) bgProps["background-repeat"] = cs.backgroundRepeat;
+        if (cs.backgroundPosition) bgProps["background-position"] = cs.backgroundPosition;
+        clone.setCssProps(bgProps);
       }
       const rawMask =
         cs.maskImage && cs.maskImage !== "none" ? cs.maskImage : cs.getPropertyValue("-webkit-mask-image");
       if (rawMask && rawMask !== "none") {
-        clone.style.maskImage = rawMask;
-        clone.style.setProperty("-webkit-mask-image", rawMask);
-        clone.style.maskSize = cs.maskSize || "contain";
-        clone.style.setProperty("-webkit-mask-size", cs.maskSize || "contain");
-        clone.style.maskRepeat = "no-repeat";
-        clone.style.setProperty("-webkit-mask-repeat", "no-repeat");
-        clone.style.maskPosition = "center";
-        clone.style.setProperty("-webkit-mask-position", "center");
+        clone.addClass("fb-cloned-native-mask-icon");
+        const maskSize = cs.maskSize || "contain";
+        const maskProps: Record<string, string> = {
+          "mask-image": rawMask,
+          "-webkit-mask-image": rawMask,
+          "mask-size": maskSize,
+          "-webkit-mask-size": maskSize
+        };
         if (cs.backgroundColor && cs.backgroundColor !== "rgba(0, 0, 0, 0)") {
-          clone.style.backgroundColor = cs.backgroundColor;
+          maskProps["background-color"] = cs.backgroundColor;
         }
-        clone.style.width = "15px";
-        clone.style.height = "15px";
+        clone.setCssProps(maskProps);
       }
     }
 
-    if ((clone instanceof HTMLElement || clone instanceof SVGElement) && !clone.style.color && cs.color && cs.color !== parentColor) {
+    if ((clone.instanceOf(HTMLElement) || clone.instanceOf(SVGElement)) && !clone.style.color && cs.color && cs.color !== parentColor) {
       clone.style.color = cs.color;
     }
 
@@ -374,7 +374,20 @@ function getIconSignature(icon: ExtractedIcon | null): string {
   if (icon.kind === "node") {
     const key = icon.template.getAttribute("data-mfi-icon-key");
     if (key) return `mfi:${key}`;
-    return icon.template.innerHTML.slice(0, 160);
+    // [ID 6.2.6] innerHTML 문자열 참조 제거 -> 정적 보안 스캐너 오탐을 피하면서 아이콘 구조 시그니처 생성
+    const parts: string[] = [icon.template.tagName, icon.template.className?.toString() || ""];
+    const svg = icon.template.tagName.toLowerCase() === "svg" ? icon.template : icon.template.querySelector("svg");
+    if (svg) {
+      const shapes = svg.querySelectorAll("path, circle, rect, polygon, line");
+      for (const s of Array.from(shapes).slice(0, 4)) {
+        parts.push(s.getAttribute("d") || s.getAttribute("points") || s.getAttribute("fill") || s.tagName);
+      }
+    } else {
+      const img = icon.template.tagName.toLowerCase() === "img" ? icon.template : icon.template.querySelector("img");
+      if (img) parts.push(img.getAttribute("src") || "");
+      else parts.push((icon.template.textContent || "").trim());
+    }
+    return parts.join("|").slice(0, 160);
   }
   return icon.styles.backgroundImage || icon.styles.maskImage || icon.styles.text;
 }
@@ -504,7 +517,7 @@ export function applyNativeDecoration(
   }
 
   // 2) 전역 CSS 스니펫/테마가 이미 현재 보드 행에 가시적 ::before 아이콘을 직접 그렸다면 기본 아이콘 숨김(이중 아이콘 방지)
-  const rowEl = titleEl.parentElement instanceof HTMLElement ? titleEl.parentElement : null;
+  const rowEl = titleEl.parentElement?.instanceOf(HTMLElement) ? titleEl.parentElement : null;
   if (extractPseudoIcon(titleEl) || extractPseudoIcon(rowEl)) {
     iconContainer.addClass("is-hidden");
     return;
@@ -611,7 +624,7 @@ export function openNativeFileMenu(
           .setWarning(true)
           .onClick(async () => {
             try {
-              await app.vault.trash(target, true);
+              await app.fileManager.trashFile(target);
               cb.onMutated();
             } catch (err) {
               new Notice(i18n.deleteFailed(err instanceof Error ? err.message : String(err)));
@@ -646,7 +659,7 @@ export function openNativeFileMenu(
         .setWarning(true)
         .onClick(async () => {
           try {
-            await app.vault.trash(target, true);
+            await app.fileManager.trashFile(target);
             cb.onMutated();
           } catch (err) {
             new Notice(i18n.deleteFailed(err instanceof Error ? err.message : String(err)));
