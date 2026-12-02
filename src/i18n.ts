@@ -249,6 +249,30 @@ export const i18n = {
     tr(`${n}개 항목 스타일 변경을 되돌렸습니다.`, `Undid style change for ${n} ${n === 1 ? "item" : "items"}.`),
   undidCardSize: (n: number) =>
     tr(`${n}개 카드 크기 일괄 변경을 되돌렸습니다.`, `Undid batch resize for ${n} ${n === 1 ? "card" : "cards"}.`),
+  unsupportedFileNotice: (ext: string) => {
+    const label = ext ? `.${ext.toLowerCase()}` : "";
+    return tr(
+      `옵시디언에서 지원하지 않는 파일입니다${label ? ` (${label})` : ""}. 우클릭 → 기본 앱으로 열기를 사용하세요.`,
+      `This file type${label ? ` (${label})` : ""} is not supported in Obsidian. Right-click → Open in default app.`
+    );
+  },
+  plainTextViewTitle: () => tr("텍스트 파일", "Text file"),
+  plainTextLargeFileNotice: () =>
+    tr("파일 크기가 커서 읽기 전용으로 표시합니다.", "File is large and opened in read-only mode."),
+  unsupportedPreviewTitle: () => tr("미지원 파일", "Unsupported file"),
+  unsupportedPreviewHeading: (ext: string) => {
+    const label = ext ? `.${ext.toLowerCase()}` : "";
+    return tr(
+      `옵시디언에서 지원하지 않는 파일입니다${label ? ` (${label})` : ""}`,
+      `Not supported in Obsidian${label ? ` (${label})` : ""}`
+    );
+  },
+  unsupportedPreviewDesc: () =>
+    tr(
+      "실수로 외부 앱이 실행되지 않도록 차단했습니다. 필요할 때 아래 버튼이나 우클릭 메뉴로 열 수 있습니다.",
+      "External app auto-launch is blocked. Use the button below or right-click menu when you want to open it."
+    ),
+  openInDefaultApp: () => tr("기본 앱으로 열기", "Open in default app"),
 
   // Settings tab
   settingLanguageName: () => tr("언어 (Language)", "Language"),

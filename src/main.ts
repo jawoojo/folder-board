@@ -2,6 +2,12 @@
 // -> ItemView 등록, 리본/커맨드, 설정 탭, 영속 펼침·접힘 상태 및 사용자 지정 폴더 순서를 관리함.
 import { Command, ItemView, Menu, Plugin, TFile, WorkspaceLeaf, WorkspaceSidedock, getIcon, setIcon } from "obsidian";
 import { FolderBoardView, VIEW_TYPE_FOLDER_BOARD } from "./board-view";
+import {
+  PlainTextFileView,
+  UnsupportedPreviewView,
+  VIEW_TYPE_PLAIN_TEXT,
+  VIEW_TYPE_UNSUPPORTED_PREVIEW
+} from "./file-preview-views";
 import { i18n, isKoreanLocale, setLanguageMode } from "./i18n";
 import { FolderBoardSettingTab } from "./settings";
 import {
@@ -33,6 +39,9 @@ export default class FolderBoardPlugin extends Plugin {
     await this.loadSettings();
 
     this.registerView(VIEW_TYPE_FOLDER_BOARD, (leaf) => new FolderBoardView(leaf, this));
+    // [ID 6.8] 미등록 텍스트 파일 내장 편집 뷰 및 빠른 편집 미지원 파일 안전 안내 뷰 등록 (registerExtensions 미사용 -> 타 플러그인 무충돌)
+    this.registerView(VIEW_TYPE_PLAIN_TEXT, (leaf) => new PlainTextFileView(leaf));
+    this.registerView(VIEW_TYPE_UNSUPPORTED_PREVIEW, (leaf) => new UnsupportedPreviewView(leaf));
 
     this.addRibbonIcon("layout-grid", "Open folder board", () => {
       void this.activateBoardView();
@@ -331,8 +340,8 @@ export default class FolderBoardPlugin extends Plugin {
       const quickEditOwner = quickEditOwnerMap.get(leaf) ?? null;
       const isQuickEdit = quickEditOwner !== null;
 
-      // 0) Space Quick Edit 전용 전체 화면 확장(⤢) 버튼 (호버 시 단축키 툴팁 표시)
-      if (!isQuickEdit) {
+      // 0) Space Quick Edit 전용 전체 화면 확장(⤢) 버튼 (호버 시 단축키 툴팁 표시 · 미지원 안내 뷰는 제외)
+      if (!isQuickEdit || leaf.view.getViewType() === VIEW_TYPE_UNSUPPORTED_PREVIEW) {
         containerEl.querySelectorAll(".fb-quick-expand-btn").forEach((el) => el.remove());
       } else {
         const actionsEl = containerEl.querySelector<HTMLElement>(".view-header .view-actions");

@@ -227,13 +227,21 @@
   flex-direction: column;
 }
 
-/* [ID 6.7.2] 가로 스크롤 캔버스 (Flow · Horizontal 모드 공용)
-   -> overflow-x: scroll + 7px 초슬림 커스텀 스크롤바로 하단 높이를 상시 고정 예약해
-   -> Space 편집창 오픈이나 폴더 증가로 가로 스크롤이 생겨도 높이가 0px도 안 변해 옆 열 파일 밀림을 원천 차단함. */
+/* [ID 6.7.2 / 6.7.27] 가로 스크롤 캔버스 (Flow · Horizontal 모드 공용)
+   -> 평소에는 자유롭고 부드럽게 스크롤하고, 우측 빠른 편집(Space)이 열려 보드가 좁아졌을 때만(.is-quick-edit-open)
+   -> 네이티브 CSS Scroll Snap(x mandatory)으로 열 시작선에 "샥, 샥" 착지해 파일명 잘림을 방지함. */
 .fb-canvas.is-horizontal-scroll {
   overflow-x: scroll;
   overflow-y: hidden;
   padding-bottom: 6px;
+}
+.fb-canvas.is-horizontal-scroll.is-quick-edit-open {
+  scroll-snap-type: x mandatory;
+  scroll-padding-left: 14px;
+  scroll-padding-right: 14px;
+}
+.fb-canvas.is-horizontal-scroll.is-quick-edit-open.is-col-resizing {
+  scroll-snap-type: none;
 }
 .fb-shell .fb-canvas.is-horizontal-scroll::-webkit-scrollbar {
   height: 7px;
@@ -324,6 +332,16 @@
   width: 0;
   pointer-events: none;
   z-index: 8;
+}
+/* [ID 6.7.27] Flow·Horizontal 각 열 시작선에 배치되는 투명 네이티브 스크롤 스냅 앵커 */
+.fb-col-snap-anchor {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+  scroll-snap-align: start;
+  scroll-snap-stop: normal;
 }
 .fb-col-resizer {
   position: absolute;
@@ -1578,4 +1596,93 @@ body.fb-cursor-ns-resize {
 }
 .fb-flow-vscroll-indicator.is-jumping {
   transition: opacity 160ms ease, background-color 120ms ease;
+}
+
+/* [ID 6.8] 미등록 텍스트 파일 내장 편집 뷰 및 빠른 편집 미지원 파일 안전 안내 뷰 */
+.fb-plain-text-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0;
+  background-color: var(--background-primary);
+}
+.fb-plain-text-banner {
+  padding: 6px 14px;
+  font-size: var(--font-ui-smaller, 12px);
+  color: var(--text-muted);
+  background-color: var(--background-secondary);
+  border-bottom: 1px solid var(--background-modifier-border);
+  flex-shrink: 0;
+}
+.fb-plain-text-banner.is-hidden {
+  display: none;
+}
+.fb-plain-text-editor {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 16px 20px;
+  border: none;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  resize: none;
+  background-color: var(--background-primary);
+  color: var(--text-normal);
+  font-family: var(--font-monospace);
+  font-size: var(--font-text-size, 13.5px);
+  line-height: 1.6;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+}
+.fb-plain-text-editor:focus {
+  box-shadow: none;
+  border: none;
+}
+
+.fb-unsupported-view {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 24px;
+  background-color: var(--background-primary);
+}
+.fb-unsupported-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 320px;
+  gap: 8px;
+}
+.fb-unsupported-icon {
+  color: var(--text-faint);
+  margin-bottom: 4px;
+}
+.fb-unsupported-icon svg {
+  width: 36px;
+  height: 36px;
+}
+.fb-unsupported-filename {
+  font-size: var(--font-ui-medium, 14px);
+  font-weight: 600;
+  color: var(--text-normal);
+  word-break: break-word;
+}
+.fb-unsupported-title {
+  font-size: var(--font-ui-small, 13px);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.fb-unsupported-desc {
+  font-size: var(--font-ui-smaller, 12px);
+  color: var(--text-faint);
+  line-height: 1.5;
+  margin-bottom: 6px;
+}
+.fb-unsupported-open-btn {
+  margin-top: 2px;
 }

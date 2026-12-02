@@ -19,6 +19,12 @@ import {
   setIcon
 } from "obsidian";
 import { i18n } from "./i18n";
+import {
+  PlainTextFileView,
+  VIEW_TYPE_PLAIN_TEXT,
+  VIEW_TYPE_UNSUPPORTED_PREVIEW,
+  resolveFileOpenStrategy
+} from "./file-preview-views";
 import type FolderBoardPlugin from "./main";
 import { NamePromptModal } from "./name-modal";
 import { StartupCommandSuggestModal, StartupNoteSuggestModal } from "./settings";
@@ -201,12 +207,20 @@ export class FolderBoardView extends ItemView {
   private flowVertActiveCardIdx: number | null = null;
   private flowVertLastColX: number | null = null;
   private hScrollFadeTimer: number | null = null;
+  // [ID 6.5.93] 네이티브 CSS Scroll Snap 보조: 마우스 세로 휠/Shift+휠 1열 단위 스텝 상태 + 창 폭 변경 정렬 타이머
+  private wheelColAccum = 0;
+  private wheelColResetTimer: number | null = null;
+  private wheelColCooldownUntil = 0;
+  private wheelTargetScroll: number | null = null;
+  private wheelTargetValidUntil = 0;
+  private resizeSnapTimer: number | null = null;
   private resizeBadgeEl: HTMLElement | null = null;
   private highlightPaletteEl: HTMLElement | null = null;
   private highlightPaletteCleanup: (() => void) | null = null;
   // [ID 6.5.84] 전역 핫키(예: Ctrl+Shift+Enter)로 보드에 방금 복귀했을 때 동일 keydown 이벤트의 보드 관통 실행 차단
   private suppressKeydownUntil = 0;
   private lastCanvasHeight = 0;
+  private lastCanvasWidth = 0;
   // [ID 6.5.32] 뷰 전용 Obsidian Scope -> 옵시디언 글로벌 Cmd+F/A/D 단축키보다 우선해 보드 활성 시 안전하게 가로챔
   private viewScope: Scope | null = null;
   private scopeActive = false;
@@ -805,6 +819,14 @@ export class FolderBoardView extends ItemView {
       window.clearTimeout(this.hScrollFadeTimer);
       this.hScrollFadeTimer = null;
     }
+    if (this.wheelColResetTimer !== null) {
+      window.clearTimeout(this.wheelColResetTimer);
+      this.wheelColResetTimer = null;
+    }
+    if (this.resizeSnapTimer !== null) {
+      window.clearTimeout(this.resizeSnapTimer);
+      this.resizeSnapTimer = null;
+    }
     this.hideResizeBadge();
     this.contentEl.empty();
   }
@@ -996,6 +1018,7 @@ export class FolderBoardView extends ItemView {
     this.flowVertIndicatorEl = this.canvasEl.createDiv({ cls: "fb-flow-vscroll-indicator" });
 
     // [ID 6.5.68] 가로 스크롤 중일 때만 상시 예약된 7px 초슬림 스크롤바 썸을 은은하게 표시
+    // -> 열 시작선 착지는 JS 지연 없이 네이티브 CSS Scroll Snap(x mandatory)이 120fps 물리 엔진으로 처리함.
     this.canvasEl.addEventListener(
       "scroll",
       () => {
@@ -1010,14 +1033,23 @@ export class FolderBoardView extends ItemView {
       { passive: true }
     );
 
-    // [ID 6.5.19] 창 크기 변경 시 Vertical/Horizontal 12분할 행 높이·열 폭·리사이즈 핸들 및 Flow 다단 동기화
+    // [ID 6.5.19 / 6.5.92] 창 크기·우측 편집기 분할 폭 변경 시 열 폭/행 높이 동기화 + 포커스 열 시작선 자동 재정렬
     this.resizeObserver = new ResizeObserver(() => {
       if (this.renderedCards.length === 0) return;
       const mode = this.plugin.settings.gridCols;
+      const nextW = this.canvasEl.clientWidth;
+      const widthChanged = Math.abs(nextW - this.lastCanvasWidth) >= 8;
+      if (widthChanged) {
+        this.lastCanvasWidth = nextW;
+      }
+
       if (mode === "vertical" || mode === "horizontal") {
         this.applyGridLayoutClasses(this.renderedCards.length);
         this.syncCardRowSpansInPlace();
         this.scheduleFlowColResizersSync();
+        if (mode === "horizontal" && widthChanged) {
+          this.scheduleAlignAfterResize();
+        }
       } else if (mode === "flow") {
         const nextH = this.canvasEl.clientHeight;
         if (
@@ -1026,21 +1058,43 @@ export class FolderBoardView extends ItemView {
         ) {
           this.lastCanvasHeight = nextH;
           this.renderGridAndHeader();
+          if (widthChanged) this.scheduleAlignAfterResize();
           return;
         }
         this.lastCanvasHeight = nextH;
         this.scheduleFlowColResizersSync();
+        if (widthChanged) {
+          this.scheduleAlignAfterResize();
+        }
       }
     });
     this.resizeObserver.observe(this.canvasEl);
 
-    // Horizontal 및 Flow 모드에서 세로 휠을 가로 스크롤로 자연스럽게 연결
-    // -> 카드 내부가 실제로 세로 스크롤 가능한 경우에만 카드 내부 스크롤을 우선하고, 아니면 가로 스크롤함.
+    // [ID 6.5.93] Horizontal · Flow 모드 휠 처리
+    // -> 우측 빠른 편집(Space)이 열려 있을 때만 1열 단위 스텝 + CSS Scroll Snap을 활성화하고,
+    // -> 평소 전체 보드에서는 자유롭고 부드러운 가로 스크롤을 유지함 (Shift+휠은 카드 위에서도 항상 가로 이동).
     this.canvasEl.addEventListener(
       "wheel",
       (e: WheelEvent) => {
         const mode = this.plugin.settings.gridCols;
         if (mode !== "horizontal" && mode !== "flow") return;
+        const snapMode = this.isQuickEditSnapActive();
+
+        if (e.shiftKey) {
+          const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+          if (delta !== 0) {
+            if (snapMode) this.stepHorizontalColumnByWheel(delta);
+            else this.canvasEl.scrollLeft += delta;
+            e.preventDefault();
+          }
+          return;
+        }
+
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+          this.wheelTargetScroll = null;
+          return;
+        }
+
         const target = e.target as HTMLElement | null;
         if (mode === "horizontal") {
           const cardBody = target?.closest<HTMLElement>(".fb-card-body");
@@ -1048,7 +1102,8 @@ export class FolderBoardView extends ItemView {
         }
         if (mode === "flow" && target?.closest('.fb-card[data-windowed="true"]')) return;
         if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-          this.canvasEl.scrollLeft += e.deltaY;
+          if (snapMode) this.stepHorizontalColumnByWheel(e.deltaY);
+          else this.canvasEl.scrollLeft += e.deltaY;
           e.preventDefault();
         }
       },
@@ -1579,6 +1634,7 @@ export class FolderBoardView extends ItemView {
     this.syncPinButtonState();
     this.syncStartupButtonState();
     this.qlBtnEl.toggleClass("is-active", this.quickLookOpen);
+    this.canvasEl?.toggleClass("is-quick-edit-open", this.isQuickEditSnapActive());
   }
 
   private renderBreadcrumb(): void {
@@ -2258,6 +2314,7 @@ export class FolderBoardView extends ItemView {
       this.renderCardElement(this.gridEl, cardModel, cardIdx, isCarrying, isFlowMode);
     });
 
+    this.lastCanvasWidth = this.canvasEl.clientWidth;
     if (isFlowMode) {
       this.lastCanvasHeight = this.canvasEl.clientHeight;
     } else {
@@ -2316,6 +2373,15 @@ export class FolderBoardView extends ItemView {
     const targetH = Math.max(this.canvasEl.clientHeight, this.gridEl.scrollHeight + GRID_CANVAS_PAD_Y);
     this.colResizersEl.style.height = `${Math.round(targetH)}px`;
 
+    // [ID 6.5.93] Horizontal 모드 각 열 시작선에 네이티브 CSS Scroll Snap 앵커 배치
+    if (mode === "horizontal") {
+      const pitch = colW + GRID_GAP;
+      for (let colIdx = 0; colIdx < numCols; colIdx++) {
+        const anchor = this.colResizersEl.createDiv({ cls: "fb-col-snap-anchor" });
+        anchor.style.left = `${Math.round(FLOW_CANVAS_PAD_LEFT + colIdx * pitch)}px`;
+      }
+    }
+
     for (let k = 1; k <= numCols; k++) {
       const handle = this.colResizersEl.createDiv({
         cls: "fb-col-resizer",
@@ -2347,6 +2413,7 @@ export class FolderBoardView extends ItemView {
 
         let latestCols = startCols;
         handle.addClass("is-dragging");
+        this.canvasEl.addClass("is-col-resizing");
         document.body.addClass("fb-cursor-col-resize");
         this.showResizeBadge(i18n.colSplitBadge(latestCols), e.clientX, e.clientY);
 
@@ -2381,6 +2448,7 @@ export class FolderBoardView extends ItemView {
           window.removeEventListener("pointerup", onUp);
           window.removeEventListener("pointercancel", onUp);
           handle.removeClass("is-dragging");
+          this.canvasEl.removeClass("is-col-resizing");
           document.body.removeClass("fb-cursor-col-resize");
           this.hideResizeBadge();
 
@@ -2423,6 +2491,13 @@ export class FolderBoardView extends ItemView {
     const totalSpan = Math.max(colW, maxRight - gridRect.left);
     const numCols = Math.max(1, Math.round((totalSpan + FLOW_COL_GAP) / (colW + FLOW_COL_GAP)));
 
+    // [ID 6.5.93] Flow 모드 각 열 시작선에 네이티브 CSS Scroll Snap 앵커 배치
+    const flowPitch = colW + FLOW_COL_GAP;
+    for (let colIdx = 0; colIdx < numCols; colIdx++) {
+      const anchor = this.colResizersEl.createDiv({ cls: "fb-col-snap-anchor" });
+      anchor.style.left = `${Math.round(FLOW_CANVAS_PAD_LEFT + colIdx * flowPitch)}px`;
+    }
+
     for (let k = 1; k <= numCols; k++) {
       const handle = this.colResizersEl.createDiv({
         cls: "fb-col-resizer",
@@ -2443,6 +2518,7 @@ export class FolderBoardView extends ItemView {
         let latestW = startW;
 
         handle.addClass("is-dragging");
+        this.canvasEl.addClass("is-col-resizing");
         document.body.addClass("fb-cursor-col-resize");
 
         const allHandles = Array.from(this.colResizersEl.querySelectorAll<HTMLElement>(".fb-col-resizer"));
@@ -2462,6 +2538,7 @@ export class FolderBoardView extends ItemView {
           window.removeEventListener("pointerup", onUp);
           window.removeEventListener("pointercancel", onUp);
           handle.removeClass("is-dragging");
+          this.canvasEl.removeClass("is-col-resizing");
           document.body.removeClass("fb-cursor-col-resize");
 
           this.plugin.settings.flowColumnWidth = latestW;
@@ -2817,11 +2894,12 @@ export class FolderBoardView extends ItemView {
       cardEl.style.setProperty("--fb-card-row-span", String(units));
     }
 
-    // [ID 6.5.42] 가상 슬라이딩 윈도우 휠 스크롤 핸들러 -> 인플레이스 펼침 이후에도 그대로 동작하도록 카드 단위에 상시 바인딩
+    // [ID 6.5.42 / 6.5.92] 가상 슬라이딩 윈도우 휠 스크롤 핸들러 -> Shift+휠은 캔버스 가로 스크롤로 양보
     if (isFlowMode) {
       cardEl.addEventListener(
         "wheel",
         (e: WheelEvent) => {
+          if (e.shiftKey) return;
           if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
           const liveModel = this.renderedCards[cardIdx];
           if (!liveModel || liveModel.isCollapsedSection) return;
@@ -3646,6 +3724,7 @@ export class FolderBoardView extends ItemView {
     this.captureQuickEditSplitRatio(true);
     this.quickLookOpen = false;
     this.quickLookPath = null;
+    this.canvasEl?.removeClass("is-quick-edit-open");
 
     if (this.isQuickEditLeafAlive() && this.quickEditLeaf) {
       const leafToClose = this.quickEditLeaf;
@@ -3677,6 +3756,8 @@ export class FolderBoardView extends ItemView {
       const view = targetLeaf.view;
       if (view instanceof MarkdownView && view.editor) {
         view.editor.focus();
+      } else if (view instanceof PlainTextFileView) {
+        view.focusEditor();
       } else {
         const cmContent = view?.containerEl?.querySelector<HTMLElement>(".cm-content");
         if (cmContent) cmContent.focus();
@@ -3726,9 +3807,9 @@ export class FolderBoardView extends ItemView {
     // 모달·자동완성·컨텍스트 메뉴·프롬프트·외부 팝오버가 열려 있으면 옵시디언/타 플러그인 Esc 닫기에 양보
     if (document.querySelector(".modal-container, .suggestion-container, .menu, .prompt, .cm-popover, .popover.hover-popover")) return;
 
-    // [ID 6.5.75] quickEditLeaf가 타 커스텀 뷰(예: 캘린더 메모)로 전환되었거나 비가시 상태라면 Esc 가로채기 금지
+    // [ID 6.5.75 / 6.8] quickEditLeaf가 타 커스텀 뷰(예: 캘린더 메모)로 전환되었거나 비가시 상태라면 Esc 가로채기 금지
     const quickView = this.quickEditLeaf.view;
-    if (!(quickView instanceof FileView)) return;
+    if (!(quickView instanceof FileView) && quickView.getViewType() !== VIEW_TYPE_UNSUPPORTED_PREVIEW) return;
     const quickEl = quickView.containerEl;
     if (!quickEl || !quickEl.isConnected || quickEl.offsetParent === null) return;
 
@@ -3779,7 +3860,11 @@ export class FolderBoardView extends ItemView {
 
     const alive = this.isQuickEditLeafAlive();
     const currentViewFile = (this.quickEditLeaf?.view as { file?: TFile | null } | undefined)?.file;
-    if (alive && currentViewFile?.path === file.path) {
+    const sameUnsupportedShown =
+      alive &&
+      this.quickEditLeaf?.view.getViewType() === VIEW_TYPE_UNSUPPORTED_PREVIEW &&
+      this.quickLookPath === file.path;
+    if ((alive && currentViewFile?.path === file.path) || sameUnsupportedShown) {
       this.quickLookPath = file.path;
       return;
     }
@@ -3792,11 +3877,22 @@ export class FolderBoardView extends ItemView {
       return;
     }
 
+    // [ID 6.8] viewRegistry 기반 안전 열기 분기 -> 미지원 확장자는 외부 OS 앱(파워포인트/IDE 등) 자동 실행을 원천 차단함
+    const strategy = resolveFileOpenStrategy(this.app, file);
+    if (strategy === "unsupported" && !alive) {
+      this.quickLookOpen = false;
+      this.quickLookPath = null;
+      this.updateToolbarStates();
+      new Notice(i18n.unsupportedFileNotice(file.extension));
+      return;
+    }
+
     let createdNew = false;
     if (!alive) {
       this.splitApplyLockUntil = Date.now() + 350;
       this.quickEditLeaf = this.app.workspace.createLeafBySplit(this.leaf, "vertical", false);
       createdNew = true;
+      this.canvasEl?.addClass("is-quick-edit-open");
       this.plugin.syncLeafReturnButtons();
       window.requestAnimationFrame(() => this.applySavedQuickEditSplitRatio());
     }
@@ -3805,10 +3901,24 @@ export class FolderBoardView extends ItemView {
     this.quickLookPath = file.path;
 
     try {
-      await this.quickEditLeaf.openFile(file, {
-        active: false,
-        state: file.extension === "md" ? { mode: "source" } : undefined
-      });
+      if (strategy === "unsupported") {
+        await this.quickEditLeaf.setViewState({
+          type: VIEW_TYPE_UNSUPPORTED_PREVIEW,
+          active: false,
+          state: { filePath: file.path }
+        });
+      } else if (strategy === "plain-text") {
+        await this.quickEditLeaf.setViewState({
+          type: VIEW_TYPE_PLAIN_TEXT,
+          active: false,
+          state: { file: file.path }
+        });
+      } else {
+        await this.quickEditLeaf.openFile(file, {
+          active: false,
+          state: file.extension === "md" ? { mode: "source" } : undefined
+        });
+      }
     } catch {
       return;
     }
@@ -3817,7 +3927,11 @@ export class FolderBoardView extends ItemView {
     this.plugin.syncLeafReturnButtons();
 
     if (createdNew) {
-      window.requestAnimationFrame(() => this.applySavedQuickEditSplitRatio());
+      window.requestAnimationFrame(() => {
+        this.applySavedQuickEditSplitRatio();
+        // [ID 6.5.92] 우측 빠른 편집창이 방금 열려 보드 폭이 좁아졌을 때 포커스 열이 잘리지 않도록 즉시 열 시작선에 정렬
+        window.requestAnimationFrame(() => this.scrollFocusedIntoView({ forceColumnSnap: true }));
+      });
     }
 
     if (refocusBoard) {
@@ -3872,38 +3986,230 @@ export class FolderBoardView extends ItemView {
     this.scrollFocusedIntoView();
   }
 
-  // [ID 6.5.16] 카드 단위 좌우 스크롤 보정 (첫/끝 카드 짤림 방지)
-  // -> 0번 카드는 scrollLeft = 0, 마지막 카드는 scrollWidth 끝까지 완전히 밀어주어 좌우 짤림 현상을 없애고,
-  // -> 중간 카드는 카드 프레임 전체를 먼저 수평 정렬한 뒤 내부 행을 수직 스크롤함.
-  private scrollFocusedIntoView(): void {
+  // [ID 6.5.92 / 6.5.93] Flow · Horizontal 가로 열 시작선 정렬 & 마우스 휠 1열 스텝 유틸리티
+  // -> 트랙패드 스와이프는 CSS Scroll Snap이 0ms로 처리하고, 마우스 휠·Shift+휠·편집기 열림·키보드 이동은 정확한 열 시작선(k * pitch)에 맞춤.
+  private getHorizontalColumnMetrics(): { colW: number; gap: number; pitch: number } | null {
+    const mode = this.plugin.settings.gridCols;
+    if (mode === "flow") {
+      const colW = this.clampFlowColWidth(this.plugin.settings.flowColumnWidth);
+      return { colW, gap: FLOW_COL_GAP, pitch: colW + FLOW_COL_GAP };
+    }
+    if (mode === "horizontal") {
+      const availW = this.getCardGridAvailWidth();
+      const effectiveCols = this.getEffectiveCardGridCols(availW);
+      const colW = Math.max(GRID_CARD_MIN_WIDTH, (availW - (effectiveCols - 1) * GRID_GAP) / effectiveCols);
+      return { colW, gap: GRID_GAP, pitch: colW + GRID_GAP };
+    }
+    return null;
+  }
+
+  private stepHorizontalColumnByWheel(delta: number): void {
+    const metrics = this.getHorizontalColumnMetrics();
+    if (!metrics || metrics.pitch <= 0 || !this.canvasEl) return;
+
+    const maxScroll = Math.max(0, this.canvasEl.scrollWidth - this.canvasEl.clientWidth);
+    if (maxScroll <= 1) return;
+
+    const now = performance.now();
+    if (this.wheelColResetTimer !== null) window.clearTimeout(this.wheelColResetTimer);
+    this.wheelColResetTimer = window.setTimeout(() => {
+      this.wheelColResetTimer = null;
+      this.wheelColAccum = 0;
+      this.wheelTargetScroll = null;
+    }, 180);
+
+    if ((delta > 0 && this.wheelColAccum < 0) || (delta < 0 && this.wheelColAccum > 0)) {
+      this.wheelColAccum = 0;
+    }
+    this.wheelColAccum += delta;
+
+    const isDiscreteNotch = Math.abs(delta) >= 35;
+    if (!isDiscreteNotch && Math.abs(this.wheelColAccum) < 42) return;
+    if (now < this.wheelColCooldownUntil) {
+      this.wheelColAccum = 0;
+      return;
+    }
+
+    const dir = this.wheelColAccum > 0 ? 1 : -1;
+    this.wheelColAccum = 0;
+    this.wheelColCooldownUntil = now + 90;
+
+    const baseScroll =
+      this.wheelTargetScroll !== null && now < this.wheelTargetValidUntil
+        ? this.wheelTargetScroll
+        : this.canvasEl.scrollLeft;
+
+    const curCol = Math.round(baseScroll / metrics.pitch);
+    let targetScroll: number;
+    if (dir > 0) {
+      if (baseScroll >= maxScroll - 2) return;
+      targetScroll = Math.min(maxScroll, Math.round((curCol + 1) * metrics.pitch));
+      if (targetScroll <= baseScroll + 4) {
+        targetScroll = maxScroll;
+      }
+    } else {
+      if (baseScroll <= 2) return;
+      const prevCol = baseScroll > curCol * metrics.pitch + 8 ? curCol : Math.max(0, curCol - 1);
+      targetScroll = Math.max(0, Math.round(prevCol * metrics.pitch));
+    }
+
+    this.wheelTargetScroll = targetScroll;
+    this.wheelTargetValidUntil = now + 320;
+    if (typeof this.canvasEl.scrollTo === "function") {
+      this.canvasEl.scrollTo({ left: targetScroll, behavior: "smooth" });
+    } else {
+      this.canvasEl.scrollLeft = targetScroll;
+    }
+  }
+
+  private snapCanvasToNearestColumn(smooth: boolean): void {
+    if (!this.canvasEl || !this.canvasEl.hasClass("is-horizontal-scroll")) return;
+    const metrics = this.getHorizontalColumnMetrics();
+    if (!metrics || metrics.pitch <= 0) return;
+
+    const maxScroll = Math.max(0, this.canvasEl.scrollWidth - this.canvasEl.clientWidth);
+    if (maxScroll <= 1) return;
+
+    const cur = this.canvasEl.scrollLeft;
+    if (cur <= 1 || cur >= maxScroll - 12) return;
+
+    const nearestCol = Math.round(cur / metrics.pitch);
+    const target = Math.max(0, Math.min(maxScroll, Math.round(nearestCol * metrics.pitch)));
+    if (Math.abs(target - cur) < 2) return;
+
+    if (smooth && typeof this.canvasEl.scrollTo === "function") {
+      this.canvasEl.scrollTo({ left: target, behavior: "smooth" });
+    } else {
+      this.canvasEl.scrollLeft = target;
+    }
+  }
+
+  private isQuickEditSnapActive(): boolean {
+    return this.quickLookOpen && this.isQuickEditLeafAlive();
+  }
+
+  private scheduleAlignAfterResize(): void {
+    if (!this.isQuickEditSnapActive()) return;
+    if (this.resizeSnapTimer !== null) {
+      window.clearTimeout(this.resizeSnapTimer);
+    }
+    this.resizeSnapTimer = window.setTimeout(() => {
+      this.resizeSnapTimer = null;
+      if (!this.isQuickEditSnapActive()) return;
+      if (this.plugin.settings.gridCols !== "flow" && this.plugin.settings.gridCols !== "horizontal") return;
+      this.scrollFocusedIntoView({ forceColumnSnap: true });
+    }, 70);
+  }
+
+  private alignHorizontalColumnForElement(
+    el: HTMLElement,
+    options: { forceSnap?: boolean; smooth?: boolean } = {}
+  ): void {
+    if (!this.canvasEl || !this.canvasEl.hasClass("is-horizontal-scroll")) return;
+    const metrics = this.getHorizontalColumnMetrics();
+    if (!metrics || metrics.pitch <= 0) return;
+
+    const maxScroll = Math.max(0, this.canvasEl.scrollWidth - this.canvasEl.clientWidth);
+    if (maxScroll <= 1) {
+      if (this.canvasEl.scrollLeft > 0) {
+        this.canvasEl.scrollLeft = 0;
+      }
+      return;
+    }
+
+    const canvasRect = this.canvasEl.getBoundingClientRect();
+    const targetRect = el.getBoundingClientRect();
+    if (targetRect.width <= 0) return;
+
+    const cur = this.canvasEl.scrollLeft;
+    const contentLeft = targetRect.left - canvasRect.left + cur;
+    const colIdx = Math.max(0, Math.floor((contentLeft - FLOW_CANVAS_PAD_LEFT + 6) / metrics.pitch));
+    const visibleCols = Math.max(
+      1,
+      Math.floor((this.canvasEl.clientWidth - FLOW_CANVAS_PAD_LEFT * 2 + metrics.gap) / metrics.pitch)
+    );
+
+    const colLeft = FLOW_CANVAS_PAD_LEFT + colIdx * metrics.pitch;
+    const colRight = colLeft + metrics.colW;
+    const viewLeft = cur;
+    const viewRight = cur + this.canvasEl.clientWidth;
+
+    const minValidFirstCol = Math.max(0, colIdx - visibleCols + 1);
+    const maxValidFirstCol = colIdx;
+
+    let targetCol: number;
+    if (colLeft < viewLeft + 4) {
+      targetCol = colIdx;
+    } else if (colRight > viewRight - 4) {
+      targetCol = minValidFirstCol;
+    } else {
+      const nearestCol = Math.round(cur / metrics.pitch);
+      const nearestPos = Math.min(maxScroll, Math.round(nearestCol * metrics.pitch));
+      const isAligned = Math.abs(cur - nearestPos) <= 2 || cur >= maxScroll - 12;
+      if (isAligned && !options.forceSnap) return;
+      targetCol = Math.max(minValidFirstCol, Math.min(maxValidFirstCol, nearestCol));
+    }
+
+    const targetScroll = Math.max(0, Math.min(maxScroll, Math.round(targetCol * metrics.pitch)));
+    if (Math.abs(targetScroll - cur) >= 2) {
+      if (options.smooth && typeof this.canvasEl.scrollTo === "function") {
+        this.canvasEl.scrollTo({ left: targetScroll, behavior: "smooth" });
+      } else {
+        this.canvasEl.scrollLeft = targetScroll;
+      }
+    }
+  }
+
+  // [ID 6.5.16 / 6.5.93] 좌우 스크롤 보정 -> 우측 빠른 편집(Space)이 열려 있을 때만 열 시작선(k * pitch) 스냅 정렬, 평소엔 자연스러운 최소 스크롤 유지
+  private scrollFocusedIntoView(options: { forceColumnSnap?: boolean; smooth?: boolean } = {}): void {
     window.requestAnimationFrame(() => {
       const isCarrying = this.carryPaths.length > 0;
       const activeCardIdx = isCarrying ? this.carryCardIndex : this.focusedCardIndex;
+      const mode = this.plugin.settings.gridCols;
+      const useColumnSnap = options.forceColumnSnap || this.isQuickEditSnapActive();
 
-      if (this.plugin.settings.gridCols === "horizontal") {
+      if (mode === "horizontal") {
         const activeCardEl = this.gridEl.querySelector<HTMLElement>(
           `.fb-card[data-card-index="${activeCardIdx}"]`
         );
         if (activeCardEl) {
-          const pad = 14;
-          const leftEdge = activeCardEl.offsetLeft - pad;
-          const rightEdge = activeCardEl.offsetLeft + activeCardEl.offsetWidth + pad;
-          if (leftEdge <= pad) {
-            this.canvasEl.scrollLeft = 0;
-          } else if (leftEdge < this.canvasEl.scrollLeft) {
-            this.canvasEl.scrollLeft = Math.max(0, leftEdge);
-          } else if (rightEdge > this.canvasEl.scrollLeft + this.canvasEl.clientWidth) {
-            this.canvasEl.scrollLeft = rightEdge - this.canvasEl.clientWidth;
+          if (useColumnSnap) {
+            this.alignHorizontalColumnForElement(activeCardEl, {
+              forceSnap: options.forceColumnSnap,
+              smooth: options.smooth
+            });
+          } else {
+            const pad = 14;
+            const leftEdge = activeCardEl.offsetLeft - pad;
+            const rightEdge = activeCardEl.offsetLeft + activeCardEl.offsetWidth + pad;
+            if (leftEdge <= pad) {
+              this.canvasEl.scrollLeft = 0;
+            } else if (leftEdge < this.canvasEl.scrollLeft) {
+              this.canvasEl.scrollLeft = Math.max(0, leftEdge);
+            } else if (rightEdge > this.canvasEl.scrollLeft + this.canvasEl.clientWidth) {
+              this.canvasEl.scrollLeft = rightEdge - this.canvasEl.clientWidth;
+            }
           }
+        } else if (options.forceColumnSnap) {
+          this.snapCanvasToNearestColumn(Boolean(options.smooth));
         }
-      } else if (this.plugin.settings.gridCols === "flow") {
+      } else if (mode === "flow") {
         const focusTarget =
           this.gridEl.querySelector<HTMLElement>(".fb-row.is-carry-target") ||
           this.gridEl.querySelector<HTMLElement>(".fb-row.is-focused") ||
           this.gridEl.querySelector<HTMLElement>(".fb-card-header.is-header-focused") ||
           this.gridEl.querySelector<HTMLElement>(`.fb-card[data-card-index="${activeCardIdx}"]`);
         if (focusTarget) {
-          focusTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+          if (useColumnSnap) {
+            this.alignHorizontalColumnForElement(focusTarget, {
+              forceSnap: options.forceColumnSnap,
+              smooth: options.smooth
+            });
+          } else {
+            focusTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+          }
+        } else if (options.forceColumnSnap) {
+          this.snapCanvasToNearestColumn(Boolean(options.smooth));
         }
         return;
       } else {
@@ -3973,13 +4279,20 @@ export class FolderBoardView extends ItemView {
   }
 
   // [ID 6.5.8] 노트 열기 (미리보기 분할창 우선 정리 · 핀 고정 시 옆 비고정 탭 재사용 / 미고정 시 동일 탭 히스토리 보존)
-  // [ID 6.5.83] Quick Edit에 열려 있던 동일 파일을 전체 화면으로 전환할 때는 커서·스크롤·편집 모드를 끊김 없이 복원함.
+  // [ID 6.5.83 / 6.8] Quick Edit 동일 파일 승격 시 커서·스크롤 복원 + 미등록 텍스트 파일 내장 편집창 + 미지원 바이너리 외부 앱 차단
   private async openFile(file: TFile, forceNewTab = false): Promise<void> {
+    const strategy = resolveFileOpenStrategy(this.app, file);
+    if (strategy === "unsupported") {
+      new Notice(i18n.unsupportedFileNotice(file.extension));
+      return;
+    }
+
     let savedEditorState: {
       mode: "source" | "preview";
       cursor?: { line: number; ch: number };
       scroll?: { left: number; top: number };
     } | null = null;
+    let savedPlainTextSnap: { selectionStart: number; selectionEnd: number; scrollTop: number } | null = null;
 
     if (this.isQuickEditLeafAlive() && this.quickEditLeaf?.view instanceof MarkdownView) {
       const qView = this.quickEditLeaf.view;
@@ -3990,6 +4303,11 @@ export class FolderBoardView extends ItemView {
           cursor: qView.editor ? qView.editor.getCursor() : undefined,
           scroll: qView.editor ? qView.editor.getScrollInfo() : undefined
         };
+      }
+    } else if (this.isQuickEditLeafAlive() && this.quickEditLeaf?.view instanceof PlainTextFileView) {
+      const qView = this.quickEditLeaf.view;
+      if (qView.file?.path === file.path) {
+        savedPlainTextSnap = qView.getEditorSnapshot();
       }
     }
 
@@ -4009,6 +4327,25 @@ export class FolderBoardView extends ItemView {
           : this.app.workspace.getLeaf("tab");
     } else {
       targetLeaf = this.leaf;
+    }
+
+    if (strategy === "plain-text") {
+      await targetLeaf.setViewState({
+        type: VIEW_TYPE_PLAIN_TEXT,
+        active: true,
+        state: { file: file.path }
+      });
+      if (savedPlainTextSnap) {
+        const snap = savedPlainTextSnap;
+        const applySnap = () => {
+          if (targetLeaf.view instanceof PlainTextFileView) {
+            targetLeaf.view.restoreEditorSnapshot(snap);
+          }
+        };
+        applySnap();
+        window.requestAnimationFrame(applySnap);
+      }
+      return;
     }
 
     await targetLeaf.openFile(file, {
