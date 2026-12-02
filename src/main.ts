@@ -1261,6 +1261,27 @@ export default class FolderBoardPlugin extends Plugin {
     await this.saveSettings();
   }
 
+  // [ID 6.6.22] Flow 카드 크기 일괄 변경 및 Cmd+Z 원복용 배치 저장 (단일 saveSettings 호출)
+  async setFlowWindowSizeSpecsBatch(
+    entries: Array<{ key: string; spec: FlowWindowSizeSpec | undefined }>
+  ): Promise<void> {
+    let changed = false;
+    for (const { key, spec } of entries) {
+      if (spec === undefined || spec === "md") {
+        if (key in this.settings.flowWindowSizes) {
+          delete this.settings.flowWindowSizes[key];
+          changed = true;
+        }
+      } else if (this.settings.flowWindowSizes[key] !== spec) {
+        this.settings.flowWindowSizes[key] = spec;
+        changed = true;
+      }
+    }
+    if (changed) {
+      await this.saveSettings();
+    }
+  }
+
   hasAnyDynamicFlowWindow(): boolean {
     return Object.values(this.settings.flowWindowSizes).some(
       (v) => v === "lg" || v === "inf" || typeof v === "number"
@@ -1281,6 +1302,29 @@ export default class FolderBoardPlugin extends Plugin {
       bucket[key] = units;
     }
     await this.saveSettings();
+  }
+
+  // [ID 6.6.23] Vertical/Horizontal 카드 높이 일괄 변경 및 Cmd+Z 원복용 배치 저장
+  async setCardRowUnitsBatch(
+    mode: "vertical" | "horizontal",
+    entries: Array<{ key: string; units: number | null }>
+  ): Promise<void> {
+    const bucket = this.settings.cardRowUnitsByMode[mode];
+    let changed = false;
+    for (const { key, units } of entries) {
+      if (units === null) {
+        if (key in bucket) {
+          delete bucket[key];
+          changed = true;
+        }
+      } else if (bucket[key] !== units) {
+        bucket[key] = units;
+        changed = true;
+      }
+    }
+    if (changed) {
+      await this.saveSettings();
+    }
   }
 
   async resetAllExpandedStates(): Promise<void> {

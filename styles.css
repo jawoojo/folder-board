@@ -568,6 +568,17 @@
   top: -5px;
   height: 16px;
 }
+/* [ID 6.7.26] 0~4개 소형·빈 Flow 카드는 드래그 불가하므로 커서를 기본으로 두고 하단 경계 호버 존을 얇게 제한해 클릭 간섭 방지 */
+.fb-flow-scroll-footer.is-preset-only {
+  cursor: default;
+}
+.fb-flow-scroll-footer.is-preset-only::before {
+  top: -2px;
+  height: 12px;
+}
+.fb-flow-scroll-footer.is-preset-only .fb-flow-size-bar {
+  padding: 1px 2px;
+}
 .fb-flow-vscroll-indicator {
   position: absolute;
   top: 0;

@@ -90,6 +90,18 @@ export const i18n = {
   fileSortMtimeAria: () => tr("파일 정렬: 최근 수정순", "File sort: Modified time"),
   folderSortAria: () =>
     tr("폴더 순서 정렬 (현재 모드 1회 정렬 · 이후 자유 드래그)", "Sort folders (one-shot for current mode · drag freely after)"),
+  batchCardSizeAria: () =>
+    tr("현재 화면 카드 크기 일괄 적용", "Batch resize cards in current view"),
+  batchFlowSizeInf: () => tr("∞ (전체 자동 확장)", "∞ (auto-grow all)"),
+  batchGridSizeAuto: () => tr("자동 기본 높이로 초기화", "Reset to auto default height"),
+  batchGridSizeAutoShort: () => tr("자동 기본 높이", "Auto default height"),
+  batchCardSizeApplied: (label: string, n: number) => {
+    const mod = Platform.isMacOS ? "⌘Z" : "Ctrl+Z";
+    return tr(
+      `현재 화면 ${n}개 카드에 '${label}' 크기를 적용했습니다. (${mod} 실행 취소)`,
+      `Applied '${label}' size to ${n} ${n === 1 ? "card" : "cards"} in this view. (${mod} to undo)`
+    );
+  },
   newNoteAria: (target: string) => tr(`새 노트 → ${target} (N)`, `New note → ${target} (N)`),
   newFolderAria: (target: string) => tr(`새 폴더 → ${target} (Shift+N)`, `New folder → ${target} (Shift+N)`),
   autoCollapseSidebarAria: () =>
@@ -161,6 +173,8 @@ export const i18n = {
     tr("드래그하거나 Shift+←/→로 직속 카드 위치 이동", "Drag or press Shift+←/→ to reorder Direct card"),
   flowFooterAria: () =>
     tr("드래그로 길이 조절 또는 소/중/대/∞ 선택", "Drag to resize or pick S / M / L / ∞"),
+  flowFooterPresetOnlyAria: () =>
+    tr("최대 표시 길이 미리 지정 (소/중/대/∞)", "Pre-set max display length (S / M / L / ∞)"),
   flowDragHandleAria: () => tr("위아래 드래그로 길이 조절", "Drag up/down to resize"),
   flowPresetSm: () => tr("소", "S"),
   flowPresetMd: () => tr("중", "M"),
@@ -233,6 +247,8 @@ export const i18n = {
     tr(`${n}개 항목 이동을 되돌렸습니다.`, `Undid move for ${n} ${n === 1 ? "item" : "items"}.`),
   undidStyle: (n: number) =>
     tr(`${n}개 항목 스타일 변경을 되돌렸습니다.`, `Undid style change for ${n} ${n === 1 ? "item" : "items"}.`),
+  undidCardSize: (n: number) =>
+    tr(`${n}개 카드 크기 일괄 변경을 되돌렸습니다.`, `Undid batch resize for ${n} ${n === 1 ? "card" : "cards"}.`),
 
   // Settings tab
   settingLanguageName: () => tr("언어 (Language)", "Language"),

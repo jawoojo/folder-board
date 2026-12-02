@@ -174,6 +174,7 @@ export class FolderBoardView extends ItemView {
   private layoutBtns: Array<{ value: LayoutColumns; el: HTMLButtonElement }> = [];
   private sortBtnEl!: HTMLButtonElement;
   private folderSortBtnEl!: HTMLButtonElement;
+  private batchCardSizeBtnEl!: HTMLButtonElement;
   private newNoteBtnEl!: HTMLButtonElement;
   private newFolderBtnEl!: HTMLButtonElement;
   private sidebarAutoCollapseBtnEl!: HTMLButtonElement;
@@ -446,6 +447,7 @@ export class FolderBoardView extends ItemView {
       );
     }
     this.folderSortBtnEl?.setAttr("aria-label", i18n.folderSortAria());
+    this.batchCardSizeBtnEl?.setAttr("aria-label", i18n.batchCardSizeAria());
     this.qlBtnEl?.setAttr("aria-label", i18n.quickEditAria());
     if (this.shelfDropHereBtn) this.shelfDropHereBtn.setText(i18n.move());
     this.shelfEl?.querySelector<HTMLElement>(".fb-shelf-actions .fb-tool-btn")?.setAttr("aria-label", i18n.clearShelfAria());
@@ -912,6 +914,19 @@ export class FolderBoardView extends ItemView {
     );
     this.folderSortBtnEl.addEventListener("click", () => {
       this.openFolderSortMenu(this.folderSortBtnEl);
+    });
+
+    // [ID 6.5.90] 현재 화면 카드 크기 일괄 적용 버튼 (Flow · Vertical · Horizontal 전 모드 지원 + Cmd+Z 실행 취소)
+    this.batchCardSizeBtnEl = controls.createEl("button", {
+      cls: "clickable-icon fb-tool-btn",
+      attr: { "aria-label": i18n.batchCardSizeAria() }
+    });
+    setIcon(
+      this.batchCardSizeBtnEl,
+      this.pickAvailableIcon(["scaling", "chevrons-up-down", "move-vertical", "sliders-horizontal"])
+    );
+    this.batchCardSizeBtnEl.addEventListener("click", () => {
+      this.openBatchCardSizeMenu(this.batchCardSizeBtnEl);
     });
 
     controls.createDiv({ cls: "fb-divider" });
@@ -3159,10 +3174,12 @@ export class FolderBoardView extends ItemView {
     if (cardModel.isCollapsedSection) return null;
 
     const winKey = this.getFlowWindowKey(cardModel);
-    const isResizableFlowCard = isFlowMode && cardModel.items.length > FLOW_SIZE_SM;
-    const windowLimit = isResizableFlowCard ? this.getFlowWindowLimit(cardModel) : cardModel.items.length;
-    const isScrollableWindow = isResizableFlowCard && cardModel.items.length > windowLimit;
-    const activeSizeSpec = isResizableFlowCard ? this.plugin.getFlowWindowSizeSpec(winKey) : "md";
+    // [ID 6.5.91] Flow 모드 모든 카드(빈 폴더 0개 포함)에서 소·중·대·∞ 사전 지정 허용
+    // -> 파일이 적은 폴더도 미리 최대 표시 길이를 정해두면 추후 파일 추가 시 자동 반영되며, 4개 이하는 드래그 핸들만 숨겨 간섭을 줄임.
+    const canDragFlowResize = isFlowMode && cardModel.items.length > FLOW_SIZE_SM;
+    const windowLimit = canDragFlowResize ? this.getFlowWindowLimit(cardModel) : cardModel.items.length;
+    const isScrollableWindow = canDragFlowResize && cardModel.items.length > windowLimit;
+    const activeSizeSpec = isFlowMode ? this.plugin.getFlowWindowSizeSpec(winKey) : "md";
 
     // 네이티브 탐색기 본문 (빈 공간 우클릭 시 해당 카드 폴더의 네이티브 생성 메뉴 표시)
     const listEl = cardEl.createDiv({ cls: "fb-card-body nav-files-container" });
@@ -3185,42 +3202,43 @@ export class FolderBoardView extends ItemView {
 
     if (cardModel.items.length === 0) {
       listEl.createDiv({ cls: "fb-empty-card", text: i18n.emptyCard() });
-      return listEl;
+    } else {
+      const startIdx = isScrollableWindow ? this.getFlowWindowOffset(cardModel) : 0;
+      const endIdx = isScrollableWindow ? Math.min(cardModel.items.length, startIdx + windowLimit) : cardModel.items.length;
+      this.renderCardRows(listEl, cardModel, cardIdx, isCarrying, startIdx, endIdx);
+      listEl.dataset.winStart = String(startIdx);
+      listEl.dataset.winEnd = String(endIdx);
     }
 
-    const startIdx = isScrollableWindow ? this.getFlowWindowOffset(cardModel) : 0;
-    const endIdx = isScrollableWindow ? Math.min(cardModel.items.length, startIdx + windowLimit) : cardModel.items.length;
-    this.renderCardRows(listEl, cardModel, cardIdx, isCarrying, startIdx, endIdx);
-    listEl.dataset.winStart = String(startIdx);
-    listEl.dataset.winEnd = String(endIdx);
-
-    // [ID 6.5.48] Flow 하단 투명 호버 존 -> 평소 선 없이 깨끗하게 유지, 호버 시 소·중·대 선택 + 상하·다단 드래그 지원
-    if (isResizableFlowCard) {
+    // [ID 6.5.48 / 6.5.91] Flow 하단 투명 호버 존 -> 평소 선 없이 깨끗하게 유지, 호버 시 소·중·대·∞ 상시 선택 (+ 5개 이상 시 드래그 조절)
+    if (isFlowMode) {
       const footer = cardEl.createDiv({
-        cls: "fb-flow-scroll-footer" + (isScrollableWindow ? "" : " is-unscrolled"),
-        attr: { "aria-label": i18n.flowFooterAria() }
+        cls:
+          "fb-flow-scroll-footer" +
+          (isScrollableWindow ? "" : " is-unscrolled") +
+          (canDragFlowResize ? "" : " is-preset-only"),
+        attr: { "aria-label": canDragFlowResize ? i18n.flowFooterAria() : i18n.flowFooterPresetOnlyAria() }
       });
 
       const sizeBar = footer.createDiv({ cls: "fb-flow-size-bar" });
-      // [ID 6.5.53] 호버 선택바 좌측 상하 드래그 손잡이(↕) -> 드래그 리사이징 가능성을 직관적으로 안내
-      const dragHandle = sizeBar.createSpan({
-        cls: "fb-flow-drag-handle",
-        attr: { "aria-label": i18n.flowDragHandleAria() }
-      });
-      setIcon(dragHandle, "chevrons-up-down");
-      sizeBar.createSpan({ cls: "fb-flow-size-sep" });
+      if (canDragFlowResize) {
+        // [ID 6.5.53] 호버 선택바 좌측 상하 드래그 손잡이(↕) -> 드래그 리사이징 가능성을 직관적으로 안내
+        const dragHandle = sizeBar.createSpan({
+          cls: "fb-flow-drag-handle",
+          attr: { "aria-label": i18n.flowDragHandleAria() }
+        });
+        setIcon(dragHandle, "chevrons-up-down");
+        sizeBar.createSpan({ cls: "fb-flow-size-sep" });
+      }
 
       const maxOneColForPresets = this.getFlowMaxOneColumnItems(cardModel);
       const maxInfLimit = Math.max(maxOneColForPresets * FLOW_MAX_DRAG_COLS, FLOW_MAX_DRAG_ROWS);
       const sizePresets: Array<{ spec: "sm" | "md" | "lg" | "inf"; label: string; aria: string }> = [
         { spec: "sm", label: i18n.flowPresetSm(), aria: i18n.flowPresetSmAria(FLOW_SIZE_SM) },
-        { spec: "md", label: i18n.flowPresetMd(), aria: i18n.flowPresetMdAria(FLOW_WINDOW_SIZE) }
+        { spec: "md", label: i18n.flowPresetMd(), aria: i18n.flowPresetMdAria(FLOW_WINDOW_SIZE) },
+        { spec: "lg", label: i18n.flowPresetLg(), aria: i18n.flowPresetLgAria() },
+        { spec: "inf", label: i18n.flowPresetInf(), aria: i18n.flowPresetInfAria(maxInfLimit) }
       ];
-      if (cardModel.items.length > FLOW_WINDOW_SIZE) {
-        sizePresets.push({ spec: "lg", label: i18n.flowPresetLg(), aria: i18n.flowPresetLgAria() });
-      }
-      // [ID 6.5.79] 항목이 15개 이하일 때도 미리 ∞(무한)를 지정해 두면 추후 파일 추가 시 자동 확장되도록 항상 노출함
-      sizePresets.push({ spec: "inf", label: i18n.flowPresetInf(), aria: i18n.flowPresetInfAria(maxInfLimit) });
 
       let suppressNextClick = false;
       for (const preset of sizePresets) {
@@ -3246,94 +3264,96 @@ export class FolderBoardView extends ItemView {
         });
       }
 
-      const dragBadge = footer.createSpan({ cls: "fb-flow-drag-badge" });
+      if (canDragFlowResize) {
+        const dragBadge = footer.createSpan({ cls: "fb-flow-drag-badge" });
 
-      footer.addEventListener("pointerdown", (e: PointerEvent) => {
-        if (e.button !== 0) return;
-        e.stopPropagation();
+        footer.addEventListener("pointerdown", (e: PointerEvent) => {
+          if (e.button !== 0) return;
+          e.stopPropagation();
 
-        // [ID 6.5.55] 하단 드래그 최대 200행 자유 확장 지원 (상하 드래그 + 우측/좌측 다단 드래그 동시 대응)
-        // -> 화면 하단에 닿아도 우측으로 끌면 여러 열에 걸쳐 최대 200행까지 매끄럽게 확장됨.
-        const startX = e.clientX;
-        const startY = e.clientY;
-        const startRows = Math.min(cardModel.items.length, this.getFlowWindowLimit(cardModel));
-        const rowH = this.measureFlowRowHeight();
-        const maxOneCol = this.getFlowMaxOneColumnItems(cardModel);
-        const maxDragLimit = Math.max(maxOneCol * FLOW_MAX_DRAG_COLS, FLOW_MAX_DRAG_ROWS);
-        const maxRows = Math.min(cardModel.items.length, maxDragLimit);
-        const minRows = Math.min(2, cardModel.items.length);
-        const colPitch = this.clampFlowColWidth(this.plugin.settings.flowColumnWidth) + FLOW_COL_GAP;
+          // [ID 6.5.55] 하단 드래그 최대 200행 자유 확장 지원 (상하 드래그 + 우측/좌측 다단 드래그 동시 대응)
+          // -> 화면 하단에 닿아도 우측으로 끌면 여러 열에 걸쳐 최대 200행까지 매끄럽게 확장됨.
+          const startX = e.clientX;
+          const startY = e.clientY;
+          const startRows = Math.min(cardModel.items.length, this.getFlowWindowLimit(cardModel));
+          const rowH = this.measureFlowRowHeight();
+          const maxOneCol = this.getFlowMaxOneColumnItems(cardModel);
+          const maxDragLimit = Math.max(maxOneCol * FLOW_MAX_DRAG_COLS, FLOW_MAX_DRAG_ROWS);
+          const maxRows = Math.min(cardModel.items.length, maxDragLimit);
+          const minRows = Math.min(2, cardModel.items.length);
+          const colPitch = this.clampFlowColWidth(this.plugin.settings.flowColumnWidth) + FLOW_COL_GAP;
 
-        let isDragging = false;
-        let latestRows = startRows;
+          let isDragging = false;
+          let latestRows = startRows;
 
-        const onMove = (ev: PointerEvent) => {
-          const dx = ev.clientX - startX;
-          const dy = ev.clientY - startY;
-          if (!isDragging && Math.hypot(dx, dy) >= 4) {
-            isDragging = true;
-            footer.addClass("is-resizing");
-            document.body.addClass("fb-cursor-ns-resize");
-          }
-          if (!isDragging) return;
+          const onMove = (ev: PointerEvent) => {
+            const dx = ev.clientX - startX;
+            const dy = ev.clientY - startY;
+            if (!isDragging && Math.hypot(dx, dy) >= 4) {
+              isDragging = true;
+              footer.addClass("is-resizing");
+              document.body.addClass("fb-cursor-ns-resize");
+            }
+            if (!isDragging) return;
 
-          const effectiveDx = Math.abs(dx) < 28 ? 0 : dx > 0 ? dx - 28 : dx + 28;
-          const deltaRows = Math.round(dy / rowH + (effectiveDx / colPitch) * maxOneCol);
-          const nextRows = Math.max(minRows, Math.min(maxRows, startRows + deltaRows));
+            const effectiveDx = Math.abs(dx) < 28 ? 0 : dx > 0 ? dx - 28 : dx + 28;
+            const deltaRows = Math.round(dy / rowH + (effectiveDx / colPitch) * maxOneCol);
+            const nextRows = Math.max(minRows, Math.min(maxRows, startRows + deltaRows));
 
-          if (nextRows >= maxDragLimit && cardModel.items.length > maxDragLimit) {
-            dragBadge.setText(i18n.flowDragRowsMaxLimit(nextRows));
-          } else if (nextRows > maxOneCol) {
-            const cols = Math.ceil(nextRows / maxOneCol);
-            dragBadge.setText(i18n.flowDragRowsCols(nextRows, cols));
-          } else {
-            dragBadge.setText(i18n.flowDragRows(nextRows));
-          }
+            if (nextRows >= maxDragLimit && cardModel.items.length > maxDragLimit) {
+              dragBadge.setText(i18n.flowDragRowsMaxLimit(nextRows));
+            } else if (nextRows > maxOneCol) {
+              const cols = Math.ceil(nextRows / maxOneCol);
+              dragBadge.setText(i18n.flowDragRowsCols(nextRows, cols));
+            } else {
+              dragBadge.setText(i18n.flowDragRows(nextRows));
+            }
 
-          if (nextRows !== latestRows) {
-            latestRows = nextRows;
-            this.plugin.settings.flowWindowSizes[winKey] = nextRows;
-            this.updateFlowWindowDOM(cardIdx);
-          }
-        };
+            if (nextRows !== latestRows) {
+              latestRows = nextRows;
+              this.plugin.settings.flowWindowSizes[winKey] = nextRows;
+              this.updateFlowWindowDOM(cardIdx);
+            }
+          };
 
-        const onUp = () => {
-          window.removeEventListener("pointermove", onMove);
-          window.removeEventListener("pointerup", onUp);
-          window.removeEventListener("pointercancel", onUp);
+          const onUp = () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
 
-          if (!isDragging) return;
+            if (!isDragging) return;
 
-          suppressNextClick = true;
-          window.setTimeout(() => {
-            suppressNextClick = false;
-          }, 0);
+            suppressNextClick = true;
+            window.setTimeout(() => {
+              suppressNextClick = false;
+            }, 0);
 
-          footer.removeClass("is-resizing");
-          document.body.removeClass("fb-cursor-ns-resize");
+            footer.removeClass("is-resizing");
+            document.body.removeClass("fb-cursor-ns-resize");
 
-          let finalSpec: FlowWindowSizeSpec = latestRows;
-          if (latestRows === FLOW_SIZE_SM) {
-            finalSpec = "sm";
-          } else if (
-            latestRows === FLOW_WINDOW_SIZE ||
-            (latestRows === cardModel.items.length && cardModel.items.length <= FLOW_WINDOW_SIZE)
-          ) {
-            finalSpec = "md";
-          } else if (latestRows === maxOneCol && cardModel.items.length > FLOW_WINDOW_SIZE) {
-            finalSpec = "lg";
-          } else if (latestRows >= maxDragLimit && cardModel.items.length >= maxDragLimit) {
-            finalSpec = "inf";
-          }
+            let finalSpec: FlowWindowSizeSpec = latestRows;
+            if (latestRows === FLOW_SIZE_SM) {
+              finalSpec = "sm";
+            } else if (
+              latestRows === FLOW_WINDOW_SIZE ||
+              (latestRows === cardModel.items.length && cardModel.items.length <= FLOW_WINDOW_SIZE)
+            ) {
+              finalSpec = "md";
+            } else if (latestRows === maxOneCol && cardModel.items.length > FLOW_WINDOW_SIZE) {
+              finalSpec = "lg";
+            } else if (latestRows >= maxDragLimit && cardModel.items.length >= maxDragLimit) {
+              finalSpec = "inf";
+            }
 
-          void this.plugin.setFlowWindowSizeSpec(winKey, finalSpec);
-          this.patchCardInPlace(cardIdx);
-        };
+            void this.plugin.setFlowWindowSizeSpec(winKey, finalSpec);
+            this.patchCardInPlace(cardIdx);
+          };
 
-        window.addEventListener("pointermove", onMove);
-        window.addEventListener("pointerup", onUp);
-        window.addEventListener("pointercancel", onUp);
-      });
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", onUp);
+          window.addEventListener("pointercancel", onUp);
+        });
+      }
     }
 
     return listEl;
@@ -5129,6 +5149,171 @@ export class FolderBoardView extends ItemView {
     menu.showAtPosition({ x: Math.round(rect.left), y: Math.round(rect.bottom + 4) });
   }
 
+  // [ID 6.5.90] 현재 화면 카드 크기 일괄 적용 드롭다운 메뉴 (Flow · Vertical · Horizontal 모드 자동 적응)
+  // -> 실수로 전체 볼트를 덮어쓰지 않도록 현재 화면 카드에만 적용하며, 직전 스냅샷을 undoStack에 저장해 Cmd+Z 복원을 지원함.
+  private openBatchCardSizeMenu(anchorEl: HTMLElement): void {
+    const menu = new Menu();
+    const mode = this.plugin.settings.gridCols;
+    const cards = this.renderedCards;
+    const hasCards = cards.length > 0;
+
+    if (mode === "flow") {
+      const flowOptions: Array<{
+        spec: "sm" | "md" | "lg" | "inf";
+        title: string;
+        shortLabel: string;
+        icon: string;
+      }> = [
+        {
+          spec: "sm",
+          title: i18n.flowPresetSmAria(FLOW_SIZE_SM),
+          shortLabel: i18n.flowPresetSm(),
+          icon: this.pickAvailableIcon(["minimize-2", "chevrons-down-up"])
+        },
+        {
+          spec: "md",
+          title: i18n.flowPresetMdAria(FLOW_WINDOW_SIZE),
+          shortLabel: i18n.flowPresetMd(),
+          icon: this.pickAvailableIcon(["equal", "minus", "list"])
+        },
+        {
+          spec: "lg",
+          title: i18n.flowPresetLgAria(),
+          shortLabel: i18n.flowPresetLg(),
+          icon: this.pickAvailableIcon(["maximize-2", "chevrons-up-down"])
+        },
+        {
+          spec: "inf",
+          title: i18n.batchFlowSizeInf(),
+          shortLabel: i18n.flowPresetInf(),
+          icon: this.pickAvailableIcon(["infinity", "unfold-vertical", "expand", "maximize"])
+        }
+      ];
+
+      for (const opt of flowOptions) {
+        const isAllMatch =
+          hasCards &&
+          cards.every((c) => {
+            const spec = this.plugin.getFlowWindowSizeSpec(this.getFlowWindowKey(c));
+            return (
+              spec === opt.spec ||
+              (typeof spec === "number" &&
+                ((opt.spec === "sm" && spec === FLOW_SIZE_SM) || (opt.spec === "md" && spec === FLOW_WINDOW_SIZE)))
+            );
+          });
+        menu.addItem((item) =>
+          item
+            .setTitle(opt.title)
+            .setIcon(opt.icon)
+            .setChecked(isAllMatch)
+            .setDisabled(!hasCards)
+            .onClick(() => {
+              void this.applyBatchFlowCardSize(opt.spec, opt.shortLabel);
+            })
+        );
+      }
+    } else {
+      const gridMode: "vertical" | "horizontal" = mode;
+      const allowedUnits = this.getAllowedCardRowUnits(this.getCardGridAvailHeight());
+      const allAutoDefault =
+        hasCards && cards.every((c) => this.plugin.getCardRowUnits(gridMode, this.getCardOrderKey(c)) === null);
+
+      for (const units of allowedUnits) {
+        const label = this.formatCardRowUnitsLabel(units);
+        const isAllMatch =
+          hasCards && cards.every((c) => this.plugin.getCardRowUnits(gridMode, this.getCardOrderKey(c)) === units);
+        const icon =
+          units <= 4
+            ? this.pickAvailableIcon(["minimize-2", "chevrons-down-up"])
+            : units <= 6
+              ? this.pickAvailableIcon(["equal", "minus", "rows-2"])
+              : this.pickAvailableIcon(["maximize-2", "chevrons-up-down"]);
+        menu.addItem((item) =>
+          item
+            .setTitle(label)
+            .setIcon(icon)
+            .setChecked(isAllMatch)
+            .setDisabled(!hasCards)
+            .onClick(() => {
+              void this.applyBatchGridCardSize(gridMode, units, label);
+            })
+        );
+      }
+
+      menu.addSeparator();
+      menu.addItem((item) =>
+        item
+          .setTitle(i18n.batchGridSizeAuto())
+          .setIcon("rotate-ccw")
+          .setChecked(allAutoDefault)
+          .setDisabled(!hasCards)
+          .onClick(() => {
+            void this.applyBatchGridCardSize(gridMode, null, i18n.batchGridSizeAutoShort());
+          })
+      );
+    }
+
+    const rect = anchorEl.getBoundingClientRect();
+    menu.showAtPosition({ x: Math.round(rect.left), y: Math.round(rect.bottom + 4) });
+  }
+
+  private async applyBatchFlowCardSize(spec: "sm" | "md" | "lg" | "inf", label: string): Promise<void> {
+    const cards = this.renderedCards;
+    if (cards.length === 0) return;
+
+    const changedUndoEntries: Array<{ key: string; prevSpec: FlowWindowSizeSpec | undefined }> = [];
+    const batchUpdates: Array<{ key: string; spec: FlowWindowSizeSpec }> = [];
+    for (const card of cards) {
+      const key = this.getFlowWindowKey(card);
+      const effectiveCur = this.plugin.getFlowWindowSizeSpec(key);
+      if (effectiveCur !== spec) {
+        changedUndoEntries.push({ key, prevSpec: this.plugin.settings.flowWindowSizes[key] });
+      }
+      batchUpdates.push({ key, spec });
+    }
+
+    if (changedUndoEntries.length > 0) {
+      this.pushUndoEntry({ kind: "flow-size", entries: changedUndoEntries });
+      await this.plugin.setFlowWindowSizeSpecsBatch(batchUpdates);
+      if (this.plugin.settings.gridCols === "flow") {
+        this.renderGrid(this.renderedCards);
+        this.syncFocusAndSelectionDOM();
+        this.scrollFocusedIntoView();
+      }
+    }
+    new Notice(i18n.batchCardSizeApplied(label, cards.length));
+  }
+
+  private async applyBatchGridCardSize(
+    gridMode: "vertical" | "horizontal",
+    units: number | null,
+    label: string
+  ): Promise<void> {
+    const cards = this.renderedCards;
+    if (cards.length === 0) return;
+
+    const changedUndoEntries: Array<{ key: string; prevUnits: number | null }> = [];
+    const batchUpdates: Array<{ key: string; units: number | null }> = [];
+    for (const card of cards) {
+      const key = this.getCardOrderKey(card);
+      const prevUnits = this.plugin.getCardRowUnits(gridMode, key);
+      if (prevUnits !== units) {
+        changedUndoEntries.push({ key, prevUnits });
+      }
+      batchUpdates.push({ key, units });
+    }
+
+    if (changedUndoEntries.length > 0) {
+      this.pushUndoEntry({ kind: "grid-size", mode: gridMode, entries: changedUndoEntries });
+      await this.plugin.setCardRowUnitsBatch(gridMode, batchUpdates);
+      if (this.plugin.settings.gridCols === gridMode) {
+        this.syncCardRowSpansInPlace();
+        this.scheduleFlowColResizersSync();
+      }
+    }
+    new Notice(i18n.batchCardSizeApplied(label, cards.length));
+  }
+
   private async applyOneShotFolderSort(
     criterion: "name-asc" | "name-desc" | "count-desc" | "mtime-desc"
   ): Promise<void> {
@@ -5447,10 +5632,35 @@ export class FolderBoardView extends ItemView {
     }
   }
 
-  // [ID 6.5.82] 통합 실행 취소 (Cmd/Ctrl+Z) -> 파일 이동과 형광펜·굵게 스타일 변경을 시간 역순으로 복원
+  // [ID 6.5.82 / 6.5.90] 통합 실행 취소 (Cmd/Ctrl+Z) -> 파일 이동 · 형광펜/굵게 스타일 · 카드 크기 일괄 변경을 시간 역순으로 복원
   private async undoLastMove(): Promise<void> {
     const entry = this.undoStack.pop();
     if (!entry) return;
+
+    if (entry.kind === "flow-size") {
+      await this.plugin.setFlowWindowSizeSpecsBatch(
+        entry.entries.map((it) => ({ key: it.key, spec: it.prevSpec }))
+      );
+      if (this.plugin.settings.gridCols === "flow") {
+        this.renderGrid(this.renderedCards);
+        this.syncFocusAndSelectionDOM();
+      }
+      new Notice(i18n.undidCardSize(entry.entries.length));
+      return;
+    }
+
+    if (entry.kind === "grid-size") {
+      await this.plugin.setCardRowUnitsBatch(
+        entry.mode,
+        entry.entries.map((it) => ({ key: it.key, units: it.prevUnits }))
+      );
+      if (this.plugin.settings.gridCols === entry.mode) {
+        this.syncCardRowSpansInPlace();
+        this.scheduleFlowColResizersSync();
+      }
+      new Notice(i18n.undidCardSize(entry.entries.length));
+      return;
+    }
 
     if (entry.kind === "style") {
       await this.plugin.restoreItemStyles(

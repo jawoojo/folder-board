@@ -132,4 +132,22 @@ export interface StyleUndoEntry {
   }>;
 }
 
-export type BoardUndoEntry = MoveUndoEntry | StyleUndoEntry;
+// [ID 6.1.12] 카드 크기 일괄 적용 실행 취소(Cmd+Z) 스냅샷 타입 (Flow / Vertical·Horizontal 공용)
+export interface FlowSizeUndoEntry {
+  kind: "flow-size";
+  entries: Array<{
+    key: string;
+    prevSpec: FlowWindowSizeSpec | undefined;
+  }>;
+}
+
+export interface GridSizeUndoEntry {
+  kind: "grid-size";
+  mode: "vertical" | "horizontal";
+  entries: Array<{
+    key: string;
+    prevUnits: number | null;
+  }>;
+}
+
+export type BoardUndoEntry = MoveUndoEntry | StyleUndoEntry | FlowSizeUndoEntry | GridSizeUndoEntry;
