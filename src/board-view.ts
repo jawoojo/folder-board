@@ -6794,7 +6794,8 @@ export class FolderBoardView extends ItemView {
       return;
     }
 
-    // [ID 6.5.63 / 6.5.85] 순수 Space일 때만 동작 -> ⌘+Space·Ctrl+⌘+Space(이모지)·Option/Shift+Space 가로채기 방지
+    // [ID 6.5.63 / 6.5.85 / 6.5.94] 순수 Space: 파일 빠른 편집 열기·닫기 토글 (macOS Quick Look 감각) / 폴더 접기·펼치기
+    // -> ⌘+Space·Ctrl+⌘+Space(이모지)·Option/Shift+Space 가로채기 방지.
     if (!meta && !e.shiftKey && !e.altKey && e.code === "Space") {
       e.preventDefault();
       e.stopPropagation();
@@ -6818,14 +6819,14 @@ export class FolderBoardView extends ItemView {
         } else if (this.quickLookPath !== item.path) {
           void this.updateQuickLook(file);
         } else {
-          this.focusQuickEditLeaf();
+          this.closeQuickEditLeaf(true);
         }
         this.updateToolbarStates();
       }
       return;
     }
 
-    // Enter / Shift+Enter
+    // [ID 6.5.94] Enter / Shift+Enter -> 빠른 편집이 열려 있을 때 순수 Enter는 우측 편집기 커서 진입, 닫혀 있을 땐 전체 화면 열기
     if (e.key === "Enter") {
       if (e.altKey || (meta && e.shiftKey)) return;
       e.preventDefault();
@@ -6843,7 +6844,15 @@ export class FolderBoardView extends ItemView {
         this.enterInlineSubfolderLevel(item.path);
       } else if (item?.type === "file") {
         const file = getFileByPath(this.app, item.path);
-        if (file) void this.openFile(file, meta);
+        if (!meta && this.quickLookOpen && this.isQuickEditLeafAlive()) {
+          if (this.quickLookPath !== item.path && file) {
+            void this.updateQuickLook(file, false).then(() => this.focusQuickEditLeaf());
+          } else {
+            this.focusQuickEditLeaf();
+          }
+        } else if (file) {
+          void this.openFile(file, meta);
+        }
       } else if (card && !card.isRootCard && !card.isRecentCard) {
         this.navigateToFolder(card.folderPath);
       }

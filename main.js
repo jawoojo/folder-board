@@ -725,7 +725,10 @@ function getShortcutGroups() {
           desc: tr("\uD604\uC7AC \uCE74\uB4DC \uB0B4 15\uAC1C\uC529 \uBE60\uB978 \uC774\uB3D9 (Mac: Fn+\u2191/\u2193)", "Jump 15 items up/down in current card (Mac: Fn+\u2191/\u2193)")
         },
         { keys: ["1 ~ 9"], desc: tr("N\uBC88\uC9F8 \uCE74\uB4DC\uB85C \uC989\uC2DC \uC810\uD504", "Jump to Nth card") },
-        { keys: ["Enter"], desc: tr("\uB178\uD2B8 \uC5F4\uAE30 / \uD3F4\uB354 \uC548\uC73C\uB85C \uC9C4\uC785", "Open note / enter folder") },
+        {
+          keys: ["Enter"],
+          desc: tr("\uB178\uD2B8 \uC5F4\uAE30 (\uBE60\uB978 \uD3B8\uC9D1 \uC5F4\uB9BC \uC2DC \uD3B8\uC9D1 \uC9C4\uC785) / \uD3F4\uB354 \uC548\uC73C\uB85C \uC9C4\uC785", "Open note (or focus Quick Edit when open) / enter folder")
+        },
         { keys: ["\u2318/Ctrl", "Enter"], desc: tr("\uC0C8 \uD0ED\uC5D0\uC11C \uB178\uD2B8 \uC5F4\uAE30", "Open note in new tab") },
         { keys: ["Backspace"], desc: tr("\uC0C1\uC704 \uD3F4\uB354\uB85C \uC774\uB3D9", "Go to parent folder") },
         { keys: ["\u2318/Ctrl", "F"], desc: tr("\uBCF4\uB4DC \uB0B4 \uAC80\uC0C9 (\uB610\uB294 /)", "Search in board (or /)") },
@@ -745,7 +748,7 @@ function getShortcutGroups() {
       items: [
         {
           keys: ["Space"],
-          desc: tr("\uD30C\uC77C: 1\uD68C \uBBF8\uB9AC\uBCF4\uAE30 \xB7 2\uD68C \uD3B8\uC9D1 \uC9C4\uC785 / \uD3F4\uB354: \uC811\uAE30\xB7\uD3BC\uCE58\uAE30", "File: 1st preview \xB7 2nd edit / Folder: fold toggle")
+          desc: tr("\uD30C\uC77C: \uBE60\uB978 \uD3B8\uC9D1 \uC5F4\uAE30\xB7\uB2EB\uAE30 \uD1A0\uAE00 / \uD3F4\uB354: \uC811\uAE30\xB7\uD3BC\uCE58\uAE30", "File: toggle Quick Edit preview / Folder: fold toggle")
         },
         { keys: ["["], desc: tr("\uD3EC\uCEE4\uC2A4 \uD3F4\uB354 \uD558\uC704 \uC811\uAE30 (\uC9C1\uC18D\uC5D0\uC11C\uB294 \uC804\uCCB4 \uC811\uAE30)", "Collapse subfolders (or collapse all from Direct)") },
         { keys: ["]"], desc: tr("\uD3EC\uCEE4\uC2A4 \uD3F4\uB354 \uD558\uC704 \uD3BC\uCE58\uAE30 (\uC9C1\uC18D\uC5D0\uC11C\uB294 \uC804\uCCB4 \uD3BC\uCE58\uAE30)", "Expand subfolders (or expand all from Direct)") },
@@ -7124,7 +7127,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         } else if (this.quickLookPath !== item.path) {
           void this.updateQuickLook(file);
         } else {
-          this.focusQuickEditLeaf();
+          this.closeQuickEditLeaf(true);
         }
         this.updateToolbarStates();
       }
@@ -7147,7 +7150,15 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         this.enterInlineSubfolderLevel(item.path);
       } else if (item?.type === "file") {
         const file = getFileByPath(this.app, item.path);
-        if (file) void this.openFile(file, meta);
+        if (!meta && this.quickLookOpen && this.isQuickEditLeafAlive()) {
+          if (this.quickLookPath !== item.path && file) {
+            void this.updateQuickLook(file, false).then(() => this.focusQuickEditLeaf());
+          } else {
+            this.focusQuickEditLeaf();
+          }
+        } else if (file) {
+          void this.openFile(file, meta);
+        }
       } else if (card && !card.isRootCard && !card.isRecentCard) {
         this.navigateToFolder(card.folderPath);
       }

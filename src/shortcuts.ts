@@ -27,7 +27,10 @@ export function getShortcutGroups(): ShortcutGroup[] {
           desc: tr("현재 카드 내 15개씩 빠른 이동 (Mac: Fn+↑/↓)", "Jump 15 items up/down in current card (Mac: Fn+↑/↓)")
         },
         { keys: ["1 ~ 9"], desc: tr("N번째 카드로 즉시 점프", "Jump to Nth card") },
-        { keys: ["Enter"], desc: tr("노트 열기 / 폴더 안으로 진입", "Open note / enter folder") },
+        {
+          keys: ["Enter"],
+          desc: tr("노트 열기 (빠른 편집 열림 시 편집 진입) / 폴더 안으로 진입", "Open note (or focus Quick Edit when open) / enter folder")
+        },
         { keys: ["⌘/Ctrl", "Enter"], desc: tr("새 탭에서 노트 열기", "Open note in new tab") },
         { keys: ["Backspace"], desc: tr("상위 폴더로 이동", "Go to parent folder") },
         { keys: ["⌘/Ctrl", "F"], desc: tr("보드 내 검색 (또는 /)", "Search in board (or /)") },
@@ -47,7 +50,7 @@ export function getShortcutGroups(): ShortcutGroup[] {
       items: [
         {
           keys: ["Space"],
-          desc: tr("파일: 1회 미리보기 · 2회 편집 진입 / 폴더: 접기·펼치기", "File: 1st preview · 2nd edit / Folder: fold toggle")
+          desc: tr("파일: 빠른 편집 열기·닫기 토글 / 폴더: 접기·펼치기", "File: toggle Quick Edit preview / Folder: fold toggle")
         },
         { keys: ["["], desc: tr("포커스 폴더 하위 접기 (직속에서는 전체 접기)", "Collapse subfolders (or collapse all from Direct)") },
         { keys: ["]"], desc: tr("포커스 폴더 하위 펼치기 (직속에서는 전체 펼치기)", "Expand subfolders (or expand all from Direct)") },

@@ -30,7 +30,7 @@ Every vault is different—so Folder Board lets you arrange **folder order, card
 
 ## Edit Right Beside Your Folders
 
-Hit `Space` on any note to open a real Obsidian split editor right next to your dashboard—full Live Preview and all your editor plugins work natively. Expand to full screen whenever you want to write longer (keeping your exact cursor position), or tap `Esc` to return cleanly without tab clutter.
+Hit `Space` on any note to toggle a real Obsidian split editor right next to your dashboard—full Live Preview and all your editor plugins work natively. Press `Enter` to start editing right there, `Esc` to return to the board, or close Quick Edit (`Space` / `Esc`) and press `Enter` whenever you want full-screen writing.
 
 ![Folder Board — Native Quick Edit split pane](https://raw.githubusercontent.com/jawoojo/folder-board/main/assets/quick-edit.png)
 

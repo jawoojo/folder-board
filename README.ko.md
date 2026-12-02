@@ -30,7 +30,7 @@
 
 ## 흐름 끊김 없는 빠른 편집
 
-노트에서 `Space`만 누르면 보드 바로 옆에 옵시디언 진짜 편집기가 열립니다. 라이브 프리뷰와 기존 플러그인이 그대로 동작하고, 길게 쓰고 싶을 땐 커서 위치 그대로 전체 화면으로 확장하거나 `Esc`로 깔끔하게 보드로 돌아올 수 있습니다.
+노트에서 `Space`를 누르면 보드 바로 옆에 옵시디언 진짜 편집기가 열리고, 다시 `Space`를 누르면 깔끔하게 닫힙니다. 미리보기 상태에서 `Enter`를 누르면 바로 편집을 시작할 수 있고, `Esc`로 보드로 돌아오거나 창을 닫은 뒤 `Enter`로 전체 화면 편집으로 전환할 수 있습니다.
 
 ![Folder Board — Space 우측 분할 빠른 편집](https://raw.githubusercontent.com/jawoojo/folder-board/main/assets/quick-edit.png)
 
