@@ -505,10 +505,20 @@ export class FolderBoardView extends ItemView {
     this.renderCarryPill();
   }
 
+  // [ID 6.5.97] 텍스트 입력창 및 마크다운 편집기(.cm-editor / contenteditable) 키보드 포커스 가드
+  // -> 포커스 전환 타이밍이 엇갈리더라도 편집기 내부에서 누른 Ctrl/⌘+C·V·Z·A·B·F 등이 보드로 새지 않도록 100% 양보함.
+  private isEditorContentFocused(): boolean {
+    const active = document.activeElement;
+    if (!active?.instanceOf(HTMLElement)) return false;
+    return active.isContentEditable || Boolean(active.closest('[contenteditable="true"], .cm-editor'));
+  }
+
   private isInputFocused(): boolean {
-    return Boolean(
-      document.activeElement?.instanceOf(HTMLElement) &&
-        document.activeElement.closest("input, textarea, select")
+    const active = document.activeElement;
+    if (!active?.instanceOf(HTMLElement)) return false;
+    return (
+      active.isContentEditable ||
+      Boolean(active.closest('input, textarea, select, [contenteditable="true"], .cm-editor'))
     );
   }
 
@@ -531,8 +541,9 @@ export class FolderBoardView extends ItemView {
       }
     };
 
-    // Cmd/Ctrl + F: 보드 검색창 포커스
+    // Cmd/Ctrl + F: 보드 검색창 포커스 (마크다운 편집기 본문에 키보드 커서가 있을 때는 노트 내 찾기에 양보)
     registerMod(["f", "ㄹ"], (evt) => {
+      if (this.isEditorContentFocused()) return true;
       this.handledKeyEvents.add(evt);
       evt.preventDefault();
       evt.stopImmediatePropagation();
@@ -6610,16 +6621,20 @@ export class FolderBoardView extends ItemView {
     const meta = isPrimaryMod(e);
     const code = e.code;
 
-    // [ID 6.5.31] Cmd/Ctrl + F: 입력창 포커스 여부 및 한글 IME와 무관하게 보드 검색창 포커스
+    // [ID 6.5.31 / 6.5.97] Cmd/Ctrl + F: 보드 내에서는 검색창 포커스, 마크다운 편집기 본문 커서 시 노트 내 찾기에 양보
     if (meta && !e.shiftKey && !e.altKey && code === "KeyF") {
+      if (this.isEditorContentFocused()) return;
       e.preventDefault();
       e.stopPropagation();
       this.focusSearchBox();
       return;
     }
 
-    if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select")) {
-      if (!meta && !e.shiftKey && !e.altKey && e.key === "Escape") {
+    if (
+      e.target instanceof HTMLElement &&
+      (e.target.isContentEditable || e.target.closest('input, textarea, select, [contenteditable="true"], .cm-editor'))
+    ) {
+      if (e.target.closest("input, textarea, select") && !meta && !e.shiftKey && !e.altKey && e.key === "Escape") {
         e.target.blur();
         this.shellEl?.focus();
       }

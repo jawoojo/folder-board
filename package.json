@@ -1,6 +1,6 @@
 {
   "name": "folder-board",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Browse and organize your vault in a keyboard-first 2D folder dashboard with multi-column flow, drag-split grid cards, instant quick edit, and drag-and-drop organizing.",
   "main": "main.js",
   "scripts": {

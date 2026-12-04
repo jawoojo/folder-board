@@ -1917,10 +1917,17 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     this.renderSelectionBar();
     this.renderCarryPill();
   }
+  // [ID 6.5.97] 텍스트 입력창 및 마크다운 편집기(.cm-editor / contenteditable) 키보드 포커스 가드
+  // -> 포커스 전환 타이밍이 엇갈리더라도 편집기 내부에서 누른 Ctrl/⌘+C·V·Z·A·B·F 등이 보드로 새지 않도록 100% 양보함.
+  isEditorContentFocused() {
+    const active = document.activeElement;
+    if (!active?.instanceOf(HTMLElement)) return false;
+    return active.isContentEditable || Boolean(active.closest('[contenteditable="true"], .cm-editor'));
+  }
   isInputFocused() {
-    return Boolean(
-      document.activeElement?.instanceOf(HTMLElement) && document.activeElement.closest("input, textarea, select")
-    );
+    const active = document.activeElement;
+    if (!active?.instanceOf(HTMLElement)) return false;
+    return active.isContentEditable || Boolean(active.closest('input, textarea, select, [contenteditable="true"], .cm-editor'));
   }
   hasSelectedText() {
     const sel = window.getSelection();
@@ -1937,6 +1944,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       }
     };
     registerMod(["f", "\u3139"], (evt) => {
+      if (this.isEditorContentFocused()) return true;
       this.handledKeyEvents.add(evt);
       evt.preventDefault();
       evt.stopImmediatePropagation();
@@ -6971,13 +6979,14 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     const meta = isPrimaryMod(e);
     const code = e.code;
     if (meta && !e.shiftKey && !e.altKey && code === "KeyF") {
+      if (this.isEditorContentFocused()) return;
       e.preventDefault();
       e.stopPropagation();
       this.focusSearchBox();
       return;
     }
-    if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select")) {
-      if (!meta && !e.shiftKey && !e.altKey && e.key === "Escape") {
+    if (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.closest('input, textarea, select, [contenteditable="true"], .cm-editor'))) {
+      if (e.target.closest("input, textarea, select") && !meta && !e.shiftKey && !e.altKey && e.key === "Escape") {
         e.target.blur();
         this.shellEl?.focus();
       }
