@@ -923,7 +923,7 @@ var FolderBoardSettingTab = class extends import_obsidian5.PluginSettingTab {
       })
     );
     new import_obsidian5.Setting(containerEl).setName(i18n.settingLayoutName()).setDesc(i18n.settingLayoutDesc()).addDropdown(
-      (dd) => dd.addOption("flow", i18n.settingLayoutFlow()).addOption("vertical", i18n.settingLayoutVertical()).addOption("horizontal", i18n.settingLayoutHorizontal()).setValue(this.plugin.settings.gridCols).onChange(async (value) => {
+      (dd) => dd.addOption("flow", i18n.settingLayoutFlow()).addOption("horizontal", i18n.settingLayoutHorizontal()).addOption("vertical", i18n.settingLayoutVertical()).setValue(this.plugin.settings.gridCols).onChange(async (value) => {
         this.plugin.settings.gridCols = value;
         await this.plugin.saveSettings();
         this.plugin.refreshOpenViews();
@@ -1944,7 +1944,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     const registerMod = (keys, handler) => {
       for (const key of keys) {
         scope.register(["Mod"], key, (evt) => {
-          if (hasForeignMod(evt)) return true;
+          if (hasForeignMod(evt) || !this.isViewActive(evt)) return true;
           return handler(evt);
         });
       }
@@ -2020,7 +2020,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     });
     for (const key of ["h", "\u3157"]) {
       scope.register(["Mod", "Shift"], key, (evt) => {
-        if (hasForeignMod(evt) || this.isInputFocused() || this.handledKeyEvents.has(evt)) return true;
+        if (hasForeignMod(evt) || !this.isViewActive(evt) || this.isInputFocused() || this.handledKeyEvents.has(evt)) {
+          return true;
+        }
         if (this.highlightPaletteEl || this.getStyleTargetPaths().length > 0) {
           this.handledKeyEvents.add(evt);
           evt.preventDefault();
@@ -2033,7 +2035,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     }
     for (const dirKey of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]) {
       scope.register(["Mod"], dirKey, (evt) => {
-        if (hasForeignMod(evt) || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
+        if (hasForeignMod(evt) || !this.isViewActive(evt) || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
           return true;
         }
         if (this.renderedCards.length === 0) return true;
@@ -2046,7 +2048,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     }
     for (const dirKey of ["ArrowUp", "ArrowDown"]) {
       scope.register(["Mod", "Shift"], dirKey, (evt) => {
-        if (hasForeignMod(evt) || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
+        if (hasForeignMod(evt) || !this.isViewActive(evt) || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
           return true;
         }
         if (this.renderedCards.length === 0) return true;
@@ -2065,7 +2067,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     };
     for (const dirKey of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]) {
       scope.register(["Alt"], dirKey, (evt) => {
-        if (hasForeignMod(evt) || isPrimaryMod(evt) || evt.shiftKey || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
+        if (hasForeignMod(evt) || !this.isViewActive(evt) || isPrimaryMod(evt) || evt.shiftKey || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
           return true;
         }
         if (this.renderedCards.length === 0) return true;
@@ -2077,7 +2079,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       });
     }
     scope.register([], "F2", (evt) => {
-      if (hasForeignMod(evt) || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
+      if (hasForeignMod(evt) || !this.isViewActive(evt) || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
         return true;
       }
       this.handledKeyEvents.add(evt);
@@ -2087,7 +2089,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       return false;
     });
     const handleDeleteScope = (evt) => {
-      if (hasForeignMod(evt) || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
+      if (hasForeignMod(evt) || !this.isViewActive(evt) || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
         return true;
       }
       this.handledKeyEvents.add(evt);
@@ -2099,7 +2101,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     scope.register(["Mod"], "Backspace", handleDeleteScope);
     scope.register([], "Delete", handleDeleteScope);
     scope.register(["Mod"], "Enter", (evt) => {
-      if (hasForeignMod(evt) || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
+      if (hasForeignMod(evt) || !this.isViewActive(evt) || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
         return true;
       }
       const { item } = this.findFocusedCardAndIndex();
@@ -2117,8 +2119,13 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     });
     this.viewScope = scope;
   }
+  isModalOrOverlayOpen() {
+    return Boolean(
+      document.querySelector(".modal-container, .modal, .prompt, .menu, .suggestion-container")
+    );
+  }
   syncScopeState() {
-    const shouldBeActive = !this.isSubModalOpen && !this.isInlineRenaming && !document.querySelector(".modal-container") && this.app.workspace.getActiveViewOfType(_FolderBoardView) === this;
+    const shouldBeActive = !this.isSubModalOpen && !this.isInlineRenaming && !this.isModalOrOverlayOpen() && this.app.workspace.getActiveViewOfType(_FolderBoardView) === this;
     if (shouldBeActive && !this.scopeActive && this.viewScope) {
       this.app.keymap.pushScope(this.viewScope);
       this.scopeActive = true;
@@ -2290,8 +2297,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     const colGroup = controls.createDiv({ cls: "fb-segmented" });
     const layoutOptions = [
       { value: "flow", label: "", aria: i18n.layoutFlowAria(), icon: "list-tree" },
-      { value: "vertical", label: "", aria: i18n.layoutVerticalAria(), icon: "layout-grid" },
-      { value: "horizontal", label: "", aria: i18n.layoutHorizontalAria(), icon: "columns" }
+      { value: "horizontal", label: "", aria: i18n.layoutHorizontalAria(), icon: "columns" },
+      { value: "vertical", label: "", aria: i18n.layoutVerticalAria(), icon: "layout-grid" }
     ];
     this.layoutBtns = layoutOptions.map((opt) => {
       const btn = colGroup.createEl("button", {
@@ -2391,12 +2398,13 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     this.canvasEl.addEventListener(
       "scroll",
       () => {
-        if (!this.canvasEl.hasClass("is-horizontal-scroll")) return;
-        this.canvasEl.addClass("is-hscrolling");
+        const scrollCls = this.canvasEl.hasClass("is-horizontal-scroll") ? "is-hscrolling" : "is-vscrolling";
+        this.canvasEl.addClass(scrollCls);
         if (this.hScrollFadeTimer !== null) window.clearTimeout(this.hScrollFadeTimer);
         this.hScrollFadeTimer = window.setTimeout(() => {
           this.hScrollFadeTimer = null;
           this.canvasEl?.removeClass("is-hscrolling");
+          this.canvasEl?.removeClass("is-vscrolling");
         }, 800);
       },
       { passive: true }
@@ -2436,6 +2444,21 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       "wheel",
       (e) => {
         const mode = this.plugin.settings.gridCols;
+        if (mode === "vertical") {
+          if (e.shiftKey) {
+            const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+            if (delta !== 0) {
+              this.canvasEl.scrollTop += delta;
+              e.preventDefault();
+            }
+            return;
+          }
+          if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 0) {
+            this.canvasEl.scrollTop += e.deltaX;
+            e.preventDefault();
+          }
+          return;
+        }
         if (mode !== "horizontal" && mode !== "flow") return;
         const snapMode = this.isQuickEditSnapActive();
         if (e.shiftKey) {
@@ -6759,9 +6782,22 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   // =========================================================
   // 키보드 2D 탐색 · Shift 다중 선택 · Option 들고 이동 · Cmd 점프 & X/V
   // =========================================================
-  isViewActive() {
+  // [ID 6.5.99] 설정창·모달·메뉴 열림 또는 보드 바깥 DOM 포커스 시 키보드 이벤트 누수 원천 차단
+  isEventTargetOutsideBoard(target) {
+    if (!this.containerEl) return true;
+    if (target instanceof Node && target !== document.body && target !== document.documentElement) {
+      if (!this.containerEl.contains(target)) return true;
+    }
+    const active = document.activeElement;
+    if (active?.instanceOf(Node) && active !== document.body && active !== document.documentElement) {
+      if (!this.containerEl.contains(active)) return true;
+    }
+    return false;
+  }
+  isViewActive(evt) {
     if (this.isSubModalOpen || this.isInlineRenaming) return false;
-    if (document.querySelector(".modal-container")) return false;
+    if (this.isModalOrOverlayOpen()) return false;
+    if (this.isEventTargetOutsideBoard(evt?.target ?? null)) return false;
     return this.app.workspace.getActiveViewOfType(_FolderBoardView) === this;
   }
   // [ID 6.5.24] Vertical · Horizontal · Flow 모드에서 동일 열의 바로 위·아래 카드/섹션 탐색
@@ -6981,7 +7017,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     if (e.defaultPrevented || performance.now() < this.suppressKeydownUntil) return;
     if (hasForeignMod(e)) return;
     if (this.highlightPaletteEl) return;
-    if (!this.isViewActive()) return;
+    if (!this.isViewActive(e)) return;
     const meta = isPrimaryMod(e);
     const code = e.code;
     if (meta && !e.shiftKey && !e.altKey && code === "KeyF") {

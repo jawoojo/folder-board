@@ -530,12 +530,11 @@ export class FolderBoardView extends ItemView {
   private setupViewScope(): void {
     const scope = new Scope(this.app.scope);
 
-    // [ID 6.5.34 / 6.5.85] OS 주 보조키(["Mod"] = macOS ⌘ / Windows·Linux Ctrl)만 등록 + 한글 IME 키 동시 대응
-    // -> macOS에서 불필요하게 Ctrl 조합까지 가로채 Ctrl+⌘+F(전체 화면) 등 시스템·타 앱 단축키를 방해하던 문제를 근본 차단함.
+    // [ID 6.5.34 / 6.5.85 / 6.5.99] OS 주 보조키(["Mod"] = macOS ⌘ / Windows·Linux Ctrl)만 등록 + 설정창/모달 포커스 누수 원천 차단
     const registerMod = (keys: string[], handler: (evt: KeyboardEvent) => boolean | void) => {
       for (const key of keys) {
         scope.register(["Mod"], key, (evt) => {
-          if (hasForeignMod(evt)) return true;
+          if (hasForeignMod(evt) || !this.isViewActive(evt)) return true;
           return handler(evt);
         });
       }
@@ -626,7 +625,9 @@ export class FolderBoardView extends ItemView {
 
     for (const key of ["h", "ㅗ"]) {
       scope.register(["Mod", "Shift"], key, (evt) => {
-        if (hasForeignMod(evt) || this.isInputFocused() || this.handledKeyEvents.has(evt)) return true;
+        if (hasForeignMod(evt) || !this.isViewActive(evt) || this.isInputFocused() || this.handledKeyEvents.has(evt)) {
+          return true;
+        }
         if (this.highlightPaletteEl || this.getStyleTargetPaths().length > 0) {
           this.handledKeyEvents.add(evt);
           evt.preventDefault();
@@ -642,7 +643,13 @@ export class FolderBoardView extends ItemView {
     // -> e.defaultPrevented 가드 도입 후 글로벌 키맵이 Mod+↑↓를 먼저 소비해 보드 점프가 막히던 문제를 해결함.
     for (const dirKey of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"] as const) {
       scope.register(["Mod"], dirKey, (evt) => {
-        if (hasForeignMod(evt) || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
+        if (
+          hasForeignMod(evt) ||
+          !this.isViewActive(evt) ||
+          this.isInputFocused() ||
+          this.highlightPaletteEl ||
+          this.handledKeyEvents.has(evt)
+        ) {
           return true;
         }
         if (this.renderedCards.length === 0) return true;
@@ -655,7 +662,13 @@ export class FolderBoardView extends ItemView {
     }
     for (const dirKey of ["ArrowUp", "ArrowDown"] as const) {
       scope.register(["Mod", "Shift"], dirKey, (evt) => {
-        if (hasForeignMod(evt) || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
+        if (
+          hasForeignMod(evt) ||
+          !this.isViewActive(evt) ||
+          this.isInputFocused() ||
+          this.highlightPaletteEl ||
+          this.handledKeyEvents.has(evt)
+        ) {
           return true;
         }
         if (this.renderedCards.length === 0) return true;
@@ -679,6 +692,7 @@ export class FolderBoardView extends ItemView {
       scope.register(["Alt"], dirKey, (evt) => {
         if (
           hasForeignMod(evt) ||
+          !this.isViewActive(evt) ||
           isPrimaryMod(evt) ||
           evt.shiftKey ||
           this.isInputFocused() ||
@@ -697,7 +711,13 @@ export class FolderBoardView extends ItemView {
     }
 
     scope.register([], "F2", (evt) => {
-      if (hasForeignMod(evt) || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
+      if (
+        hasForeignMod(evt) ||
+        !this.isViewActive(evt) ||
+        this.isInputFocused() ||
+        this.highlightPaletteEl ||
+        this.handledKeyEvents.has(evt)
+      ) {
         return true;
       }
       this.handledKeyEvents.add(evt);
@@ -708,7 +728,13 @@ export class FolderBoardView extends ItemView {
     });
 
     const handleDeleteScope = (evt: KeyboardEvent) => {
-      if (hasForeignMod(evt) || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
+      if (
+        hasForeignMod(evt) ||
+        !this.isViewActive(evt) ||
+        this.isInputFocused() ||
+        this.highlightPaletteEl ||
+        this.handledKeyEvents.has(evt)
+      ) {
         return true;
       }
       this.handledKeyEvents.add(evt);
@@ -721,7 +747,13 @@ export class FolderBoardView extends ItemView {
     scope.register([], "Delete", handleDeleteScope);
 
     scope.register(["Mod"], "Enter", (evt) => {
-      if (hasForeignMod(evt) || this.isInputFocused() || this.highlightPaletteEl || this.handledKeyEvents.has(evt)) {
+      if (
+        hasForeignMod(evt) ||
+        !this.isViewActive(evt) ||
+        this.isInputFocused() ||
+        this.highlightPaletteEl ||
+        this.handledKeyEvents.has(evt)
+      ) {
         return true;
       }
       const { item } = this.findFocusedCardAndIndex();
@@ -741,11 +773,17 @@ export class FolderBoardView extends ItemView {
     this.viewScope = scope;
   }
 
+  private isModalOrOverlayOpen(): boolean {
+    return Boolean(
+      document.querySelector(".modal-container, .modal, .prompt, .menu, .suggestion-container")
+    );
+  }
+
   private syncScopeState(): void {
     const shouldBeActive =
       !this.isSubModalOpen &&
       !this.isInlineRenaming &&
-      !document.querySelector(".modal-container") &&
+      !this.isModalOrOverlayOpen() &&
       this.app.workspace.getActiveViewOfType(FolderBoardView) === this;
 
     if (shouldBeActive && !this.scopeActive && this.viewScope) {
@@ -937,12 +975,12 @@ export class FolderBoardView extends ItemView {
       this.renderGridAndHeader();
     });
 
-    // [ID 6.5.12] 3대 레이아웃 세그먼트 (Flow 기본 최좌측 · Vertical 세로 스크롤 · Horizontal 가로 스크롤)
+    // [ID 6.5.12 / 6.5.99] 3대 레이아웃 세그먼트 (Flow 기본 → Horizontal 가로 → Vertical 세로 순서)
     const colGroup = controls.createDiv({ cls: "fb-segmented" });
     const layoutOptions: Array<{ value: LayoutColumns; label: string; aria: string; icon?: string }> = [
       { value: "flow", label: "", aria: i18n.layoutFlowAria(), icon: "list-tree" },
-      { value: "vertical", label: "", aria: i18n.layoutVerticalAria(), icon: "layout-grid" },
-      { value: "horizontal", label: "", aria: i18n.layoutHorizontalAria(), icon: "columns" }
+      { value: "horizontal", label: "", aria: i18n.layoutHorizontalAria(), icon: "columns" },
+      { value: "vertical", label: "", aria: i18n.layoutVerticalAria(), icon: "layout-grid" }
     ];
 
     this.layoutBtns = layoutOptions.map((opt) => {
@@ -1062,17 +1100,17 @@ export class FolderBoardView extends ItemView {
     this.colResizersEl = this.canvasEl.createDiv({ cls: "fb-col-resizers" });
     this.flowVertIndicatorEl = this.canvasEl.createDiv({ cls: "fb-flow-vscroll-indicator" });
 
-    // [ID 6.5.68] 가로 스크롤 중일 때만 상시 예약된 7px 초슬림 스크롤바 썸을 은은하게 표시
-    // -> 열 시작선 착지는 JS 지연 없이 네이티브 CSS Scroll Snap(x mandatory)이 120fps 물리 엔진으로 처리함.
+    // [ID 6.5.68 / 6.5.99] 스크롤 중일 때만 초슬림 스크롤바 썸을 은은하게 표시 (Flow/Horizontal 가로 + Vertical 세로 공용)
     this.canvasEl.addEventListener(
       "scroll",
       () => {
-        if (!this.canvasEl.hasClass("is-horizontal-scroll")) return;
-        this.canvasEl.addClass("is-hscrolling");
+        const scrollCls = this.canvasEl.hasClass("is-horizontal-scroll") ? "is-hscrolling" : "is-vscrolling";
+        this.canvasEl.addClass(scrollCls);
         if (this.hScrollFadeTimer !== null) window.clearTimeout(this.hScrollFadeTimer);
         this.hScrollFadeTimer = window.setTimeout(() => {
           this.hScrollFadeTimer = null;
           this.canvasEl?.removeClass("is-hscrolling");
+          this.canvasEl?.removeClass("is-vscrolling");
         }, 800);
       },
       { passive: true }
@@ -1115,13 +1153,28 @@ export class FolderBoardView extends ItemView {
     });
     this.resizeObserver.observe(this.canvasEl);
 
-    // [ID 6.5.93] Horizontal · Flow 모드 휠 처리
-    // -> 우측 빠른 편집(Space)이 열려 있을 때만 1열 단위 스텝 + CSS Scroll Snap을 활성화하고,
-    // -> 평소 전체 보드에서는 자유롭고 부드러운 가로 스크롤을 유지함 (Shift+휠은 카드 위에서도 항상 가로 이동).
+    // [ID 6.5.93 / 6.5.99] 3대 모드 휠 처리
+    // -> Vertical: 카드 위에서도 가로 휠(deltaX) 또는 Shift+휠로 전체 보드 위아래 스크롤 지원.
+    // -> Horizontal/Flow: 우측 빠른 편집(Space) 시 1열 단위 스텝 + CSS Scroll Snap, 평소엔 자유 가로 스크롤.
     this.canvasEl.addEventListener(
       "wheel",
       (e: WheelEvent) => {
         const mode = this.plugin.settings.gridCols;
+        if (mode === "vertical") {
+          if (e.shiftKey) {
+            const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+            if (delta !== 0) {
+              this.canvasEl.scrollTop += delta;
+              e.preventDefault();
+            }
+            return;
+          }
+          if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 0) {
+            this.canvasEl.scrollTop += e.deltaX;
+            e.preventDefault();
+          }
+          return;
+        }
         if (mode !== "horizontal" && mode !== "flow") return;
         const snapMode = this.isQuickEditSnapActive();
 
@@ -6327,9 +6380,23 @@ export class FolderBoardView extends ItemView {
   // =========================================================
   // 키보드 2D 탐색 · Shift 다중 선택 · Option 들고 이동 · Cmd 점프 & X/V
   // =========================================================
-  private isViewActive(): boolean {
+  // [ID 6.5.99] 설정창·모달·메뉴 열림 또는 보드 바깥 DOM 포커스 시 키보드 이벤트 누수 원천 차단
+  private isEventTargetOutsideBoard(target: EventTarget | null): boolean {
+    if (!this.containerEl) return true;
+    if (target instanceof Node && target !== document.body && target !== document.documentElement) {
+      if (!this.containerEl.contains(target)) return true;
+    }
+    const active = document.activeElement;
+    if (active?.instanceOf(Node) && active !== document.body && active !== document.documentElement) {
+      if (!this.containerEl.contains(active)) return true;
+    }
+    return false;
+  }
+
+  private isViewActive(evt?: KeyboardEvent): boolean {
     if (this.isSubModalOpen || this.isInlineRenaming) return false;
-    if (document.querySelector(".modal-container")) return false;
+    if (this.isModalOrOverlayOpen()) return false;
+    if (this.isEventTargetOutsideBoard(evt?.target ?? null)) return false;
     return this.app.workspace.getActiveViewOfType(FolderBoardView) === this;
   }
 
@@ -6617,7 +6684,7 @@ export class FolderBoardView extends ItemView {
     if (hasForeignMod(e)) return;
     // [ID 6.5.81] 형광펜 팔레트가 열려 있는 동안 보드 방향키·단축키가 이중 실행되지 않도록 즉시 차단
     if (this.highlightPaletteEl) return;
-    if (!this.isViewActive()) return;
+    if (!this.isViewActive(e)) return;
     const meta = isPrimaryMod(e);
     const code = e.code;
 

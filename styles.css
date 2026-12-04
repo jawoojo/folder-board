@@ -243,22 +243,63 @@
 .fb-canvas.is-horizontal-scroll.is-quick-edit-open.is-col-resizing {
   scroll-snap-type: none;
 }
-.fb-shell .fb-canvas.is-horizontal-scroll::-webkit-scrollbar {
-  height: 7px;
+/* [ID 6.7.2 / 6.7.29] Flow · Horizontal · Vertical 공용 슬림 호버 스크롤바 (클릭 영역 8px · 시각 두께 6px)
+   -> Obsidian app.css의 box-shadow: inset 및 --scrollbar-thumb-bg를 명시적으로 초기화해 평소 잔류 표시를 원천 차단함. */
+.fb-shell .fb-canvas {
+  --scrollbar-bg: transparent;
+  --scrollbar-thumb-bg: transparent;
+  --scrollbar-active-thumb-bg: transparent;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
 }
-.fb-shell .fb-canvas.is-horizontal-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-.fb-shell .fb-canvas.is-horizontal-scroll::-webkit-scrollbar-thumb {
+body .fb-shell .fb-canvas.is-horizontal-scroll::-webkit-scrollbar {
+  height: 8px;
   background-color: transparent;
+}
+body .fb-shell .fb-canvas.is-horizontal-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  box-shadow: none;
+}
+body .fb-shell .fb-canvas.is-horizontal-scroll::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  box-shadow: none;
   border-radius: 99px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
 }
-.fb-shell .fb-canvas.is-horizontal-scroll:hover::-webkit-scrollbar-thumb,
-.fb-shell .fb-canvas.is-horizontal-scroll.is-hscrolling::-webkit-scrollbar-thumb {
-  background-color: color-mix(in srgb, var(--text-normal) 22%, transparent);
+body .fb-shell .fb-canvas.is-horizontal-scroll:hover::-webkit-scrollbar-thumb,
+body .fb-shell .fb-canvas.is-horizontal-scroll.is-hscrolling::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--text-normal) 24%, transparent);
+  box-shadow: none;
 }
-.fb-shell .fb-canvas.is-horizontal-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: color-mix(in srgb, var(--text-normal) 40%, transparent);
+body .fb-shell .fb-canvas.is-horizontal-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--text-normal) 44%, transparent);
+  box-shadow: none;
+}
+
+body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar {
+  width: 8px;
+  background-color: transparent;
+}
+body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-track {
+  background: transparent;
+  box-shadow: none;
+}
+body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  box-shadow: none;
+  border-radius: 99px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+body .fb-shell .fb-canvas:not(.is-horizontal-scroll):hover::-webkit-scrollbar-thumb,
+body .fb-shell .fb-canvas:not(.is-horizontal-scroll).is-vscrolling::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--text-normal) 24%, transparent);
+  box-shadow: none;
+}
+body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--text-normal) 44%, transparent);
+  box-shadow: none;
 }
 
 .fb-grid {
@@ -898,6 +939,38 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
+}
+/* [ID 6.7.29] Vertical·Horizontal 카드 내부 세로 스크롤바도 평소 숨김 · 호버 시 슬림 표시 (클릭 8px · 시각 6px)
+   -> Obsidian app.css의 box-shadow: inset 및 --scrollbar-thumb-bg 변수를 제거해 비호버 시 완전히 숨김. */
+.fb-shell .fb-card-body.nav-files-container {
+  --scrollbar-bg: transparent;
+  --scrollbar-thumb-bg: transparent;
+  --scrollbar-active-thumb-bg: transparent;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+body .fb-shell .fb-card-body.nav-files-container::-webkit-scrollbar {
+  width: 8px;
+  background-color: transparent;
+}
+body .fb-shell .fb-card-body.nav-files-container::-webkit-scrollbar-track {
+  background: transparent;
+  box-shadow: none;
+}
+body .fb-shell .fb-card-body.nav-files-container::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  box-shadow: none;
+  border-radius: 99px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+body .fb-shell .fb-card:hover .fb-card-body.nav-files-container::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--text-normal) 22%, transparent);
+  box-shadow: none;
+}
+body .fb-shell .fb-card-body.nav-files-container::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--text-normal) 42%, transparent);
+  box-shadow: none;
 }
 
 .fb-row.tree-item-self {

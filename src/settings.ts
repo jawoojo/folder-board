@@ -123,8 +123,8 @@ export class FolderBoardSettingTab extends PluginSettingTab {
       .addDropdown((dd) =>
         dd
           .addOption("flow", i18n.settingLayoutFlow())
-          .addOption("vertical", i18n.settingLayoutVertical())
           .addOption("horizontal", i18n.settingLayoutHorizontal())
+          .addOption("vertical", i18n.settingLayoutVertical())
           .setValue(this.plugin.settings.gridCols)
           .onChange(async (value) => {
             this.plugin.settings.gridCols = value as LayoutColumns;
