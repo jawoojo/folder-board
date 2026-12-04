@@ -194,7 +194,7 @@ export const i18n = {
   selectedCount: (n: number) => tr(`${n}개 선택됨`, `${n} selected`),
 
   // Highlight & Bold
-  highlightAction: () => tr("형광펜", "Highlight"),
+  highlightAction: () => tr("형광펜 (=)", "Highlight (=)"),
   highlightClear: () => tr("형광펜 지우기", "Clear highlight"),
   highlightColorName: (color: HighlightColor) => {
     switch (color) {
@@ -215,8 +215,14 @@ export const i18n = {
     }
   },
   highlightPaletteHint: () => tr("1~7 색 선택 · = 최근 색 · 0 지우기", "1–7 pick · = last color · 0 clear"),
-  boldAction: () => tr("굵게", "Bold"),
-  boldRemove: () => tr("굵게 해제", "Remove bold"),
+  boldAction: () => {
+    const mod = Platform.isMacOS ? "⌘B" : "Ctrl+B";
+    return tr(`굵게 (${mod})`, `Bold (${mod})`);
+  },
+  boldRemove: () => {
+    const mod = Platform.isMacOS ? "⌘B" : "Ctrl+B";
+    return tr(`굵게 해제 (${mod})`, `Remove bold (${mod})`);
+  },
   pinAddMenu: () => tr("상단 고정 (P)", "Pin to top (P)"),
   pinRemoveMenu: () => tr("상단 고정 해제 (P)", "Unpin (P)"),
   unpinClickAria: () => tr("상단 고정됨 (클릭 또는 P로 해제)", "Pinned to top (click or press P to unpin)"),

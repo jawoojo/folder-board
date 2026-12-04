@@ -187,7 +187,7 @@ var i18n = {
   // Selection, Carry, Clipboard, Drag ghost
   selectedCount: (n) => tr(`${n}\uAC1C \uC120\uD0DD\uB428`, `${n} selected`),
   // Highlight & Bold
-  highlightAction: () => tr("\uD615\uAD11\uD39C", "Highlight"),
+  highlightAction: () => tr("\uD615\uAD11\uD39C (=)", "Highlight (=)"),
   highlightClear: () => tr("\uD615\uAD11\uD39C \uC9C0\uC6B0\uAE30", "Clear highlight"),
   highlightColorName: (color) => {
     switch (color) {
@@ -208,8 +208,14 @@ var i18n = {
     }
   },
   highlightPaletteHint: () => tr("1~7 \uC0C9 \uC120\uD0DD \xB7 = \uCD5C\uADFC \uC0C9 \xB7 0 \uC9C0\uC6B0\uAE30", "1\u20137 pick \xB7 = last color \xB7 0 clear"),
-  boldAction: () => tr("\uAD75\uAC8C", "Bold"),
-  boldRemove: () => tr("\uAD75\uAC8C \uD574\uC81C", "Remove bold"),
+  boldAction: () => {
+    const mod = import_obsidian.Platform.isMacOS ? "\u2318B" : "Ctrl+B";
+    return tr(`\uAD75\uAC8C (${mod})`, `Bold (${mod})`);
+  },
+  boldRemove: () => {
+    const mod = import_obsidian.Platform.isMacOS ? "\u2318B" : "Ctrl+B";
+    return tr(`\uAD75\uAC8C \uD574\uC81C (${mod})`, `Remove bold (${mod})`);
+  },
   pinAddMenu: () => tr("\uC0C1\uB2E8 \uACE0\uC815 (P)", "Pin to top (P)"),
   pinRemoveMenu: () => tr("\uC0C1\uB2E8 \uACE0\uC815 \uD574\uC81C (P)", "Unpin (P)"),
   unpinClickAria: () => tr("\uC0C1\uB2E8 \uACE0\uC815\uB428 (\uD074\uB9AD \uB610\uB294 P\uB85C \uD574\uC81C)", "Pinned to top (click or press P to unpin)"),
