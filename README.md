@@ -17,8 +17,8 @@ Every vault is different—so Folder Board lets you arrange **folder order, card
 
 - **Order folders freely** — No more `01_`, `02_` name prefixes just to sort folders. Drag any folder header (or use `Shift + ←/→`) to place your most important folders right where you want them.
 - **Drag left & right** between columns to set the exact width or column split (`1–6` cols).
-- **Drag up & down** on any card's bottom edge to control how much it shows—or pick `S / M / L / ∞` (auto-grow) in Flow mode.
-- **3 independent views (`Flow` · `Vertical` · `Horizontal`)** — each mode remembers your custom folder order, widths, and heights separately, keeping your dashboard neat and personal.
+- **Drag up & down** on any card's bottom edge to control how much it shows—pick `S / M / L / ∞` (auto-grow) even on small or empty folders, or batch-resize all cards at once (with `⌘/Ctrl+Z` undo).
+- **3 independent views (`Flow` · `Horizontal` · `Vertical`)** — each mode remembers your custom folder order, widths, and heights separately, keeping your dashboard neat and personal.
 
 | Drag column width & splits | Drag card height or pick `S / M / L / ∞` |
 | :---: | :---: |
@@ -30,7 +30,7 @@ Every vault is different—so Folder Board lets you arrange **folder order, card
 
 ## Edit Right Beside Your Folders
 
-Hit `Space` on any note to toggle a real Obsidian split editor right next to your dashboard—full Live Preview and all your editor plugins work natively. Press `Enter` to start editing right there, `Esc` to return to the board, or close Quick Edit (`Space` / `Esc`) and press `Enter` whenever you want full-screen writing.
+Hit `Space` on any note to toggle a real Obsidian split editor right next to your dashboard—full Live Preview and all your editor plugins work natively. Press `Enter` to start editing right there, `Esc` to return to the board, or close Quick Edit (`Space` / `Esc`) and press `Enter` whenever you want full-screen writing. Plain-text and code files (`.json`, `.txt`, `.yaml`, etc.) open right inside Obsidian, while unsupported binary files never accidentally launch external apps.
 
 ![Folder Board — Native Quick Edit split pane](https://raw.githubusercontent.com/jawoojo/folder-board/main/assets/quick-edit.png)
 
@@ -38,8 +38,8 @@ Hit `Space` on any note to toggle a real Obsidian split editor right next to you
 
 ## Built for Effortless Daily Flow
 
-- **Organize at keyboard speed** — Carry-move files across folders with arrow keys, drag-and-drop freely, or undo moves and style changes anytime.
-- **Spot key notes instantly** — Highlight file and folder names in 7 subtle pastel colors (including neutral gray) and bold important titles without touching your Markdown files.
+- **Organize at keyboard speed** — Carry-move files across folders with arrow keys, drag-and-drop freely, or undo moves, pins, styles, and batch resizes anytime.
+- **Keep key notes front and center** — Pin important files or subfolders to the top of any folder (drag pinned items to set their exact order), highlight names in 7 subtle pastel colors, and bold key titles—without touching your Markdown files.
 - **Use it as a calm sidebar replacement** — Auto-pin the board, auto-collapse the left sidebar while browsing, and jump back from any note in one click (closing temporary tabs cleanly while protecting pinned ones).
 - **Everything within reach** — Built-in access to Vault Switcher, Bookmarks, Settings, a customizable Startup Page, and an optional Recent Files card.
 - **Feels 100% native** — Mirrors your File Explorer icons and colors (including `material-icon-theme`) and blends naturally into Minimal, Baseline, Things, and light/dark themes.
