@@ -25,6 +25,7 @@ export default class FolderBoardPlugin extends Plugin {
   private expandedSet = new Set<string>();
   private collapsedFlowSet = new Set<string>();
   private boldSet = new Set<string>();
+  private pinnedOrderMap = new Map<string, number>();
   private openBoardCmd: Command | null = null;
   private openBoardHereCmd: Command | null = null;
   private closeReturnBoardCmd: Command | null = null;
@@ -1049,9 +1050,23 @@ export default class FolderBoardPlugin extends Plugin {
     const rawBold = Array.isArray(this.settings.boldItems)
       ? this.settings.boldItems.filter((p): p is string => typeof p === "string" && p.length > 0)
       : [];
+    const seenPinned = new Set<string>();
+    const sanitizedPinned: string[] = [];
+    if (Array.isArray(this.settings.pinnedItems)) {
+      for (const raw of this.settings.pinnedItems) {
+        if (typeof raw !== "string") continue;
+        const clean = raw.replace(/^\/+|\/+$/g, "");
+        if (clean && !seenPinned.has(clean)) {
+          seenPinned.add(clean);
+          sanitizedPinned.push(clean);
+        }
+      }
+    }
+    this.settings.pinnedItems = sanitizedPinned;
     this.expandedSet = new Set(this.settings.expandedFolders || []);
     this.collapsedFlowSet = new Set(this.settings.collapsedFlowSections || []);
     this.boldSet = new Set(rawBold);
+    this.rebuildPinnedIndex();
   }
 
   async saveSettings(): Promise<void> {
@@ -1181,6 +1196,29 @@ export default class FolderBoardPlugin extends Plugin {
       changed = true;
     }
 
+    const nextPinned: string[] = [];
+    const seenNextPinned = new Set<string>();
+    let pinnedChanged = false;
+    for (const k of this.settings.pinnedItems) {
+      let updated = k;
+      if (k === cleanOld) {
+        updated = cleanNew;
+        pinnedChanged = true;
+      } else if (k.startsWith(prefix)) {
+        updated = `${cleanNew}/${k.slice(prefix.length)}`;
+        pinnedChanged = true;
+      }
+      if (!seenNextPinned.has(updated)) {
+        seenNextPinned.add(updated);
+        nextPinned.push(updated);
+      }
+    }
+    if (pinnedChanged) {
+      this.settings.pinnedItems = nextPinned;
+      this.rebuildPinnedIndex();
+      changed = true;
+    }
+
     if (changed) {
       await this.saveSettings();
     }
@@ -1204,9 +1242,96 @@ export default class FolderBoardPlugin extends Plugin {
         changed = true;
       }
     }
+    const nextPinned = this.settings.pinnedItems.filter((k) => k !== clean && !k.startsWith(prefix));
+    if (nextPinned.length !== this.settings.pinnedItems.length) {
+      this.settings.pinnedItems = nextPinned;
+      this.rebuildPinnedIndex();
+      changed = true;
+    }
     if (changed) {
       await this.saveSettings();
     }
+  }
+
+  // [ID 6.6.24] 폴더 내 파일·하위폴더 상단 고정(Pin) 영속 관리 (고정 순서 유지 + 드래그 순서 변경 + Cmd+Z 복원)
+  private rebuildPinnedIndex(): void {
+    this.pinnedOrderMap.clear();
+    this.settings.pinnedItems.forEach((p, idx) => {
+      this.pinnedOrderMap.set(p, idx);
+    });
+  }
+
+  getPinnedItems(): string[] {
+    return this.settings.pinnedItems;
+  }
+
+  isItemPinned(path: string): boolean {
+    const clean = path.replace(/^\/+|\/+$/g, "");
+    return this.pinnedOrderMap.has(clean);
+  }
+
+  getItemPinOrder(path: string): number {
+    const clean = path.replace(/^\/+|\/+$/g, "");
+    return this.pinnedOrderMap.get(clean) ?? -1;
+  }
+
+  async toggleItemsPinned(paths: string[]): Promise<boolean> {
+    const cleaned = [...new Set(paths.map((p) => p.replace(/^\/+|\/+$/g, "")).filter(Boolean))];
+    if (cleaned.length === 0) return false;
+
+    const allPinned = cleaned.every((p) => this.pinnedOrderMap.has(p));
+    if (allPinned) {
+      const removeSet = new Set(cleaned);
+      this.settings.pinnedItems = this.settings.pinnedItems.filter((p) => !removeSet.has(p));
+    } else {
+      // 새로 고정된 항목은 고정한 순서대로 기존 핀 목록 뒤에 추가(1 → 2 → 3)
+      for (const p of cleaned) {
+        if (!this.pinnedOrderMap.has(p)) {
+          this.settings.pinnedItems.push(p);
+        }
+      }
+    }
+    this.rebuildPinnedIndex();
+    await this.saveSettings();
+    return !allPinned;
+  }
+
+  async reorderPinnedItem(srcPath: string, targetPath: string, position: "before" | "after"): Promise<boolean> {
+    const src = srcPath.replace(/^\/+|\/+$/g, "");
+    const target = targetPath.replace(/^\/+|\/+$/g, "");
+    if (!src || !target || src === target) return false;
+    if (!this.pinnedOrderMap.has(src) || !this.pinnedOrderMap.has(target)) return false;
+
+    const prev = [...this.settings.pinnedItems];
+    const withoutSrc = prev.filter((p) => p !== src);
+    const targetIdx = withoutSrc.indexOf(target);
+    if (targetIdx < 0) return false;
+
+    const insertIdx = position === "before" ? targetIdx : targetIdx + 1;
+    withoutSrc.splice(insertIdx, 0, src);
+
+    const same = withoutSrc.length === prev.length && withoutSrc.every((v, i) => v === prev[i]);
+    if (same) return false;
+
+    this.settings.pinnedItems = withoutSrc;
+    this.rebuildPinnedIndex();
+    await this.saveSettings();
+    return true;
+  }
+
+  async restorePinnedItems(prev: string[]): Promise<void> {
+    const seen = new Set<string>();
+    const next: string[] = [];
+    for (const raw of prev) {
+      const clean = raw.replace(/^\/+|\/+$/g, "");
+      if (clean && !seen.has(clean)) {
+        seen.add(clean);
+        next.push(clean);
+      }
+    }
+    this.settings.pinnedItems = next;
+    this.rebuildPinnedIndex();
+    await this.saveSettings();
   }
 
   isFolderExpanded(path: string): boolean {

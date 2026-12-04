@@ -62,12 +62,15 @@ export interface FolderBoardSettings {
   itemHighlights: Record<string, HighlightColor>;
   boldItems: string[];
   lastHighlightColor: HighlightColor;
+  // [ID 6.1.14] 폴더 내 상단 고정(Pin) 항목 경로 배열 (배열 순서 = 사용자 고정·드래그 순서)
+  pinnedItems: string[];
 }
 
 export const DEFAULT_SETTINGS: FolderBoardSettings = {
   languageMode: "auto",
   gridCols: "flow",
-  sortBy: "name",
+  // [ID 6.1.13] 신규 설치 첫인상 최적화 -> 최근 수정순 · 탭 자동 고정 · 좌측 패널 자동 접기를 기본 활성화함
+  sortBy: "mtime",
   openBehavior: "same-tab",
   verticalEdgeBehavior: "adaptive",
   expandedFolders: [],
@@ -81,7 +84,7 @@ export const DEFAULT_SETTINGS: FolderBoardSettings = {
   horizontalCols: 3,
   cardRowUnitsByMode: { vertical: {}, horizontal: {} },
   autoPinTab: true,
-  autoCollapseLeftSidebar: false,
+  autoCollapseLeftSidebar: true,
   showReturnButtonInNoteHeader: true,
   showHeaderUtilityButtons: true,
   startupPageMode: "none",
@@ -91,7 +94,8 @@ export const DEFAULT_SETTINGS: FolderBoardSettings = {
   recentFilesCount: 15,
   itemHighlights: {},
   boldItems: [],
-  lastHighlightColor: "gray"
+  lastHighlightColor: "gray",
+  pinnedItems: []
 };
 
 export interface CardTreeItem {
@@ -150,4 +154,9 @@ export interface GridSizeUndoEntry {
   }>;
 }
 
-export type BoardUndoEntry = MoveUndoEntry | StyleUndoEntry | FlowSizeUndoEntry | GridSizeUndoEntry;
+export interface PinUndoEntry {
+  kind: "pin";
+  prevPinnedItems: string[];
+}
+
+export type BoardUndoEntry = MoveUndoEntry | StyleUndoEntry | FlowSizeUndoEntry | GridSizeUndoEntry | PinUndoEntry;

@@ -78,7 +78,9 @@ interface WorkspaceSplitNodeLike {
   dimension?: number;
   setDimension?: (dim: number) => void;
   containerEl?: HTMLElement;
+  children?: WorkspaceSplitNodeLike[];
   parent?: {
+    children?: WorkspaceSplitNodeLike[];
     recomputeChildrenDimensions?: () => void;
   };
 }
@@ -87,6 +89,13 @@ interface FolderBoardViewState {
   folderPath?: string;
   focusedCardIndex?: number;
   focusedItemKey?: string | null;
+  quickEditLeafId?: string | null;
+}
+
+// [ID 6.5.95] 옵시디언 워크스페이스 Leaf 영속 ID 추출 (재시작 후 기존 우측 편집창 재연결용)
+function getWorkspaceLeafId(leaf: WorkspaceLeaf | null | undefined): string | null {
+  const id = (leaf as unknown as { id?: unknown } | null | undefined)?.id;
+  return typeof id === "string" && id.length > 0 ? id : null;
 }
 
 // [ID 6.5.9] 옵시디언 루트 경로("/") 정규화
@@ -109,6 +118,12 @@ function hasForeignMod(e: KeyboardEvent): boolean {
 function normalizeFolderStr(path: string | null | undefined): string {
   if (!path || path === "/") return "";
   return path.replace(/^\/+|\/+$/g, "");
+}
+
+function getParentFolderPath(path: string): string {
+  const clean = normalizeFolderStr(path);
+  const slashIdx = clean.lastIndexOf("/");
+  return slashIdx >= 0 ? clean.slice(0, slashIdx) : "";
 }
 
 // [ID 6.5.79] 일반 파일 키("file:...")와 최근 파일 카드 가상 키("recent:...")에서 실제 볼트 경로 추출
@@ -137,9 +152,10 @@ export class FolderBoardView extends ItemView {
   private undoStack: BoardUndoEntry[] = [];
   private quickLookOpen = false;
   private quickLookPath: string | null = null;
-  // [ID 6.5.43] Space 네이티브 우측 분할 편집기(WorkspaceLeaf 1개 재사용) + 분할 비율 영속화
-  // -> 진짜 옵시디언 MarkdownView 1개만 재사용해 토글 플러그인·라이브 프리뷰를 100% 지원하면서 메모리 부담을 일반 탭 1개 수준으로 제한함.
+  // [ID 6.5.43 / 6.5.95] Space 네이티브 우측 분할 편집기(WorkspaceLeaf 1개 재사용) + 재시작 시 기존 편집창 자동 재연결
+  // -> 진짜 옵시디언 MarkdownView 1개만 재사용해 토글 플러그인·라이브 프리뷰를 100% 지원하고, leaf id로 재시작 후에도 기존 분할창을 그대로 이어받음.
   private quickEditLeaf: WorkspaceLeaf | null = null;
+  private pendingQuickEditLeafId: string | null = null;
   private splitSaveTimer: number | null = null;
   private splitApplyLockUntil = 0;
   private renderedCards: BoardCardModel[] = [];
@@ -158,6 +174,9 @@ export class FolderBoardView extends ItemView {
   private draggingCardPath: string | null = null;
   private reorderTargetEl: HTMLElement | null = null;
   private reorderPosition: "before" | "after" = "before";
+  // [ID 6.5.96] 같은 폴더 내 핀 고정 항목끼리 드래그 순서 변경 하이라이트 상태
+  private pinReorderTargetEl: HTMLElement | null = null;
+  private pinReorderPosition: "before" | "after" = "before";
   private currentDropEl: HTMLElement | null = null;
   private isDragging = false;
   private isSubModalOpen = false;
@@ -265,10 +284,15 @@ export class FolderBoardView extends ItemView {
   }
 
   getState(): Record<string, unknown> {
+    const activeQuickId =
+      this.quickLookOpen && this.isQuickEditLeafAlive()
+        ? getWorkspaceLeafId(this.quickEditLeaf)
+        : this.pendingQuickEditLeafId;
     return {
       folderPath: this.currentFolderPath,
       focusedCardIndex: this.focusedCardIndex,
-      focusedItemKey: this.focusedItemKey
+      focusedItemKey: this.focusedItemKey,
+      ...(activeQuickId ? { quickEditLeafId: activeQuickId } : {})
     };
   }
 
@@ -282,9 +306,15 @@ export class FolderBoardView extends ItemView {
     if (state?.focusedItemKey !== undefined) {
       this.focusedItemKey = state.focusedItemKey;
     }
+    if (typeof state?.quickEditLeafId === "string" && state.quickEditLeafId.length > 0) {
+      this.pendingQuickEditLeafId = state.quickEditLeafId;
+    } else if (state && "quickEditLeafId" in state) {
+      this.pendingQuickEditLeafId = null;
+    }
     await super.setState(state, result);
     if (this.shellEl) {
       this.renderAll();
+      this.tryReattachSavedQuickEditLeaf();
       this.scrollFocusedIntoView();
       window.requestAnimationFrame(() => this.shellEl?.focus());
     }
@@ -755,9 +785,13 @@ export class FolderBoardView extends ItemView {
     this.syncPinButtonState();
 
     this.syncScopeState();
-    // 리로드 직후 이미 활성 탭인 경우 active-leaf-change가 안 뜰 수 있으므로 layoutReady 시점에도 한 번 더 동기화
-    this.app.workspace.onLayoutReady(() => this.syncScopeState());
+    // 리로드 직후 이미 활성 탭인 경우 active-leaf-change가 안 뜰 수 있으므로 layoutReady 시점에도 동기화 + 저장된 우측 편집창 재연결
+    this.app.workspace.onLayoutReady(() => {
+      this.syncScopeState();
+      this.tryReattachSavedQuickEditLeaf();
+    });
     window.requestAnimationFrame(() => {
+      this.tryReattachSavedQuickEditLeaf();
       this.shellEl?.focus();
       this.syncScopeState();
     });
@@ -770,7 +804,7 @@ export class FolderBoardView extends ItemView {
 
   async onClose(): Promise<void> {
     this.closeHighlightPalette(false);
-    this.closeQuickEditLeaf(false);
+    this.closeQuickEditLeaf(false, false);
     if (this.scopeActive && this.viewScope) {
       this.app.keymap.popScope(this.viewScope);
       this.scopeActive = false;
@@ -1204,10 +1238,15 @@ export class FolderBoardView extends ItemView {
     this.vaultRefs.push(
       this.app.workspace.on("layout-change", () => {
         this.syncPinButtonState();
+        if (!this.quickEditLeaf && this.pendingQuickEditLeafId) {
+          this.tryReattachSavedQuickEditLeaf();
+        }
         if (this.quickLookOpen && !this.isQuickEditLeafAlive()) {
           this.quickLookOpen = false;
           this.quickLookPath = null;
+          this.pendingQuickEditLeafId = null;
           this.updateToolbarStates();
+          this.app.workspace.requestSaveLayout();
         } else if (this.quickLookOpen) {
           this.scheduleCaptureSplitRatio();
         }
@@ -1299,6 +1338,7 @@ export class FolderBoardView extends ItemView {
     return count;
   }
 
+  // [ID 6.5.96] 폴더 내 핀 고정(파일·하위폴더) 최상단 배치 + 사용자 지정 고정/드래그 순서 유지
   private collectCardTreeItems(
     folder: TFolder,
     depth: number,
@@ -1308,34 +1348,32 @@ export class FolderBoardView extends ItemView {
     const q = this.searchQuery.trim().toLowerCase();
     const { folders, files } = this.getSortedChildren(folder);
 
-    if (includeSubfolders) {
-      for (const sub of folders) {
-        const subPath = normalizeFolderRef(sub);
-        const expanded = q ? true : this.plugin.isFolderExpanded(subPath);
-        const childOut: CardTreeItem[] = [];
-        if (expanded) {
-          this.collectCardTreeItems(sub, depth + 1, childOut, true);
-        }
-        const nameMatch = !q || sub.name.toLowerCase().includes(q);
-        if (!q || nameMatch || childOut.length > 0) {
-          out.push({
-            type: "folder",
-            key: `folder:${subPath}`,
-            path: subPath,
-            name: sub.name,
-            depth,
-            expanded,
-            childCount: this.countFilesRecursive(sub)
-          });
-          if (expanded) out.push(...childOut);
-        }
+    const emitFolder = (sub: TFolder) => {
+      const subPath = normalizeFolderRef(sub);
+      const expanded = q ? true : this.plugin.isFolderExpanded(subPath);
+      const childOut: CardTreeItem[] = [];
+      if (expanded) {
+        this.collectCardTreeItems(sub, depth + 1, childOut, true);
       }
-    }
+      const nameMatch = !q || sub.name.toLowerCase().includes(q);
+      if (!q || nameMatch || childOut.length > 0) {
+        out.push({
+          type: "folder",
+          key: `folder:${subPath}`,
+          path: subPath,
+          name: sub.name,
+          depth,
+          expanded,
+          childCount: this.countFilesRecursive(sub)
+        });
+        if (expanded) out.push(...childOut);
+      }
+    };
 
-    for (const file of files) {
+    const emitFile = (file: TFile) => {
       const displayName = file.extension === "md" ? file.basename : file.name;
       if (q && !displayName.toLowerCase().includes(q) && !file.path.toLowerCase().includes(q)) {
-        continue;
+        return;
       }
       out.push({
         type: "file",
@@ -1345,7 +1383,40 @@ export class FolderBoardView extends ItemView {
         depth,
         mtime: file.stat.mtime
       });
+    };
+
+    type PinnedCandidate =
+      | { kind: "folder"; folder: TFolder; order: number }
+      | { kind: "file"; file: TFile; order: number };
+
+    const pinnedEntries: PinnedCandidate[] = [];
+    const unpinnedFolders: TFolder[] = [];
+    const unpinnedFiles: TFile[] = [];
+
+    if (includeSubfolders) {
+      for (const sub of folders) {
+        const order = this.plugin.getItemPinOrder(normalizeFolderRef(sub));
+        if (order >= 0) pinnedEntries.push({ kind: "folder", folder: sub, order });
+        else unpinnedFolders.push(sub);
+      }
     }
+
+    for (const file of files) {
+      const order = this.plugin.getItemPinOrder(file.path);
+      if (order >= 0) pinnedEntries.push({ kind: "file", file, order });
+      else unpinnedFiles.push(file);
+    }
+
+    if (pinnedEntries.length > 1) {
+      pinnedEntries.sort((a, b) => a.order - b.order);
+    }
+
+    for (const entry of pinnedEntries) {
+      if (entry.kind === "folder") emitFolder(entry.folder);
+      else emitFile(entry.file);
+    }
+    for (const sub of unpinnedFolders) emitFolder(sub);
+    for (const file of unpinnedFiles) emitFile(file);
   }
 
   // [ID 6.5.79] 볼트 전체 최근 수정 파일 Top-K 단일 패스 수집 (가상 키 "recent:..." 부여로 원래 폴더 카드와 포커스 충돌 차단)
@@ -1901,7 +1972,7 @@ export class FolderBoardView extends ItemView {
     }
   }
 
-  private openContextMenu(e: MouseEvent, target: TAbstractFile): void {
+  private openContextMenu(e: MouseEvent, target: TAbstractFile, allowPin = false): void {
     e.preventDefault();
     e.stopPropagation();
     openNativeFileMenu(this.app, e, target, {
@@ -1910,7 +1981,7 @@ export class FolderBoardView extends ItemView {
       onRequestRename: (file) => this.promptRename(file),
       onRequestCreateNote: (folderPath) => this.promptCreateNote(folderPath),
       onRequestCreateFolder: (folderPath) => this.promptCreateFolder(folderPath),
-      onPopulateCustomItems: (menu) => this.populateStyleContextMenu(menu, target)
+      onPopulateCustomItems: (menu) => this.populateStyleContextMenu(menu, target, allowPin)
     });
   }
 
@@ -2204,11 +2275,51 @@ export class FolderBoardView extends ItemView {
     };
   }
 
-  private populateStyleContextMenu(menu: Menu, target: TAbstractFile): void {
+  // [ID 6.5.96] 폴더 내 항목 상단 고정(Pin) 토글 대상 수집 및 Cmd+Z 연동 실행
+  private getPinTargetPaths(): string[] {
+    const curCard = this.renderedCards[this.focusedCardIndex];
+    if (curCard?.isRecentCard) return [];
+    if (this.selectedPaths.size > 0) {
+      return [...this.selectedPaths];
+    }
+    if (this.focusedItemKey === CARD_HEADER_KEY) return [];
+    if (this.focusedItemKey?.startsWith("folder:")) {
+      return [this.focusedItemKey.slice(7)];
+    }
+    const filePath = extractFilePathFromKey(this.focusedItemKey);
+    return filePath ? [filePath] : [];
+  }
+
+  private async togglePinForTargets(explicitPaths?: string[]): Promise<void> {
+    const targets = explicitPaths ?? this.getPinTargetPaths();
+    if (targets.length === 0) return;
+
+    const prevPinnedItems = [...this.plugin.getPinnedItems()];
+    await this.plugin.toggleItemsPinned(targets);
+    this.pushUndoEntry({ kind: "pin", prevPinnedItems });
+    this.renderAll();
+    this.scrollFocusedIntoView();
+  }
+
+  private populateStyleContextMenu(menu: Menu, target: TAbstractFile, allowPin = false): void {
     const targets =
       this.selectedPaths.size > 0 && this.selectedPaths.has(target.path)
         ? [...this.selectedPaths]
         : [target.path];
+
+    if (allowPin && !(target instanceof TFolder && target.isRoot())) {
+      const allPinned = targets.every((p) => this.plugin.isItemPinned(p));
+      menu.addItem((item) =>
+        item
+          .setTitle(allPinned ? i18n.pinRemoveMenu() : i18n.pinAddMenu())
+          .setIcon("pin")
+          .setChecked(allPinned)
+          .setSection("folder-board-style")
+          .onClick(() => {
+            void this.togglePinForTargets(targets);
+          })
+      );
+    }
 
     const firstColor = this.plugin.getItemHighlight(targets[0]);
     const commonColor =
@@ -3455,6 +3566,7 @@ export class FolderBoardView extends ItemView {
 
       if (item.type === "folder") {
         const isSelected = this.selectedPaths.has(item.path);
+        const isPinned = !cardModel.isRecentCard && this.plugin.isItemPinned(item.path);
         const isCarryFolder =
           isCarrying && cardIdx === this.carryCardIndex && this.carryTargetFolderPath === item.path;
         const row = listEl.createDiv({
@@ -3463,6 +3575,7 @@ export class FolderBoardView extends ItemView {
             (isSelected ? " is-selected" : "") +
             (isFocused ? " is-focused" : "") +
             (isCut ? " is-cut" : "") +
+            (isPinned ? " is-pinned" : "") +
             (isCarryFolder ? " is-carry-target" : ""),
           attr: {
             "data-path": item.path,
@@ -3470,6 +3583,7 @@ export class FolderBoardView extends ItemView {
             "data-drop-folder": item.path,
             "data-item-key": item.key,
             "data-card-index": String(cardIdx),
+            ...(isPinned ? { "data-pinned": "true" } : {}),
             draggable: "true"
           }
         });
@@ -3485,6 +3599,18 @@ export class FolderBoardView extends ItemView {
         const fLabel = fTitle.createSpan({ cls: "fb-name-label", text: item.name });
         this.applyItemTextStyle(fLabel, item.path);
         applyNativeDecoration(this.app, item.path, fIcon, fTitle, "folder", Boolean(item.expanded));
+
+        if (isPinned) {
+          const pinBtn = row.createEl("button", {
+            cls: "clickable-icon fb-row-pin-btn",
+            attr: { type: "button", "aria-label": i18n.unpinClickAria() }
+          });
+          setIcon(pinBtn, "pin");
+          pinBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            void this.togglePinForTargets([item.path]);
+          });
+        }
 
         if (item.childCount !== undefined) {
           row.createSpan({ cls: "fb-row-count", text: String(item.childCount) });
@@ -3538,22 +3664,25 @@ export class FolderBoardView extends ItemView {
 
         row.addEventListener("contextmenu", (e) => {
           const folder = getFolderByPath(this.app, item.path);
-          if (folder) this.openContextMenu(e, folder);
+          if (folder) this.openContextMenu(e, folder, !cardModel.isRecentCard);
         });
         row.addEventListener("dragstart", (e) => this.handleDragStart(e, item.path, false));
       } else {
         const isSelected = this.selectedPaths.has(item.path);
+        const isPinned = !cardModel.isRecentCard && this.plugin.isItemPinned(item.path);
         const row = listEl.createDiv({
           cls:
             "tree-item-self is-clickable nav-file-title fb-row" +
             (isSelected ? " is-selected" : "") +
             (isFocused ? " is-focused" : "") +
-            (isCut ? " is-cut" : ""),
+            (isCut ? " is-cut" : "") +
+            (isPinned ? " is-pinned" : ""),
           attr: {
             "data-path": item.path,
             "data-drag-path": item.path,
             "data-item-key": item.key,
             "data-card-index": String(cardIdx),
+            ...(isPinned ? { "data-pinned": "true" } : {}),
             draggable: "true"
           }
         });
@@ -3565,6 +3694,18 @@ export class FolderBoardView extends ItemView {
         this.applyItemTextStyle(nLabel, item.path);
         applyNativeDecoration(this.app, item.path, nIcon, nTitle, "file-text");
 
+        if (isPinned) {
+          const pinBtn = row.createEl("button", {
+            cls: "clickable-icon fb-row-pin-btn",
+            attr: { type: "button", "aria-label": i18n.unpinClickAria() }
+          });
+          setIcon(pinBtn, "pin");
+          pinBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            void this.togglePinForTargets([item.path]);
+          });
+        }
+
         row.addEventListener("click", (e) => this.handleFileClick(e, item.path, cardIdx, itemIdx));
         row.addEventListener("dblclick", (e) => {
           const file = getFileByPath(this.app, item.path);
@@ -3572,7 +3713,7 @@ export class FolderBoardView extends ItemView {
         });
         row.addEventListener("contextmenu", (e) => {
           const file = getFileByPath(this.app, item.path);
-          if (file) this.openContextMenu(e, file);
+          if (file) this.openContextMenu(e, file, !cardModel.isRecentCard);
         });
         row.addEventListener("dragstart", (e) => this.handleDragStart(e, item.path, false));
       }
@@ -3661,13 +3802,59 @@ export class FolderBoardView extends ItemView {
     return alive;
   }
 
-  // [ID 6.5.44] 우측 분할 편집기 너비 비율 영속화 (옵시디언 기본 분할선 드래그 감지 및 복원)
+  // [ID 6.5.95] 옵시디언 재시작 후 workspace.json에서 복원된 기존 우측 빠른 편집창(A)을 leaf id로 정확히 재연결
+  // -> 자기가 띄웠던 leaf id만 매칭해 사용자가 직접 연 일반 분할 탭을 오인하지 않으며, 중복 3분할 생성과 탭 잔상을 원천 방지함.
+  private tryReattachSavedQuickEditLeaf(): boolean {
+    if (this.isQuickEditLeafAlive()) {
+      this.pendingQuickEditLeafId = null;
+      return true;
+    }
+    const targetId = this.pendingQuickEditLeafId;
+    if (!targetId) return false;
+
+    let matched: WorkspaceLeaf | null = null;
+    this.app.workspace.iterateAllLeaves((l) => {
+      if (l !== this.leaf && l.getRoot() === this.app.workspace.rootSplit && getWorkspaceLeafId(l) === targetId) {
+        matched = l;
+      }
+    });
+
+    if (!matched) {
+      if (this.app.workspace.layoutReady) {
+        this.pendingQuickEditLeafId = null;
+      }
+      return false;
+    }
+
+    const foundLeaf: WorkspaceLeaf = matched;
+    this.pendingQuickEditLeafId = null;
+    this.quickEditLeaf = foundLeaf;
+    this.quickLookOpen = true;
+
+    const viewFile = (foundLeaf.view as { file?: TFile | null } | undefined)?.file;
+    const stateObj = foundLeaf.getViewState()?.state as { file?: unknown; filePath?: unknown } | undefined;
+    this.quickLookPath =
+      viewFile?.path ??
+      (typeof stateObj?.file === "string" ? stateObj.file : null) ??
+      (typeof stateObj?.filePath === "string" ? stateObj.filePath : null);
+
+    this.updateToolbarStates();
+    this.plugin.syncLeafReturnButtons();
+    return true;
+  }
+
+  // [ID 6.5.44 / 6.5.95] 우측 분할 편집기 너비 비율 영속화 (2분할 전용 가드로 3분할 이상 비율 붕괴·탭 잔상 원천 차단)
   // -> 생성 직후 50/50 초기 레이아웃 이벤트가 저장값을 덮어쓰지 않도록 splitApplyLockUntil로 보호함.
   private applySavedQuickEditSplitRatio(): void {
     if (!this.isQuickEditLeafAlive() || !this.quickEditLeaf) return;
     const boardParent = this.leaf.parent as unknown as WorkspaceSplitNodeLike | null;
     const editParent = this.quickEditLeaf.parent as unknown as WorkspaceSplitNodeLike | null;
     if (!boardParent || !editParent || boardParent === editParent || boardParent.parent !== editParent.parent) {
+      return;
+    }
+
+    const siblings = boardParent.parent?.children;
+    if (Array.isArray(siblings) && siblings.length > 2) {
       return;
     }
 
@@ -3698,6 +3885,9 @@ export class FolderBoardView extends ItemView {
     const editParent = this.quickEditLeaf.parent as unknown as WorkspaceSplitNodeLike | null;
     if (!boardParent?.containerEl || !editParent?.containerEl || boardParent === editParent) return;
 
+    const siblings = boardParent.parent?.children;
+    if (Array.isArray(siblings) && siblings.length > 2) return;
+
     const bw = boardParent.containerEl.clientWidth;
     const ew = editParent.containerEl.clientWidth;
     if (bw <= 0 || ew <= 0) return;
@@ -3720,16 +3910,21 @@ export class FolderBoardView extends ItemView {
     }, 220);
   }
 
-  private closeQuickEditLeaf(refocusBoard = true): void {
+  private closeQuickEditLeaf(refocusBoard = true, persistLayout = true): void {
     this.captureQuickEditSplitRatio(true);
     this.quickLookOpen = false;
     this.quickLookPath = null;
+    this.pendingQuickEditLeafId = null;
     this.canvasEl?.removeClass("is-quick-edit-open");
 
     if (this.isQuickEditLeafAlive() && this.quickEditLeaf) {
       const leafToClose = this.quickEditLeaf;
       this.quickEditLeaf = null;
       leafToClose.detach();
+    }
+
+    if (persistLayout) {
+      this.app.workspace.requestSaveLayout();
     }
 
     if (refocusBoard) {
@@ -3858,6 +4053,10 @@ export class FolderBoardView extends ItemView {
       return;
     }
 
+    if (!this.quickEditLeaf && this.pendingQuickEditLeafId) {
+      this.tryReattachSavedQuickEditLeaf();
+    }
+
     const alive = this.isQuickEditLeafAlive();
     const currentViewFile = (this.quickEditLeaf?.view as { file?: TFile | null } | undefined)?.file;
     const sameUnsupportedShown =
@@ -3891,9 +4090,11 @@ export class FolderBoardView extends ItemView {
     if (!alive) {
       this.splitApplyLockUntil = Date.now() + 350;
       this.quickEditLeaf = this.app.workspace.createLeafBySplit(this.leaf, "vertical", false);
+      this.pendingQuickEditLeafId = null;
       createdNew = true;
       this.canvasEl?.addClass("is-quick-edit-open");
       this.plugin.syncLeafReturnButtons();
+      this.app.workspace.requestSaveLayout();
       window.requestAnimationFrame(() => this.applySavedQuickEditSplitRatio());
     }
 
@@ -5788,6 +5989,14 @@ export class FolderBoardView extends ItemView {
     );
   }
 
+  private clearPinReorderHighlight(): void {
+    if (this.pinReorderTargetEl) {
+      this.pinReorderTargetEl.removeClass("is-pin-reorder-before");
+      this.pinReorderTargetEl.removeClass("is-pin-reorder-after");
+      this.pinReorderTargetEl = null;
+    }
+  }
+
   private setDropHighlight(el: HTMLElement | null): void {
     if (this.currentDropEl === el) return;
     if (this.currentDropEl) this.currentDropEl.removeClass("is-drag-over");
@@ -5829,6 +6038,49 @@ export class FolderBoardView extends ItemView {
     }
 
     if (this.activeDragPaths.length === 0) return;
+
+    // [ID 6.5.96] 같은 폴더 안의 핀 고정 항목끼리 드래그 순서 변경 (폴더 행은 상/하 28% 경계선 = 순서 변경, 중앙 44% = 폴더 안 이동)
+    if (this.activeDragPaths.length === 1) {
+      const srcPath = this.activeDragPaths[0];
+      if (this.plugin.isItemPinned(srcPath)) {
+        const rowEl =
+          e.target instanceof Element ? e.target.closest<HTMLElement>('.fb-row[data-pinned="true"]') : null;
+        const targetPath = rowEl?.dataset.path || "";
+        if (
+          rowEl &&
+          targetPath &&
+          targetPath !== srcPath &&
+          getParentFolderPath(targetPath) === getParentFolderPath(srcPath)
+        ) {
+          const rect = rowEl.getBoundingClientRect();
+          const ratio = (e.clientY - rect.top) / Math.max(1, rect.height);
+          const isFolderRow = rowEl.hasClass("nav-folder-title");
+          let reorderPos: "before" | "after" | null = null;
+          if (!isFolderRow) {
+            reorderPos = ratio < 0.5 ? "before" : "after";
+          } else if (ratio < 0.28) {
+            reorderPos = "before";
+          } else if (ratio > 0.72) {
+            reorderPos = "after";
+          }
+
+          if (reorderPos) {
+            this.setDropHighlight(null);
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+            if (this.pinReorderTargetEl !== rowEl || this.pinReorderPosition !== reorderPos) {
+              this.clearPinReorderHighlight();
+              this.pinReorderTargetEl = rowEl;
+              this.pinReorderPosition = reorderPos;
+              rowEl.addClass(reorderPos === "before" ? "is-pin-reorder-before" : "is-pin-reorder-after");
+            }
+            return;
+          }
+        }
+      }
+    }
+
+    this.clearPinReorderHighlight();
     const dropEl = this.resolveDropTarget(e.target);
     if (!dropEl) {
       this.setDropHighlight(null);
@@ -5844,6 +6096,10 @@ export class FolderBoardView extends ItemView {
       if (e.relatedTarget instanceof Node && this.reorderTargetEl.contains(e.relatedTarget)) return;
       if (e.target === this.reorderTargetEl) this.clearReorderHighlight();
       return;
+    }
+    if (this.pinReorderTargetEl) {
+      if (e.relatedTarget instanceof Node && this.pinReorderTargetEl.contains(e.relatedTarget)) return;
+      if (e.target === this.pinReorderTargetEl) this.clearPinReorderHighlight();
     }
     if (!this.currentDropEl) return;
     if (e.relatedTarget instanceof Node && this.currentDropEl.contains(e.relatedTarget)) return;
@@ -5862,6 +6118,24 @@ export class FolderBoardView extends ItemView {
         if (targetKey && targetKey !== srcPath) {
           void this.applyFolderCardReorder(srcPath, targetKey, pos);
         }
+      }
+      return;
+    }
+
+    if (this.pinReorderTargetEl && this.activeDragPaths.length === 1) {
+      const srcPath = this.activeDragPaths[0];
+      const targetPath = this.pinReorderTargetEl.dataset.path || "";
+      const pos = this.pinReorderPosition;
+      e.preventDefault();
+      this.handleDragEnd();
+      if (srcPath && targetPath && srcPath !== targetPath) {
+        const prevPinnedItems = [...this.plugin.getPinnedItems()];
+        void this.plugin.reorderPinnedItem(srcPath, targetPath, pos).then((changed) => {
+          if (changed) {
+            this.pushUndoEntry({ kind: "pin", prevPinnedItems });
+            this.renderAll();
+          }
+        });
       }
       return;
     }
@@ -5901,6 +6175,7 @@ export class FolderBoardView extends ItemView {
     this.isDragging = false;
     this.setDropHighlight(null);
     this.clearReorderHighlight();
+    this.clearPinReorderHighlight();
     this.renderShelf();
   }
 
@@ -5973,6 +6248,13 @@ export class FolderBoardView extends ItemView {
   private async undoLastMove(): Promise<void> {
     const entry = this.undoStack.pop();
     if (!entry) return;
+
+    if (entry.kind === "pin") {
+      await this.plugin.restorePinnedItems(entry.prevPinnedItems);
+      this.renderAll();
+      new Notice(i18n.undidPin());
+      return;
+    }
 
     if (entry.kind === "flow-size") {
       await this.plugin.setFlowWindowSizeSpecsBatch(
@@ -6492,6 +6774,16 @@ export class FolderBoardView extends ItemView {
         e.preventDefault();
         e.stopPropagation();
         void this.toggleBoldForTargets();
+      }
+      return;
+    }
+
+    // [ID 6.5.96] P: 폴더 내 포커스/선택 항목(파일·하위폴더) 상단 고정 토글
+    if (!meta && !e.shiftKey && !e.altKey && code === "KeyP") {
+      if (this.getPinTargetPaths().length > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        void this.togglePinForTargets();
       }
       return;
     }

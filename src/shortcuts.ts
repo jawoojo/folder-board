@@ -68,9 +68,13 @@ export function getShortcutGroups(): ShortcutGroup[] {
         { keys: ["Shift", "↑/↓"], desc: tr("범위 다중 선택", "Range multi-select") },
         { keys: ["⌘/Ctrl", "A"], desc: tr("현재 카드 전체 선택", "Select all in current card") },
         { keys: ["⌘/Ctrl", "C / X / V"], desc: tr("파일 · 폴더 복사 · 잘라내기 · 붙여넣기", "Copy / cut / paste files & folders") },
-        { keys: ["⌘/Ctrl", "Z"], desc: tr("마지막 이동 · 형광펜/굵게 되돌리기", "Undo last move / highlight / bold") },
+        { keys: ["⌘/Ctrl", "Z"], desc: tr("마지막 이동 · 스타일 · 고정 · 일괄 크기 되돌리기", "Undo last move / style / pin / batch resize") },
         { keys: ["N / Shift+N"], desc: tr("포커스 폴더에 새 노트 / 새 폴더 생성", "New note / new folder in focused folder") },
         { keys: ["F2 / R"], desc: tr("제자리 이름 바꾸기", "Inline rename") },
+        {
+          keys: ["P"],
+          desc: tr("폴더 내 파일·하위폴더 상단 고정 토글 (고정 항목끼리 드래그 순서 변경)", "Pin / unpin file or subfolder to top (drag pinned items to reorder)")
+        },
         {
           keys: ["= · ⌘/Ctrl+Shift+H"],
           desc: tr("파일·폴더 형광펜 팔레트 (= 연타: 최근 색 즉시 적용/해제)", "Highlight palette (double-tap = : toggle last color)")

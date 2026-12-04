@@ -217,6 +217,9 @@ export const i18n = {
   highlightPaletteHint: () => tr("1~7 색 선택 · = 최근 색 · 0 지우기", "1–7 pick · = last color · 0 clear"),
   boldAction: () => tr("굵게", "Bold"),
   boldRemove: () => tr("굵게 해제", "Remove bold"),
+  pinAddMenu: () => tr("상단 고정 (P)", "Pin to top (P)"),
+  pinRemoveMenu: () => tr("상단 고정 해제 (P)", "Unpin (P)"),
+  unpinClickAria: () => tr("상단 고정됨 (클릭 또는 P로 해제)", "Pinned to top (click or press P to unpin)"),
   carryPill: (n: number, target: string) => tr(`${n}개 → ${target}`, `${n} ${n === 1 ? "item" : "items"} → ${target}`),
   clipboardCopied: (n: number) => tr(`${n}개 복사됨 · ⌘V 붙여넣기`, `${n} copied · ⌘V to paste`),
   clipboardCut: (n: number) => tr(`${n}개 잘라냄 · ⌘V 이동`, `${n} cut · ⌘V to move`),
@@ -249,6 +252,7 @@ export const i18n = {
     tr(`${n}개 항목 스타일 변경을 되돌렸습니다.`, `Undid style change for ${n} ${n === 1 ? "item" : "items"}.`),
   undidCardSize: (n: number) =>
     tr(`${n}개 카드 크기 일괄 변경을 되돌렸습니다.`, `Undid batch resize for ${n} ${n === 1 ? "card" : "cards"}.`),
+  undidPin: () => tr("상단 고정 변경을 되돌렸습니다.", "Undid pin change."),
   unsupportedFileNotice: (ext: string) => {
     const label = ext ? `.${ext.toLowerCase()}` : "";
     return tr(
