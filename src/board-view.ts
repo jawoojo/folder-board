@@ -6532,26 +6532,9 @@ export class FolderBoardView extends ItemView {
       }
     }
 
-    if (best) return best;
-
-    // 양쪽 끝 열에서 더 누르면 반대편 끝 열의 같은 높이 행으로 래핑
-    let wrapBest: { cardIdx: number; itemKey: string } | null = null;
-    let extremeX = direction === "right" ? Infinity : -Infinity;
-    let wrapRowDist = Infinity;
-
-    for (const c of candidates) {
-      const isMoreExtreme =
-        direction === "right" ? c.rect.left < extremeX - colThreshold : c.rect.left > extremeX + colThreshold;
-      const isSameExtreme = Math.abs(c.rect.left - extremeX) <= colThreshold;
-      const rowDist = Math.abs(c.rect.top + c.rect.height / 2 - curCenterY);
-      if (isMoreExtreme || (isSameExtreme && rowDist < wrapRowDist)) {
-        extremeX = c.rect.left;
-        wrapRowDist = rowDist;
-        wrapBest = { cardIdx: c.cardIdx, itemKey: c.itemKey };
-      }
-    }
-
-    return wrapBest;
+    // [ID 6.5.100] Flow 모드 좌/우 끝 열 경계 정지 (무순환)
+    // -> 맨 왼쪽/오른쪽 끝에서 반대편 끝으로 래핑되면 현재 위치를 잃고 혼란스러우므로 null을 반환해 제자리에서 멈춤.
+    return best;
   }
 
   private findFlowHorizontalCarryTarget(
@@ -7021,13 +7004,11 @@ export class FolderBoardView extends ItemView {
             return;
           }
         }
+        // [ID 6.5.100] Flow 모드 좌/우 경계 정지 -> 더 이상 인접 열/카드가 없으면 순환하지 않고 딱 멈춤
         const spatialCardIdx = this.findCardHorizontalNeighbor(this.focusedCardIndex, dir);
-        const delta = dir === "right" ? 1 : -1;
-        const nextIdx =
-          spatialCardIdx >= 0
-            ? spatialCardIdx
-            : (this.focusedCardIndex + delta + this.renderedCards.length) % this.renderedCards.length;
-        this.jumpToCardByIndex(nextIdx);
+        if (spatialCardIdx >= 0) {
+          this.jumpToCardByIndex(spatialCardIdx);
+        }
         return;
       }
 

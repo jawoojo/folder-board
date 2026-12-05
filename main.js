@@ -6903,21 +6903,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         best = { cardIdx: c.cardIdx, itemKey: c.itemKey };
       }
     }
-    if (best) return best;
-    let wrapBest = null;
-    let extremeX = direction === "right" ? Infinity : -Infinity;
-    let wrapRowDist = Infinity;
-    for (const c of candidates) {
-      const isMoreExtreme = direction === "right" ? c.rect.left < extremeX - colThreshold : c.rect.left > extremeX + colThreshold;
-      const isSameExtreme = Math.abs(c.rect.left - extremeX) <= colThreshold;
-      const rowDist = Math.abs(c.rect.top + c.rect.height / 2 - curCenterY);
-      if (isMoreExtreme || isSameExtreme && rowDist < wrapRowDist) {
-        extremeX = c.rect.left;
-        wrapRowDist = rowDist;
-        wrapBest = { cardIdx: c.cardIdx, itemKey: c.itemKey };
-      }
-    }
-    return wrapBest;
+    return best;
   }
   findFlowHorizontalCarryTarget(direction, anchorX, anchorY, excludeFolderPath) {
     const colThreshold = 40;
@@ -7273,9 +7259,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
           }
         }
         const spatialCardIdx = this.findCardHorizontalNeighbor(this.focusedCardIndex, dir);
-        const delta = dir === "right" ? 1 : -1;
-        const nextIdx = spatialCardIdx >= 0 ? spatialCardIdx : (this.focusedCardIndex + delta + this.renderedCards.length) % this.renderedCards.length;
-        this.jumpToCardByIndex(nextIdx);
+        if (spatialCardIdx >= 0) {
+          this.jumpToCardByIndex(spatialCardIdx);
+        }
         return;
       }
       if (this.renderedCards.length > 0) {
