@@ -54,9 +54,6 @@ export const i18n = {
   emptyCard: () => tr("비어 있음", "Empty"),
   noMatches: () => tr("일치하는 항목이 없습니다", "No matching items"),
   directPill: () => tr("직속", "Direct"),
-  move: () => tr("이동", "Move"),
-  shelf: () => tr("바구니", "Shelf"),
-  shelfEmptyHint: () => tr("임시 보관", "Shelf"),
 
   // Explorer launch & Command Palette
   explorerLaunchAria: () =>
@@ -144,7 +141,6 @@ export const i18n = {
   openBookmarksPane: () => tr("북마크 패널 열기", "Open Bookmarks pane"),
   settingsAria: () =>
     tr("옵시디언 설정 (⌘/Ctrl+클릭: Folder Board 설정)", "Obsidian Settings (⌘/Ctrl+click: Folder Board settings)"),
-  clearShelfAria: () => tr("바구니 비우기", "Clear shelf"),
   clearSelectionAria: () => tr("선택 해제", "Clear selection"),
 
   // Folder sort menu

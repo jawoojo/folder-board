@@ -148,7 +148,6 @@ export class FolderBoardView extends ItemView {
   // -> 단일 이동 시엔 밝은 테두리만 움직이고 selectedPaths는 비워 테마의 강렬한 선택 색상(갈색 등)을 방지함.
   private selectedPaths = new Set<string>();
   private selectionAnchorIndex: number | null = null;
-  private shelfPaths: string[] = [];
   private undoStack: BoardUndoEntry[] = [];
   private quickLookOpen = false;
   private quickLookPath: string | null = null;
@@ -178,7 +177,6 @@ export class FolderBoardView extends ItemView {
   private pinReorderTargetEl: HTMLElement | null = null;
   private pinReorderPosition: "before" | "after" = "before";
   private currentDropEl: HTMLElement | null = null;
-  private isDragging = false;
   private isSubModalOpen = false;
   private isInlineRenaming = false;
   private renderedSortIcon: string | null = null;
@@ -211,9 +209,6 @@ export class FolderBoardView extends ItemView {
   private gridEl!: HTMLElement;
   private colResizersEl!: HTMLElement;
   private flowVertIndicatorEl!: HTMLElement;
-  private shelfEl!: HTMLElement;
-  private shelfListEl!: HTMLElement;
-  private shelfDropHereBtn!: HTMLButtonElement;
   private selectionBarEl!: HTMLElement;
   private selectionCountEl!: HTMLElement;
   private carryPillEl!: HTMLElement;
@@ -506,14 +501,9 @@ export class FolderBoardView extends ItemView {
     this.folderSortBtnEl?.setAttr("aria-label", i18n.folderSortAria());
     this.batchCardSizeBtnEl?.setAttr("aria-label", i18n.batchCardSizeAria());
     this.qlBtnEl?.setAttr("aria-label", i18n.quickEditAria());
-    if (this.shelfDropHereBtn) this.shelfDropHereBtn.setText(i18n.move());
-    this.shelfEl?.querySelector<HTMLElement>(".fb-shelf-actions .fb-tool-btn")?.setAttr("aria-label", i18n.clearShelfAria());
-    const selShelf = this.selectionBarEl?.querySelector<HTMLElement>(".fb-selection-btn");
-    if (selShelf) selShelf.setText(i18n.shelf());
     this.selectionBarEl?.querySelector<HTMLElement>(".fb-tool-btn")?.setAttr("aria-label", i18n.clearSelectionAria());
     this.renderBreadcrumb();
     this.updateToolbarStates();
-    this.renderShelf();
     this.renderSelectionBar();
     this.renderCarryPill();
   }
@@ -1237,46 +1227,9 @@ export class FolderBoardView extends ItemView {
       { passive: false }
     );
 
-    // 자동 노출 임시 바구니
-    this.shelfEl = this.shellEl.createDiv({
-      cls: "fb-shelf is-collapsed",
-      attr: { "data-drop-shelf": "true" }
-    });
-    const shelfIcon = this.shelfEl.createSpan({ cls: "fb-shelf-icon" });
-    setIcon(shelfIcon, "inbox");
-    this.shelfListEl = this.shelfEl.createDiv({ cls: "fb-shelf-list" });
-    const shelfActions = this.shelfEl.createDiv({ cls: "fb-shelf-actions" });
-
-    this.shelfDropHereBtn = shelfActions.createEl("button", {
-      cls: "mod-cta fb-compact-btn",
-      text: i18n.move()
-    });
-    this.shelfDropHereBtn.addEventListener("click", () => {
-      const target = this.getFocusedTargetFolderPath();
-      void this.moveFiles(this.shelfPaths, target);
-    });
-
-    const shelfClearBtn = shelfActions.createEl("button", {
-      cls: "clickable-icon fb-tool-btn",
-      attr: { "aria-label": i18n.clearShelfAria() }
-    });
-    setIcon(shelfClearBtn, "x");
-    shelfClearBtn.addEventListener("click", () => {
-      this.shelfPaths = [];
-      this.renderShelf();
-    });
-
     // 다중 선택 플로팅 바
     this.selectionBarEl = this.shellEl.createDiv({ cls: "fb-selection-bar is-hidden" });
     this.selectionCountEl = this.selectionBarEl.createSpan({ cls: "fb-selection-count" });
-
-    const selShelfBtn = this.selectionBarEl.createEl("button", {
-      cls: "clickable-icon fb-selection-btn",
-      text: i18n.shelf()
-    });
-    selShelfBtn.addEventListener("click", () => {
-      this.addPathsToShelf([...this.selectedPaths]);
-    });
 
     const selClearBtn = this.selectionBarEl.createEl("button", {
       cls: "clickable-icon fb-tool-btn",
@@ -1702,7 +1655,6 @@ export class FolderBoardView extends ItemView {
   // =========================================================
   private renderAll(): void {
     this.renderGridAndHeader();
-    this.renderShelf();
     this.renderSelectionBar();
     this.renderCarryPill();
     // [ID 6.5.75] 백그라운드 볼트 변경(타 플러그인 노트 생성/삭제)으로 재렌더링될 때는 포커스를 보드로 강탈하지 않음
@@ -3778,7 +3730,7 @@ export class FolderBoardView extends ItemView {
           const folder = getFolderByPath(this.app, item.path);
           if (folder) this.openContextMenu(e, folder, !cardModel.isRecentCard);
         });
-        row.addEventListener("dragstart", (e) => this.handleDragStart(e, item.path, false));
+        row.addEventListener("dragstart", (e) => this.handleDragStart(e, item.path));
       } else {
         const isSelected = this.selectedPaths.has(item.path);
         const isPinned = !cardModel.isRecentCard && this.plugin.isItemPinned(item.path);
@@ -3833,42 +3785,8 @@ export class FolderBoardView extends ItemView {
           const file = getFileByPath(this.app, item.path);
           if (file) this.openContextMenu(e, file, !cardModel.isRecentCard);
         });
-        row.addEventListener("dragstart", (e) => this.handleDragStart(e, item.path, false));
+        row.addEventListener("dragstart", (e) => this.handleDragStart(e, item.path));
       }
-    }
-  }
-
-  private renderShelf(): void {
-    this.shelfPaths = this.shelfPaths.filter((p) => this.app.vault.getAbstractFileByPath(p) !== null);
-    const hasItems = this.shelfPaths.length > 0;
-    const shouldShow = hasItems || this.isDragging;
-
-    this.shelfEl.toggleClass("is-collapsed", !shouldShow);
-    this.shelfDropHereBtn.toggleClass("is-hidden", !hasItems);
-    this.shelfListEl.empty();
-
-    if (!hasItems) {
-      this.shelfListEl.createSpan({ cls: "fb-shelf-hint", text: i18n.shelfEmptyHint() });
-      return;
-    }
-
-    for (const path of this.shelfPaths) {
-      const abs = this.app.vault.getAbstractFileByPath(path);
-      if (!abs) continue;
-      const chip = this.shelfListEl.createDiv({
-        cls: "fb-shelf-chip",
-        attr: { draggable: "true", "data-drag-path": path }
-      });
-      const label = abs instanceof TFile && abs.extension === "md" ? abs.basename : abs.name;
-      chip.createSpan({ text: label });
-      const rm = chip.createEl("button", { cls: "clickable-icon fb-shelf-chip-rm" });
-      setIcon(rm, "x");
-      rm.addEventListener("click", (e) => {
-        e.stopPropagation();
-        this.shelfPaths = this.shelfPaths.filter((p) => p !== path);
-        this.renderShelf();
-      });
-      chip.addEventListener("dragstart", (e) => this.handleDragStart(e, path, true));
     }
   }
 
@@ -6065,20 +5983,15 @@ export class FolderBoardView extends ItemView {
   // =========================================================
   // 드래그 앤 드롭 & 링크 안전 일괄 이동 + Undo
   // =========================================================
-  private handleDragStart(e: DragEvent, path: string, fromShelf: boolean): void {
+  private handleDragStart(e: DragEvent, path: string): void {
     if (!e.dataTransfer) return;
     this.draggingCardPath = null;
 
-    if (fromShelf) {
-      this.activeDragPaths = [path];
-    } else if (this.selectedPaths.has(path) && this.selectedPaths.size > 1) {
+    if (this.selectedPaths.has(path) && this.selectedPaths.size > 1) {
       this.activeDragPaths = [...this.selectedPaths];
     } else {
       this.activeDragPaths = [path];
     }
-
-    this.isDragging = true;
-    this.renderShelf();
 
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData(DRAG_MIME, JSON.stringify(this.activeDragPaths));
@@ -6102,15 +6015,11 @@ export class FolderBoardView extends ItemView {
 
   // [ID 6.5.102] 드롭 대상 정밀 해석 -> 하위 폴더 내부 파일 위에서도 해당 하위 폴더를 대상으로 인식하고, 카드 헤더/직속 파일/빈 공간은 카드로 인식
   private resolveDropTarget(target: EventTarget | null):
-    | { kind: "shelf"; el: HTMLElement }
     | { kind: "crumb"; el: HTMLElement; folderPath: string }
     | { kind: "card"; el: HTMLElement; folderPath: string }
     | { kind: "subfolder"; cardEl: HTMLElement; folderPath: string; folderRowEl: HTMLElement | null }
     | null {
     if (!(target instanceof Element)) return null;
-
-    const shelfEl = target.closest<HTMLElement>("[data-drop-shelf]");
-    if (shelfEl) return { kind: "shelf", el: shelfEl };
 
     const crumbEl = target.closest<HTMLElement>(".fb-crumb-btn[data-drop-folder]");
     if (crumbEl) {
@@ -6526,14 +6435,6 @@ export class FolderBoardView extends ItemView {
       return;
     }
 
-    if (dropTarget.kind === "shelf") {
-      this.clearDragSpringTimer();
-      e.preventDefault();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-      this.setDropHighlight(dropTarget.el);
-      return;
-    }
-
     // 자기 자신/하위 폴더 순환 드롭 또는 이미 전부 같은 폴더에 있는 경우 하이라이트 생략
     const isInvalid = this.isInvalidDropDest(dropTarget.folderPath, this.activeDragPaths);
     const isSameFolder = this.activeDragPaths.every((p) => getParentFolderPath(p) === dropTarget.folderPath);
@@ -6636,11 +6537,7 @@ export class FolderBoardView extends ItemView {
     }
 
     if (paths.length > 0) {
-      if (dropTarget.kind === "shelf") {
-        this.addPathsToShelf(paths);
-      } else {
-        void this.moveFiles(paths, dropTarget.folderPath);
-      }
+      void this.moveFiles(paths, dropTarget.folderPath);
     }
 
     this.handleDragEnd();
@@ -6649,23 +6546,12 @@ export class FolderBoardView extends ItemView {
   private handleDragEnd(): void {
     this.activeDragPaths = [];
     this.draggingCardPath = null;
-    this.isDragging = false;
     this.setDropHighlight(null);
     this.clearSubfolderDropHighlight();
     this.clearDragSpringTimer();
     this.stopDragAutoScroll();
     this.clearReorderHighlight();
     this.clearPinReorderHighlight();
-    this.renderShelf();
-  }
-
-  private addPathsToShelf(paths: string[]): void {
-    for (const p of paths) {
-      if (this.app.vault.getAbstractFileByPath(p) && !this.shelfPaths.includes(p)) {
-        this.shelfPaths.push(p);
-      }
-    }
-    this.renderShelf();
   }
 
   // [ID 6.5.22] 파일 및 폴더 통합 이동 + 순환 이동(자기 자신/하위로 이동) 방어 + Undo
@@ -6707,8 +6593,6 @@ export class FolderBoardView extends ItemView {
     if (moves.length > 0) {
       this.pushUndoEntry({ kind: "move", moves });
 
-      const movedSources = new Set(moves.map((m) => m.fromPath));
-      this.shelfPaths = this.shelfPaths.filter((p) => !movedSources.has(p));
       this.selectedPaths.clear();
       this.selectionAnchorIndex = null;
       this.focusedItemKey = `${firstMovedType}:${moves[0].toPath}`;

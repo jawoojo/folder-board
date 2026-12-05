@@ -1260,90 +1260,6 @@ body .fb-shell .fb-card-body.nav-files-container::-webkit-scrollbar-thumb:hover 
   text-align: center;
 }
 
-/* ==========================================================================
-   자동 노출 하단 임시 바구니
-   ========================================================================== */
-.fb-shelf {
-  height: 44px;
-  padding: 0 14px;
-  border-top: var(--divider-width, 1px) solid var(--divider-color, var(--background-modifier-border));
-  background-color: var(--background-secondary);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  overflow: hidden;
-  transition: height 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 140ms ease, background-color 120ms ease;
-  flex-shrink: 0;
-}
-.fb-shelf.is-collapsed {
-  height: 0;
-  border-top-width: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-.fb-shelf.is-drag-over {
-  background-color: var(--background-secondary-alt, var(--background-secondary));
-  border-top-color: color-mix(in srgb, var(--text-normal) 45%, transparent);
-}
-
-.fb-shelf-icon {
-  display: inline-flex;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-.fb-shelf-icon svg {
-  width: 15px;
-  height: 15px;
-}
-.fb-shelf-list {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.fb-shelf-list::-webkit-scrollbar {
-  display: none;
-}
-.fb-shelf-hint {
-  font-size: var(--font-ui-smaller, 12px);
-  color: var(--text-faint);
-}
-.fb-shelf-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 26px;
-  padding: 0 5px 0 9px;
-  border-radius: var(--radius-s, 6px);
-  background-color: var(--background-primary);
-  border: 1px solid var(--background-modifier-border);
-  font-size: var(--font-ui-smaller, 12px);
-  color: var(--text-normal);
-  cursor: grab;
-  white-space: nowrap;
-}
-.fb-shelf-chip-rm.clickable-icon {
-  padding: 2px;
-}
-.fb-shelf-chip-rm.clickable-icon svg {
-  width: 11px;
-  height: 11px;
-}
-.fb-shelf-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-.fb-compact-btn {
-  height: 26px;
-  padding: 0 10px;
-  font-size: var(--font-ui-smaller, 12px);
-}
-
 /* 다중 선택 & Cmd+방향키 들고 이동 플로팅 바 */
 .fb-selection-bar,
 .fb-carry-pill {
@@ -1374,10 +1290,6 @@ body .fb-shell .fb-card-body.nav-files-container::-webkit-scrollbar-thumb:hover 
   font-size: var(--font-ui-smaller, 12px);
   font-weight: 600;
   color: var(--text-normal);
-}
-.fb-selection-btn.clickable-icon {
-  padding: 3px 8px;
-  font-size: var(--font-ui-smaller, 12px);
 }
 
 /* 드래그 고스트 */

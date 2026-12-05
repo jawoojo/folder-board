@@ -72,9 +72,6 @@ var i18n = {
   emptyCard: () => tr("\uBE44\uC5B4 \uC788\uC74C", "Empty"),
   noMatches: () => tr("\uC77C\uCE58\uD558\uB294 \uD56D\uBAA9\uC774 \uC5C6\uC2B5\uB2C8\uB2E4", "No matching items"),
   directPill: () => tr("\uC9C1\uC18D", "Direct"),
-  move: () => tr("\uC774\uB3D9", "Move"),
-  shelf: () => tr("\uBC14\uAD6C\uB2C8", "Shelf"),
-  shelfEmptyHint: () => tr("\uC784\uC2DC \uBCF4\uAD00", "Shelf"),
   // Explorer launch & Command Palette
   explorerLaunchAria: () => tr("Folder Board \uC5F4\uAE30 (\u2318/Ctrl+\uD074\uB9AD: \uD604\uC7AC \uD3F4\uB354)", "Open Folder Board (\u2318/Ctrl+click: current folder)"),
   noteHeaderReturnAria: () => {
@@ -146,7 +143,6 @@ var i18n = {
   bookmarksDisabled: () => tr("\uBD81\uB9C8\uD06C \uCF54\uC5B4 \uD50C\uB7EC\uADF8\uC778\uC774 \uAEBC\uC838 \uC788\uC2B5\uB2C8\uB2E4", "Bookmarks core plugin is disabled"),
   openBookmarksPane: () => tr("\uBD81\uB9C8\uD06C \uD328\uB110 \uC5F4\uAE30", "Open Bookmarks pane"),
   settingsAria: () => tr("\uC635\uC2DC\uB514\uC5B8 \uC124\uC815 (\u2318/Ctrl+\uD074\uB9AD: Folder Board \uC124\uC815)", "Obsidian Settings (\u2318/Ctrl+click: Folder Board settings)"),
-  clearShelfAria: () => tr("\uBC14\uAD6C\uB2C8 \uBE44\uC6B0\uAE30", "Clear shelf"),
   clearSelectionAria: () => tr("\uC120\uD0DD \uD574\uC81C", "Clear selection"),
   // Folder sort menu
   sortFolderNameAsc: () => tr("\uD3F4\uB354 \uC774\uB984\uC21C (A \u2192 Z)", "Folder name (A \u2192 Z)"),
@@ -1674,7 +1670,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     // -> 단일 이동 시엔 밝은 테두리만 움직이고 selectedPaths는 비워 테마의 강렬한 선택 색상(갈색 등)을 방지함.
     this.selectedPaths = /* @__PURE__ */ new Set();
     this.selectionAnchorIndex = null;
-    this.shelfPaths = [];
     this.undoStack = [];
     this.quickLookOpen = false;
     this.quickLookPath = null;
@@ -1702,7 +1697,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     this.pinReorderTargetEl = null;
     this.pinReorderPosition = "before";
     this.currentDropEl = null;
-    this.isDragging = false;
     this.isSubModalOpen = false;
     this.isInlineRenaming = false;
     this.renderedSortIcon = null;
@@ -1943,14 +1937,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     this.folderSortBtnEl?.setAttr("aria-label", i18n.folderSortAria());
     this.batchCardSizeBtnEl?.setAttr("aria-label", i18n.batchCardSizeAria());
     this.qlBtnEl?.setAttr("aria-label", i18n.quickEditAria());
-    if (this.shelfDropHereBtn) this.shelfDropHereBtn.setText(i18n.move());
-    this.shelfEl?.querySelector(".fb-shelf-actions .fb-tool-btn")?.setAttr("aria-label", i18n.clearShelfAria());
-    const selShelf = this.selectionBarEl?.querySelector(".fb-selection-btn");
-    if (selShelf) selShelf.setText(i18n.shelf());
     this.selectionBarEl?.querySelector(".fb-tool-btn")?.setAttr("aria-label", i18n.clearSelectionAria());
     this.renderBreadcrumb();
     this.updateToolbarStates();
-    this.renderShelf();
     this.renderSelectionBar();
     this.renderCarryPill();
   }
@@ -2533,40 +2522,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       },
       { passive: false }
     );
-    this.shelfEl = this.shellEl.createDiv({
-      cls: "fb-shelf is-collapsed",
-      attr: { "data-drop-shelf": "true" }
-    });
-    const shelfIcon = this.shelfEl.createSpan({ cls: "fb-shelf-icon" });
-    (0, import_obsidian7.setIcon)(shelfIcon, "inbox");
-    this.shelfListEl = this.shelfEl.createDiv({ cls: "fb-shelf-list" });
-    const shelfActions = this.shelfEl.createDiv({ cls: "fb-shelf-actions" });
-    this.shelfDropHereBtn = shelfActions.createEl("button", {
-      cls: "mod-cta fb-compact-btn",
-      text: i18n.move()
-    });
-    this.shelfDropHereBtn.addEventListener("click", () => {
-      const target = this.getFocusedTargetFolderPath();
-      void this.moveFiles(this.shelfPaths, target);
-    });
-    const shelfClearBtn = shelfActions.createEl("button", {
-      cls: "clickable-icon fb-tool-btn",
-      attr: { "aria-label": i18n.clearShelfAria() }
-    });
-    (0, import_obsidian7.setIcon)(shelfClearBtn, "x");
-    shelfClearBtn.addEventListener("click", () => {
-      this.shelfPaths = [];
-      this.renderShelf();
-    });
     this.selectionBarEl = this.shellEl.createDiv({ cls: "fb-selection-bar is-hidden" });
     this.selectionCountEl = this.selectionBarEl.createSpan({ cls: "fb-selection-count" });
-    const selShelfBtn = this.selectionBarEl.createEl("button", {
-      cls: "clickable-icon fb-selection-btn",
-      text: i18n.shelf()
-    });
-    selShelfBtn.addEventListener("click", () => {
-      this.addPathsToShelf([...this.selectedPaths]);
-    });
     const selClearBtn = this.selectionBarEl.createEl("button", {
       cls: "clickable-icon fb-tool-btn",
       attr: { "aria-label": i18n.clearSelectionAria() }
@@ -2930,7 +2887,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   // =========================================================
   renderAll() {
     this.renderGridAndHeader();
-    this.renderShelf();
     this.renderSelectionBar();
     this.renderCarryPill();
     if (this.quickLookOpen) void this.updateQuickLook(void 0, this.isViewActive());
@@ -4640,7 +4596,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
           const folder = getFolderByPath(this.app, item.path);
           if (folder) this.openContextMenu(e, folder, !cardModel.isRecentCard);
         });
-        row.addEventListener("dragstart", (e) => this.handleDragStart(e, item.path, false));
+        row.addEventListener("dragstart", (e) => this.handleDragStart(e, item.path));
       } else {
         const isSelected = this.selectedPaths.has(item.path);
         const isPinned = !cardModel.isRecentCard && this.plugin.isItemPinned(item.path);
@@ -4686,38 +4642,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
           const file = getFileByPath(this.app, item.path);
           if (file) this.openContextMenu(e, file, !cardModel.isRecentCard);
         });
-        row.addEventListener("dragstart", (e) => this.handleDragStart(e, item.path, false));
+        row.addEventListener("dragstart", (e) => this.handleDragStart(e, item.path));
       }
-    }
-  }
-  renderShelf() {
-    this.shelfPaths = this.shelfPaths.filter((p) => this.app.vault.getAbstractFileByPath(p) !== null);
-    const hasItems = this.shelfPaths.length > 0;
-    const shouldShow = hasItems || this.isDragging;
-    this.shelfEl.toggleClass("is-collapsed", !shouldShow);
-    this.shelfDropHereBtn.toggleClass("is-hidden", !hasItems);
-    this.shelfListEl.empty();
-    if (!hasItems) {
-      this.shelfListEl.createSpan({ cls: "fb-shelf-hint", text: i18n.shelfEmptyHint() });
-      return;
-    }
-    for (const path of this.shelfPaths) {
-      const abs = this.app.vault.getAbstractFileByPath(path);
-      if (!abs) continue;
-      const chip = this.shelfListEl.createDiv({
-        cls: "fb-shelf-chip",
-        attr: { draggable: "true", "data-drag-path": path }
-      });
-      const label = abs instanceof import_obsidian7.TFile && abs.extension === "md" ? abs.basename : abs.name;
-      chip.createSpan({ text: label });
-      const rm = chip.createEl("button", { cls: "clickable-icon fb-shelf-chip-rm" });
-      (0, import_obsidian7.setIcon)(rm, "x");
-      rm.addEventListener("click", (e) => {
-        e.stopPropagation();
-        this.shelfPaths = this.shelfPaths.filter((p) => p !== path);
-        this.renderShelf();
-      });
-      chip.addEventListener("dragstart", (e) => this.handleDragStart(e, path, true));
     }
   }
   renderSelectionBar() {
@@ -6538,18 +6464,14 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   // =========================================================
   // 드래그 앤 드롭 & 링크 안전 일괄 이동 + Undo
   // =========================================================
-  handleDragStart(e, path, fromShelf) {
+  handleDragStart(e, path) {
     if (!e.dataTransfer) return;
     this.draggingCardPath = null;
-    if (fromShelf) {
-      this.activeDragPaths = [path];
-    } else if (this.selectedPaths.has(path) && this.selectedPaths.size > 1) {
+    if (this.selectedPaths.has(path) && this.selectedPaths.size > 1) {
       this.activeDragPaths = [...this.selectedPaths];
     } else {
       this.activeDragPaths = [path];
     }
-    this.isDragging = true;
-    this.renderShelf();
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData(DRAG_MIME, JSON.stringify(this.activeDragPaths));
     const firstItem = this.app.vault.getAbstractFileByPath(this.activeDragPaths[0]);
@@ -6564,8 +6486,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   // [ID 6.5.102] 드롭 대상 정밀 해석 -> 하위 폴더 내부 파일 위에서도 해당 하위 폴더를 대상으로 인식하고, 카드 헤더/직속 파일/빈 공간은 카드로 인식
   resolveDropTarget(target) {
     if (!(target instanceof Element)) return null;
-    const shelfEl = target.closest("[data-drop-shelf]");
-    if (shelfEl) return { kind: "shelf", el: shelfEl };
     const crumbEl = target.closest(".fb-crumb-btn[data-drop-folder]");
     if (crumbEl) {
       return { kind: "crumb", el: crumbEl, folderPath: normalizeFolderStr(crumbEl.getAttribute("data-drop-folder")) };
@@ -6938,13 +6858,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       if (e.dataTransfer) e.dataTransfer.dropEffect = "none";
       return;
     }
-    if (dropTarget.kind === "shelf") {
-      this.clearDragSpringTimer();
-      e.preventDefault();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-      this.setDropHighlight(dropTarget.el);
-      return;
-    }
     const isInvalid = this.isInvalidDropDest(dropTarget.folderPath, this.activeDragPaths);
     const isSameFolder = this.activeDragPaths.every((p) => getParentFolderPath(p) === dropTarget.folderPath);
     if (isInvalid || isSameFolder) {
@@ -7038,33 +6951,19 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       }
     }
     if (paths.length > 0) {
-      if (dropTarget.kind === "shelf") {
-        this.addPathsToShelf(paths);
-      } else {
-        void this.moveFiles(paths, dropTarget.folderPath);
-      }
+      void this.moveFiles(paths, dropTarget.folderPath);
     }
     this.handleDragEnd();
   }
   handleDragEnd() {
     this.activeDragPaths = [];
     this.draggingCardPath = null;
-    this.isDragging = false;
     this.setDropHighlight(null);
     this.clearSubfolderDropHighlight();
     this.clearDragSpringTimer();
     this.stopDragAutoScroll();
     this.clearReorderHighlight();
     this.clearPinReorderHighlight();
-    this.renderShelf();
-  }
-  addPathsToShelf(paths) {
-    for (const p of paths) {
-      if (this.app.vault.getAbstractFileByPath(p) && !this.shelfPaths.includes(p)) {
-        this.shelfPaths.push(p);
-      }
-    }
-    this.renderShelf();
   }
   // [ID 6.5.22] 파일 및 폴더 통합 이동 + 순환 이동(자기 자신/하위로 이동) 방어 + Undo
   async moveFiles(sourcePaths, rawDestFolderPath) {
@@ -7099,8 +6998,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     }
     if (moves.length > 0) {
       this.pushUndoEntry({ kind: "move", moves });
-      const movedSources = new Set(moves.map((m) => m.fromPath));
-      this.shelfPaths = this.shelfPaths.filter((p) => !movedSources.has(p));
       this.selectedPaths.clear();
       this.selectionAnchorIndex = null;
       this.focusedItemKey = `${firstMovedType}:${moves[0].toPath}`;
