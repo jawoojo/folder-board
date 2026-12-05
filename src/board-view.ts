@@ -255,6 +255,18 @@ export class FolderBoardView extends ItemView {
   private refreshTimer: number | null = null;
   private lateIconSyncTimer: number | null = null;
   private recentFilesDirty = false;
+  // [ID 6.5.102] 드래그 앤 드롭 확장: 하위 폴더 영역 블록 강조 · 접힌 폴더 자동 펼침(Spring-load) · 카드/보드 가장자리 자동 스크롤
+  private currentDropSubfolderKey: string | null = null;
+  private highlightedSubfolderRows: HTMLElement[] = [];
+  private dragSpringTimer: number | null = null;
+  private dragSpringTargetKey: string | null = null;
+  private dragScrollRaf: number | null = null;
+  private dragScrollLastTs = 0;
+  private dragPointerX = 0;
+  private dragPointerY = 0;
+  private dragCardHoverEl: HTMLElement | null = null;
+  private dragEdgeEnteredAt = 0;
+  private dragFlowStepAccum = 0;
 
   constructor(leaf: WorkspaceLeaf, plugin: FolderBoardPlugin) {
     super(leaf);
@@ -911,6 +923,9 @@ export class FolderBoardView extends ItemView {
       window.clearTimeout(this.resizeSnapTimer);
       this.resizeSnapTimer = null;
     }
+    this.stopDragAutoScroll();
+    this.clearDragSpringTimer();
+    this.clearSubfolderDropHighlight();
     this.hideResizeBadge();
     this.contentEl.empty();
   }
@@ -1035,7 +1050,7 @@ export class FolderBoardView extends ItemView {
       this.openBatchCardSizeMenu(this.batchCardSizeBtnEl);
     });
 
-    // [ID 6.5.101] Flow 모드 하위 폴더 세로 가이드선 표시(호버·선택 시) 원클릭 토글 버튼
+    // [ID 6.5.101] 전 모드(Flow · Horizontal · Vertical) 하위 폴더 세로 가이드선 표시(호버·선택 시) 일괄 토글 버튼
     this.flowGuidesBtnEl = controls.createEl("button", {
       cls: "clickable-icon fb-tool-btn",
       attr: { "aria-label": i18n.flowSubfolderGuidesOffAria() }
@@ -1789,10 +1804,8 @@ export class FolderBoardView extends ItemView {
 
   syncFlowSubfolderGuidesState(): void {
     const enabled = this.plugin.settings.showFlowSubfolderGuides;
-    const isFlow = this.plugin.settings.gridCols === "flow";
     this.shellEl?.toggleClass("has-flow-subfolder-guides", enabled);
     if (!this.flowGuidesBtnEl) return;
-    this.flowGuidesBtnEl.toggleClass("is-hidden", !isFlow);
     this.flowGuidesBtnEl.toggleClass("is-active", enabled);
     this.flowGuidesBtnEl.setAttr(
       "aria-label",
@@ -3661,11 +3674,11 @@ export class FolderBoardView extends ItemView {
         const isPinned = !cardModel.isRecentCard && this.plugin.isItemPinned(item.path);
         const isCarryFolder =
           isCarrying && cardIdx === this.carryCardIndex && this.carryTargetFolderPath === item.path;
-        const hasFlowGuides = isFlowMode && item.depth > 0;
+        const hasTreeGuides = item.depth > 0;
         const row = listEl.createDiv({
           cls:
             "tree-item-self is-clickable nav-folder-title fb-row" +
-            (hasFlowGuides ? " has-tree-guides" : "") +
+            (hasTreeGuides ? " has-tree-guides" : "") +
             (isSelected ? " is-selected" : "") +
             (isFocused ? " is-focused" : "") +
             (isCut ? " is-cut" : "") +
@@ -3682,7 +3695,7 @@ export class FolderBoardView extends ItemView {
           }
         });
         row.style.paddingLeft = `${8 + item.depth * 14}px`;
-        if (hasFlowGuides) {
+        if (hasTreeGuides) {
           // [ID 6.5.101] .tree-item-self::before 충돌(옵시디언 app.css·아이콘 테마) 방지를 위해 전용 span 사용
           const guideEl = row.createSpan({ cls: "fb-row-guides", attr: { "aria-hidden": "true" } });
           guideEl.style.setProperty("--fb-tree-depth", String(item.depth));
@@ -3769,11 +3782,11 @@ export class FolderBoardView extends ItemView {
       } else {
         const isSelected = this.selectedPaths.has(item.path);
         const isPinned = !cardModel.isRecentCard && this.plugin.isItemPinned(item.path);
-        const hasFlowGuides = isFlowMode && item.depth > 0;
+        const hasTreeGuides = item.depth > 0;
         const row = listEl.createDiv({
           cls:
             "tree-item-self is-clickable nav-file-title fb-row" +
-            (hasFlowGuides ? " has-tree-guides" : "") +
+            (hasTreeGuides ? " has-tree-guides" : "") +
             (isSelected ? " is-selected" : "") +
             (isFocused ? " is-focused" : "") +
             (isCut ? " is-cut" : "") +
@@ -3788,7 +3801,7 @@ export class FolderBoardView extends ItemView {
           }
         });
         row.style.paddingLeft = `${10 + item.depth * 14}px`;
-        if (hasFlowGuides) {
+        if (hasTreeGuides) {
           const guideEl = row.createSpan({ cls: "fb-row-guides", attr: { "aria-hidden": "true" } });
           guideEl.style.setProperty("--fb-tree-depth", String(item.depth));
         }
@@ -6087,11 +6100,46 @@ export class FolderBoardView extends ItemView {
     window.requestAnimationFrame(() => ghost.remove());
   }
 
-  private resolveDropTarget(target: EventTarget | null): HTMLElement | null {
+  // [ID 6.5.102] 드롭 대상 정밀 해석 -> 하위 폴더 내부 파일 위에서도 해당 하위 폴더를 대상으로 인식하고, 카드 헤더/직속 파일/빈 공간은 카드로 인식
+  private resolveDropTarget(target: EventTarget | null):
+    | { kind: "shelf"; el: HTMLElement }
+    | { kind: "crumb"; el: HTMLElement; folderPath: string }
+    | { kind: "card"; el: HTMLElement; folderPath: string }
+    | { kind: "subfolder"; cardEl: HTMLElement; folderPath: string; folderRowEl: HTMLElement | null }
+    | null {
     if (!(target instanceof Element)) return null;
-    return target.closest<HTMLElement>(
-      "[data-drop-shelf], .nav-folder-title[data-drop-folder], .fb-crumb-btn[data-drop-folder], .fb-card[data-drop-folder]"
-    );
+
+    const shelfEl = target.closest<HTMLElement>("[data-drop-shelf]");
+    if (shelfEl) return { kind: "shelf", el: shelfEl };
+
+    const crumbEl = target.closest<HTMLElement>(".fb-crumb-btn[data-drop-folder]");
+    if (crumbEl) {
+      return { kind: "crumb", el: crumbEl, folderPath: normalizeFolderStr(crumbEl.getAttribute("data-drop-folder")) };
+    }
+
+    const cardEl = target.closest<HTMLElement>(".fb-card[data-drop-folder]");
+    if (!cardEl) return null;
+    const cardFolderPath = normalizeFolderStr(cardEl.getAttribute("data-drop-folder"));
+
+    const rowEl = target.closest<HTMLElement>(".fb-row");
+    if (rowEl && cardEl.contains(rowEl)) {
+      if (rowEl.hasClass("nav-folder-title") && rowEl.hasAttribute("data-drop-folder")) {
+        const folderPath = normalizeFolderStr(rowEl.getAttribute("data-drop-folder"));
+        if (folderPath && folderPath !== cardFolderPath) {
+          return { kind: "subfolder", cardEl, folderPath, folderRowEl: rowEl };
+        }
+      } else if (rowEl.hasClass("nav-file-title")) {
+        const filePath = rowEl.dataset.path || "";
+        if (filePath) {
+          const parentFolder = getParentFolderPath(filePath);
+          if (parentFolder && parentFolder !== cardFolderPath) {
+            return { kind: "subfolder", cardEl, folderPath: parentFolder, folderRowEl: null };
+          }
+        }
+      }
+    }
+
+    return { kind: "card", el: cardEl, folderPath: cardFolderPath };
   }
 
   private clearPinReorderHighlight(): void {
@@ -6102,18 +6150,297 @@ export class FolderBoardView extends ItemView {
     }
   }
 
+  private clearSubfolderDropHighlight(): void {
+    for (const row of this.highlightedSubfolderRows) {
+      row.removeClass("is-drop-sub-single", "is-drop-sub-start", "is-drop-sub-mid", "is-drop-sub-end");
+    }
+    this.highlightedSubfolderRows = [];
+    this.currentDropSubfolderKey = null;
+  }
+
   private setDropHighlight(el: HTMLElement | null): void {
+    if (el !== null) {
+      this.clearSubfolderDropHighlight();
+    }
     if (this.currentDropEl === el) return;
     if (this.currentDropEl) this.currentDropEl.removeClass("is-drag-over");
     this.currentDropEl = el;
     if (this.currentDropEl) this.currentDropEl.addClass("is-drag-over");
   }
 
+  private setSubfolderDropHighlight(cardEl: HTMLElement, folderPath: string, forceRefresh = false): void {
+    if (this.currentDropEl) {
+      this.currentDropEl.removeClass("is-drag-over");
+      this.currentDropEl = null;
+    }
+    const cardIdx = cardEl.dataset.cardIndex || "";
+    const key = `${cardIdx}::${folderPath}`;
+    if (!forceRefresh && this.currentDropSubfolderKey === key && this.highlightedSubfolderRows.length > 0) {
+      return;
+    }
+
+    this.clearSubfolderDropHighlight();
+    const prefix = `${folderPath}/`;
+    const matched = Array.from(cardEl.querySelectorAll<HTMLElement>(".fb-row")).filter((row) => {
+      const p = normalizeFolderStr(row.dataset.path);
+      return p === folderPath || p.startsWith(prefix);
+    });
+    if (matched.length === 0) return;
+
+    if (matched.length === 1) {
+      matched[0].addClass("is-drop-sub-single");
+    } else {
+      matched[0].addClass("is-drop-sub-start");
+      for (let i = 1; i < matched.length - 1; i++) {
+        matched[i].addClass("is-drop-sub-mid");
+      }
+      matched[matched.length - 1].addClass("is-drop-sub-end");
+    }
+    this.highlightedSubfolderRows = matched;
+    this.currentDropSubfolderKey = key;
+  }
+
+  // [ID 6.5.102] 접힌 하위 폴더 위 580ms 호버 시 자동 펼침 (Spring-loaded folder)
+  private clearDragSpringTimer(): void {
+    if (this.dragSpringTimer !== null) {
+      window.clearTimeout(this.dragSpringTimer);
+      this.dragSpringTimer = null;
+    }
+    this.dragSpringTargetKey = null;
+  }
+
+  private updateDragSpringLoad(cardEl: HTMLElement | null, folderRowEl: HTMLElement | null, folderPath: string): void {
+    if (!cardEl || !folderRowEl || !folderPath) {
+      this.clearDragSpringTimer();
+      return;
+    }
+    const isCollapsed = Boolean(folderRowEl.querySelector(".collapse-icon.is-collapsed"));
+    if (!isCollapsed || this.isInvalidDropDest(folderPath, this.activeDragPaths)) {
+      this.clearDragSpringTimer();
+      return;
+    }
+    const cardIdx = Number(cardEl.dataset.cardIndex);
+    if (!Number.isFinite(cardIdx)) {
+      this.clearDragSpringTimer();
+      return;
+    }
+    const key = `${cardIdx}::${folderPath}`;
+    if (this.dragSpringTargetKey === key) return;
+
+    this.clearDragSpringTimer();
+    this.dragSpringTargetKey = key;
+    this.dragSpringTimer = window.setTimeout(() => {
+      this.dragSpringTimer = null;
+      this.dragSpringTargetKey = null;
+      if (this.activeDragPaths.length === 0) return;
+      if (this.plugin.isFolderExpanded(folderPath)) return;
+      void this.plugin.setFolderExpanded(folderPath, true);
+      this.patchCardInPlace(cardIdx, { animateSubfolderPath: folderPath });
+      const liveCard = this.gridEl?.querySelector<HTMLElement>(`.fb-card[data-card-index="${cardIdx}"]`);
+      if (liveCard) {
+        this.setSubfolderDropHighlight(liveCard, folderPath, true);
+      }
+    }, 580);
+  }
+
+  // [ID 6.5.102] 드래그 중 카드 내부(Horizontal/Vertical 네이티브 + Flow 가상 윈도우) 및 전체 보드 캔버스 가장자리 자동 스크롤
+  private stopDragAutoScroll(): void {
+    if (this.dragScrollRaf !== null) {
+      window.cancelAnimationFrame(this.dragScrollRaf);
+      this.dragScrollRaf = null;
+    }
+    this.dragScrollLastTs = 0;
+    this.dragEdgeEnteredAt = 0;
+    this.dragFlowStepAccum = 0;
+    this.dragCardHoverEl = null;
+  }
+
+  private ensureDragAutoScrollRunning(): void {
+    if (this.dragScrollRaf !== null) return;
+    this.dragScrollLastTs = performance.now();
+    const step = (now: number) => {
+      this.dragScrollRaf = null;
+      if (this.activeDragPaths.length === 0 && !this.draggingCardPath) {
+        this.stopDragAutoScroll();
+        return;
+      }
+      const dt = Math.min(48, Math.max(8, now - this.dragScrollLastTs));
+      this.dragScrollLastTs = now;
+      this.runDragAutoScrollFrame(now, dt);
+      this.dragScrollRaf = window.requestAnimationFrame(step);
+    };
+    this.dragScrollRaf = window.requestAnimationFrame(step);
+  }
+
+  private runDragAutoScrollFrame(now: number, dt: number): void {
+    if (!this.canvasEl) return;
+    const x = this.dragPointerX;
+    const y = this.dragPointerY;
+    const mode = this.plugin.settings.gridCols;
+    let inAnyEdge = false;
+    let cardScrolledVertically = false;
+
+    // 1) 카드 내부 세로 자동 스크롤 (파일 드래그 중일 때)
+    const cardEl = this.dragCardHoverEl;
+    if (this.activeDragPaths.length > 0 && cardEl && cardEl.isConnected) {
+      const cardEdge = 34;
+      if (mode === "flow") {
+        if (cardEl.getAttribute("data-windowed") === "true") {
+          const cardIdx = Number(cardEl.dataset.cardIndex);
+          const cardModel = this.renderedCards[cardIdx];
+          if (cardModel && !cardModel.isCollapsedSection) {
+            const limit = this.getFlowWindowLimit(cardModel);
+            const maxOffset = Math.max(0, cardModel.items.length - limit);
+            if (maxOffset > 0) {
+              const colW = this.clampFlowColWidth(this.plugin.settings.flowColumnWidth);
+              const rows = Array.from(cardEl.querySelectorAll<HTMLElement>(".fb-row"));
+              let segTop = Infinity;
+              let segBottom = -Infinity;
+              for (const rEl of rows) {
+                const rr = rEl.getBoundingClientRect();
+                if (rr.width <= 0 || rr.height <= 0) continue;
+                if (Math.abs(rr.left + rr.width / 2 - x) <= colW / 2 + 18) {
+                  if (rr.top < segTop) segTop = rr.top;
+                  if (rr.bottom > segBottom) segBottom = rr.bottom;
+                }
+              }
+              if (segTop < segBottom) {
+                const curOffset = this.getFlowWindowOffset(cardModel);
+                let dir = 0;
+                let ratio = 0;
+                if (y >= segTop - 16 && y - segTop < cardEdge && curOffset > 0) {
+                  dir = -1;
+                  ratio = Math.max(0, Math.min(1, (cardEdge - Math.max(0, y - segTop)) / cardEdge));
+                } else if (y <= segBottom + 16 && segBottom - y < cardEdge && curOffset < maxOffset) {
+                  dir = 1;
+                  ratio = Math.max(0, Math.min(1, (cardEdge - Math.max(0, segBottom - y)) / cardEdge));
+                }
+                if (dir !== 0) {
+                  inAnyEdge = true;
+                  cardScrolledVertically = true;
+                  if (this.dragEdgeEnteredAt === 0) this.dragEdgeEnteredAt = now;
+                  if (now - this.dragEdgeEnteredAt >= 150) {
+                    this.dragFlowStepAccum += dt * (1 + ratio * 1.4);
+                    if (this.dragFlowStepAccum >= 160) {
+                      this.dragFlowStepAccum = 0;
+                      const nextOffset = Math.max(0, Math.min(maxOffset, curOffset + dir));
+                      if (nextOffset !== curOffset) {
+                        this.flowScrollOffsets.set(this.getFlowWindowKey(cardModel), nextOffset);
+                        this.updateFlowWindowDOM(cardIdx);
+                        if (this.currentDropSubfolderKey) {
+                          const sep = this.currentDropSubfolderKey.indexOf("::");
+                          if (sep >= 0) {
+                            const subPath = this.currentDropSubfolderKey.slice(sep + 2);
+                            this.setSubfolderDropHighlight(cardEl, subPath, true);
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      } else {
+        const bodyEl = cardEl.querySelector<HTMLElement>(".fb-card-body");
+        if (bodyEl && bodyEl.scrollHeight > bodyEl.clientHeight + 1) {
+          const br = bodyEl.getBoundingClientRect();
+          if (x >= br.left && x <= br.right && y >= br.top && y <= br.bottom) {
+            const maxScroll = bodyEl.scrollHeight - bodyEl.clientHeight;
+            let dir = 0;
+            let ratio = 0;
+            if (y - br.top < cardEdge && bodyEl.scrollTop > 0) {
+              dir = -1;
+              ratio = Math.max(0, Math.min(1, (cardEdge - (y - br.top)) / cardEdge));
+            } else if (br.bottom - y < cardEdge && bodyEl.scrollTop < maxScroll) {
+              dir = 1;
+              ratio = Math.max(0, Math.min(1, (cardEdge - (br.bottom - y)) / cardEdge));
+            }
+            if (dir !== 0) {
+              inAnyEdge = true;
+              cardScrolledVertically = true;
+              if (this.dragEdgeEnteredAt === 0) this.dragEdgeEnteredAt = now;
+              if (now - this.dragEdgeEnteredAt >= 150) {
+                const speed = 135 + ratio * 320;
+                bodyEl.scrollTop = Math.max(0, Math.min(maxScroll, bodyEl.scrollTop + dir * speed * (dt / 1000)));
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 2) 전체 보드 캔버스 가장자리 자동 스크롤 (Flow/Horizontal 좌·우, Vertical 상·하)
+    const cr = this.canvasEl.getBoundingClientRect();
+    const canvasEdge = 44;
+    if (this.canvasEl.hasClass("is-horizontal-scroll")) {
+      const maxLeft = this.canvasEl.scrollWidth - this.canvasEl.clientWidth;
+      if (maxLeft > 1 && y >= cr.top && y <= cr.bottom) {
+        let dir = 0;
+        let ratio = 0;
+        if (x >= cr.left && x - cr.left < canvasEdge && this.canvasEl.scrollLeft > 0) {
+          dir = -1;
+          ratio = Math.max(0, Math.min(1, (canvasEdge - (x - cr.left)) / canvasEdge));
+        } else if (x <= cr.right && cr.right - x < canvasEdge && this.canvasEl.scrollLeft < maxLeft) {
+          dir = 1;
+          ratio = Math.max(0, Math.min(1, (canvasEdge - (cr.right - x)) / canvasEdge));
+        }
+        if (dir !== 0) {
+          inAnyEdge = true;
+          if (this.dragEdgeEnteredAt === 0) this.dragEdgeEnteredAt = now;
+          if (now - this.dragEdgeEnteredAt >= 150) {
+            const speed = 220 + ratio * 520;
+            this.canvasEl.scrollLeft = Math.max(0, Math.min(maxLeft, this.canvasEl.scrollLeft + dir * speed * (dt / 1000)));
+          }
+        }
+      }
+    } else {
+      const maxTop = this.canvasEl.scrollHeight - this.canvasEl.clientHeight;
+      const strictOuterEdge = 24;
+      const distTop = y - cr.top;
+      const distBottom = cr.bottom - y;
+      const allowCanvasVert = !cardScrolledVertically || distTop < strictOuterEdge || distBottom < strictOuterEdge;
+      if (allowCanvasVert && maxTop > 1 && x >= cr.left && x <= cr.right) {
+        let dir = 0;
+        let ratio = 0;
+        if (distTop >= 0 && distTop < canvasEdge && this.canvasEl.scrollTop > 0) {
+          dir = -1;
+          ratio = Math.max(0, Math.min(1, (canvasEdge - distTop) / canvasEdge));
+        } else if (distBottom >= 0 && distBottom < canvasEdge && this.canvasEl.scrollTop < maxTop) {
+          dir = 1;
+          ratio = Math.max(0, Math.min(1, (canvasEdge - distBottom) / canvasEdge));
+        }
+        if (dir !== 0) {
+          inAnyEdge = true;
+          if (this.dragEdgeEnteredAt === 0) this.dragEdgeEnteredAt = now;
+          if (now - this.dragEdgeEnteredAt >= 150) {
+            const speed = 200 + ratio * 460;
+            this.canvasEl.scrollTop = Math.max(0, Math.min(maxTop, this.canvasEl.scrollTop + dir * speed * (dt / 1000)));
+          }
+        }
+      }
+    }
+
+    if (!inAnyEdge) {
+      this.dragEdgeEnteredAt = 0;
+      this.dragFlowStepAccum = 0;
+    }
+  }
+
   private handleDragOver(e: DragEvent): void {
+    if (this.draggingCardPath || this.activeDragPaths.length > 0) {
+      this.dragPointerX = e.clientX;
+      this.dragPointerY = e.clientY;
+      this.dragCardHoverEl = e.target instanceof Element ? e.target.closest<HTMLElement>(".fb-card") : null;
+      this.ensureDragAutoScrollRunning();
+    }
+
     if (this.draggingCardPath) {
       const cardEl = e.target instanceof Element ? e.target.closest<HTMLElement>(".fb-card") : null;
       if (!cardEl) {
         this.clearReorderHighlight();
+        e.preventDefault();
         return;
       }
       const targetKey = cardEl.dataset.orderKey || "";
@@ -6171,6 +6498,8 @@ export class FolderBoardView extends ItemView {
 
           if (reorderPos) {
             this.setDropHighlight(null);
+            this.clearSubfolderDropHighlight();
+            this.clearDragSpringTimer();
             e.preventDefault();
             if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
             if (this.pinReorderTargetEl !== rowEl || this.pinReorderPosition !== reorderPos) {
@@ -6186,14 +6515,51 @@ export class FolderBoardView extends ItemView {
     }
 
     this.clearPinReorderHighlight();
-    const dropEl = this.resolveDropTarget(e.target);
-    if (!dropEl) {
+    const dropTarget = this.resolveDropTarget(e.target);
+    if (!dropTarget) {
       this.setDropHighlight(null);
+      this.clearSubfolderDropHighlight();
+      this.clearDragSpringTimer();
+      // 캔버스 빈 영역 가장자리에서도 자동 스크롤용 dragover가 끊기지 않도록 허용
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "none";
       return;
     }
+
+    if (dropTarget.kind === "shelf") {
+      this.clearDragSpringTimer();
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+      this.setDropHighlight(dropTarget.el);
+      return;
+    }
+
+    // 자기 자신/하위 폴더 순환 드롭 또는 이미 전부 같은 폴더에 있는 경우 하이라이트 생략
+    const isInvalid = this.isInvalidDropDest(dropTarget.folderPath, this.activeDragPaths);
+    const isSameFolder = this.activeDragPaths.every((p) => getParentFolderPath(p) === dropTarget.folderPath);
+    if (isInvalid || isSameFolder) {
+      this.setDropHighlight(null);
+      this.clearSubfolderDropHighlight();
+      if (dropTarget.kind === "subfolder") {
+        this.updateDragSpringLoad(dropTarget.cardEl, dropTarget.folderRowEl, dropTarget.folderPath);
+      } else {
+        this.clearDragSpringTimer();
+      }
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "none";
+      return;
+    }
+
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-    this.setDropHighlight(dropEl);
+
+    if (dropTarget.kind === "subfolder") {
+      this.setSubfolderDropHighlight(dropTarget.cardEl, dropTarget.folderPath);
+      this.updateDragSpringLoad(dropTarget.cardEl, dropTarget.folderRowEl, dropTarget.folderPath);
+    } else {
+      this.clearDragSpringTimer();
+      this.setDropHighlight(dropTarget.el);
+    }
   }
 
   private handleDragLeave(e: DragEvent): void {
@@ -6205,6 +6571,13 @@ export class FolderBoardView extends ItemView {
     if (this.pinReorderTargetEl) {
       if (e.relatedTarget instanceof Node && this.pinReorderTargetEl.contains(e.relatedTarget)) return;
       if (e.target === this.pinReorderTargetEl) this.clearPinReorderHighlight();
+    }
+    if (e.target === this.contentEl && !(e.relatedTarget instanceof Node && this.contentEl.contains(e.relatedTarget))) {
+      this.setDropHighlight(null);
+      this.clearSubfolderDropHighlight();
+      this.clearDragSpringTimer();
+      this.stopDragAutoScroll();
+      return;
     }
     if (!this.currentDropEl) return;
     if (e.relatedTarget instanceof Node && this.currentDropEl.contains(e.relatedTarget)) return;
@@ -6245,8 +6618,8 @@ export class FolderBoardView extends ItemView {
       return;
     }
 
-    const dropEl = this.resolveDropTarget(e.target);
-    if (!dropEl) {
+    const dropTarget = this.resolveDropTarget(e.target);
+    if (!dropTarget) {
       this.handleDragEnd();
       return;
     }
@@ -6263,11 +6636,10 @@ export class FolderBoardView extends ItemView {
     }
 
     if (paths.length > 0) {
-      if (dropEl.hasAttribute("data-drop-shelf")) {
+      if (dropTarget.kind === "shelf") {
         this.addPathsToShelf(paths);
-      } else if (dropEl.hasAttribute("data-drop-folder")) {
-        const destFolderPath = normalizeFolderStr(dropEl.getAttribute("data-drop-folder"));
-        void this.moveFiles(paths, destFolderPath);
+      } else {
+        void this.moveFiles(paths, dropTarget.folderPath);
       }
     }
 
@@ -6279,6 +6651,9 @@ export class FolderBoardView extends ItemView {
     this.draggingCardPath = null;
     this.isDragging = false;
     this.setDropHighlight(null);
+    this.clearSubfolderDropHighlight();
+    this.clearDragSpringTimer();
+    this.stopDragAutoScroll();
     this.clearReorderHighlight();
     this.clearPinReorderHighlight();
     this.renderShelf();

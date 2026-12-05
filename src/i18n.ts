@@ -428,11 +428,11 @@ export const i18n = {
   settingEdgeAdaptive: () => tr("모드 적응형 (추천)", "Adaptive (recommended)"),
   settingEdgeLoop: () => tr("항상 카드 내부 순환", "Always loop within card"),
   settingFlowSubfolderGuidesName: () =>
-    tr("Flow 모드 하위 폴더 세로선 표시 (호버·선택 시)", "Show Flow subfolder guide lines (on hover/focus)"),
+    tr("하위 폴더 세로선 표시 (호버·선택 시)", "Show subfolder guide lines (on hover/focus)"),
   settingFlowSubfolderGuidesDesc: () =>
     tr(
-      "Flow 모드에서 카드에 마우스를 올리거나 선택했을 때 2단계 이상 하위 폴더의 수직 계층선을 부드럽게 표시합니다. (보드 상단 툴바 버튼으로도 즉시 토글 가능)",
-      "Gently reveals vertical indentation guide lines for nested subfolders when hovering or focusing a card in Flow mode. (Also toggleable from the Flow toolbar.)"
+      "Flow · Horizontal · Vertical 모든 모드에서 카드에 마우스를 올리거나 선택했을 때 2단계 이상 하위 폴더의 수직 계층선을 부드럽게 표시합니다. (보드 상단 툴바 버튼으로도 일괄 토글 가능)",
+      "Gently reveals vertical indentation guide lines for nested subfolders when hovering or focusing a card across Flow, Horizontal, and Vertical modes. (Also toggleable from the board toolbar.)"
     ),
 
   settingResetOrderName: () => tr("사용자 지정 폴더 순서 초기화", "Reset custom folder order"),
