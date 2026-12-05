@@ -92,6 +92,16 @@ export const i18n = {
     tr("폴더 순서 정렬 (현재 모드 1회 정렬 · 이후 자유 드래그)", "Sort folders (one-shot for current mode · drag freely after)"),
   batchCardSizeAria: () =>
     tr("현재 화면 카드 크기 일괄 적용", "Batch resize cards in current view"),
+  flowSubfolderGuidesOnAria: () =>
+    tr(
+      "하위 폴더 세로선 표시 켜짐 — 호버·선택 시 표시 (클릭해 끄기)",
+      "Subfolder guide lines ON — shown on hover/focus (click to disable)"
+    ),
+  flowSubfolderGuidesOffAria: () =>
+    tr(
+      "하위 폴더 세로선 표시 끄기 상태 — 클릭해 호버·선택 시 표시 켜기",
+      "Subfolder guide lines OFF — click to show on hover/focus"
+    ),
   batchFlowSizeInf: () => tr("∞ (전체 자동 확장)", "∞ (auto-grow all)"),
   batchGridSizeAuto: () => tr("자동 기본 높이로 초기화", "Reset to auto default height"),
   batchGridSizeAutoShort: () => tr("자동 기본 높이", "Auto default height"),
@@ -417,6 +427,13 @@ export const i18n = {
     ),
   settingEdgeAdaptive: () => tr("모드 적응형 (추천)", "Adaptive (recommended)"),
   settingEdgeLoop: () => tr("항상 카드 내부 순환", "Always loop within card"),
+  settingFlowSubfolderGuidesName: () =>
+    tr("Flow 모드 하위 폴더 세로선 표시 (호버·선택 시)", "Show Flow subfolder guide lines (on hover/focus)"),
+  settingFlowSubfolderGuidesDesc: () =>
+    tr(
+      "Flow 모드에서 카드에 마우스를 올리거나 선택했을 때 2단계 이상 하위 폴더의 수직 계층선을 부드럽게 표시합니다. (보드 상단 툴바 버튼으로도 즉시 토글 가능)",
+      "Gently reveals vertical indentation guide lines for nested subfolders when hovering or focusing a card in Flow mode. (Also toggleable from the Flow toolbar.)"
+    ),
 
   settingResetOrderName: () => tr("사용자 지정 폴더 순서 초기화", "Reset custom folder order"),
   settingResetOrderDesc: () =>

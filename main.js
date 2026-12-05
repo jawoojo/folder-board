@@ -102,6 +102,14 @@ var i18n = {
   fileSortMtimeAria: () => tr("\uD30C\uC77C \uC815\uB82C: \uCD5C\uADFC \uC218\uC815\uC21C", "File sort: Modified time"),
   folderSortAria: () => tr("\uD3F4\uB354 \uC21C\uC11C \uC815\uB82C (\uD604\uC7AC \uBAA8\uB4DC 1\uD68C \uC815\uB82C \xB7 \uC774\uD6C4 \uC790\uC720 \uB4DC\uB798\uADF8)", "Sort folders (one-shot for current mode \xB7 drag freely after)"),
   batchCardSizeAria: () => tr("\uD604\uC7AC \uD654\uBA74 \uCE74\uB4DC \uD06C\uAE30 \uC77C\uAD04 \uC801\uC6A9", "Batch resize cards in current view"),
+  flowSubfolderGuidesOnAria: () => tr(
+    "\uD558\uC704 \uD3F4\uB354 \uC138\uB85C\uC120 \uD45C\uC2DC \uCF1C\uC9D0 \u2014 \uD638\uBC84\xB7\uC120\uD0DD \uC2DC \uD45C\uC2DC (\uD074\uB9AD\uD574 \uB044\uAE30)",
+    "Subfolder guide lines ON \u2014 shown on hover/focus (click to disable)"
+  ),
+  flowSubfolderGuidesOffAria: () => tr(
+    "\uD558\uC704 \uD3F4\uB354 \uC138\uB85C\uC120 \uD45C\uC2DC \uB044\uAE30 \uC0C1\uD0DC \u2014 \uD074\uB9AD\uD574 \uD638\uBC84\xB7\uC120\uD0DD \uC2DC \uD45C\uC2DC \uCF1C\uAE30",
+    "Subfolder guide lines OFF \u2014 click to show on hover/focus"
+  ),
   batchFlowSizeInf: () => tr("\u221E (\uC804\uCCB4 \uC790\uB3D9 \uD655\uC7A5)", "\u221E (auto-grow all)"),
   batchGridSizeAuto: () => tr("\uC790\uB3D9 \uAE30\uBCF8 \uB192\uC774\uB85C \uCD08\uAE30\uD654", "Reset to auto default height"),
   batchGridSizeAutoShort: () => tr("\uC790\uB3D9 \uAE30\uBCF8 \uB192\uC774", "Auto default height"),
@@ -355,6 +363,11 @@ var i18n = {
   ),
   settingEdgeAdaptive: () => tr("\uBAA8\uB4DC \uC801\uC751\uD615 (\uCD94\uCC9C)", "Adaptive (recommended)"),
   settingEdgeLoop: () => tr("\uD56D\uC0C1 \uCE74\uB4DC \uB0B4\uBD80 \uC21C\uD658", "Always loop within card"),
+  settingFlowSubfolderGuidesName: () => tr("Flow \uBAA8\uB4DC \uD558\uC704 \uD3F4\uB354 \uC138\uB85C\uC120 \uD45C\uC2DC (\uD638\uBC84\xB7\uC120\uD0DD \uC2DC)", "Show Flow subfolder guide lines (on hover/focus)"),
+  settingFlowSubfolderGuidesDesc: () => tr(
+    "Flow \uBAA8\uB4DC\uC5D0\uC11C \uCE74\uB4DC\uC5D0 \uB9C8\uC6B0\uC2A4\uB97C \uC62C\uB9AC\uAC70\uB098 \uC120\uD0DD\uD588\uC744 \uB54C 2\uB2E8\uACC4 \uC774\uC0C1 \uD558\uC704 \uD3F4\uB354\uC758 \uC218\uC9C1 \uACC4\uCE35\uC120\uC744 \uBD80\uB4DC\uB7FD\uAC8C \uD45C\uC2DC\uD569\uB2C8\uB2E4. (\uBCF4\uB4DC \uC0C1\uB2E8 \uD234\uBC14 \uBC84\uD2BC\uC73C\uB85C\uB3C4 \uC989\uC2DC \uD1A0\uAE00 \uAC00\uB2A5)",
+    "Gently reveals vertical indentation guide lines for nested subfolders when hovering or focusing a card in Flow mode. (Also toggleable from the Flow toolbar.)"
+  ),
   settingResetOrderName: () => tr("\uC0AC\uC6A9\uC790 \uC9C0\uC815 \uD3F4\uB354 \uC21C\uC11C \uCD08\uAE30\uD654", "Reset custom folder order"),
   settingResetOrderDesc: () => tr(
     "Flow \xB7 Vertical \xB7 Horizontal \uBAA8\uB4E0 \uBAA8\uB4DC\uC5D0 \uC800\uC7A5\uB41C \uCE74\uB4DC \uC21C\uC11C\uB97C \uAE30\uBCF8 \uC774\uB984\uC21C\uC73C\uB85C \uB418\uB3CC\uB9BD\uB2C8\uB2E4.",
@@ -1045,6 +1058,11 @@ var FolderBoardSettingTab = class extends import_obsidian5.PluginSettingTab {
         })
       );
     }
+    new import_obsidian5.Setting(containerEl).setName(i18n.settingFlowSubfolderGuidesName()).setDesc(i18n.settingFlowSubfolderGuidesDesc()).addToggle(
+      (toggle) => toggle.setValue(this.plugin.settings.showFlowSubfolderGuides).onChange(async (value) => {
+        await this.plugin.setShowFlowSubfolderGuides(value);
+      })
+    );
     new import_obsidian5.Setting(containerEl).setName(i18n.settingEdgeBehaviorName()).setDesc(i18n.settingEdgeBehaviorDesc()).addDropdown(
       (dd) => dd.addOption("adaptive", i18n.settingEdgeAdaptive()).addOption("loop", i18n.settingEdgeLoop()).setValue(this.plugin.settings.verticalEdgeBehavior).onChange(async (value) => {
         this.plugin.settings.verticalEdgeBehavior = value;
@@ -1582,7 +1600,8 @@ var DEFAULT_SETTINGS = {
   itemHighlights: {},
   boldItems: [],
   lastHighlightColor: "gray",
-  pinnedItems: []
+  pinnedItems: [],
+  showFlowSubfolderGuides: false
 };
 
 // src/board-view.ts
@@ -2344,6 +2363,17 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     this.batchCardSizeBtnEl.addEventListener("click", () => {
       this.openBatchCardSizeMenu(this.batchCardSizeBtnEl);
     });
+    this.flowGuidesBtnEl = controls.createEl("button", {
+      cls: "clickable-icon fb-tool-btn",
+      attr: { "aria-label": i18n.flowSubfolderGuidesOffAria() }
+    });
+    (0, import_obsidian7.setIcon)(
+      this.flowGuidesBtnEl,
+      this.pickAvailableIcon(["indent-increase", "list-indent-increase", "git-branch", "align-left"], "list-tree")
+    );
+    this.flowGuidesBtnEl.addEventListener("click", () => {
+      void this.plugin.setShowFlowSubfolderGuides(!this.plugin.settings.showFlowSubfolderGuides);
+    });
     controls.createDiv({ cls: "fb-divider" });
     this.newNoteBtnEl = controls.createEl("button", { cls: "clickable-icon fb-tool-btn" });
     (0, import_obsidian7.setIcon)(this.newNoteBtnEl, "file-plus");
@@ -2957,11 +2987,24 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       s.sortBy === "name" ? i18n.fileSortNameAria() : i18n.fileSortMtimeAria()
     );
     this.updateActionTooltipsOnly();
+    this.syncFlowSubfolderGuidesState();
     this.syncSidebarCollapseButtonState();
     this.syncPinButtonState();
     this.syncStartupButtonState();
     this.qlBtnEl.toggleClass("is-active", this.quickLookOpen);
     this.canvasEl?.toggleClass("is-quick-edit-open", this.isQuickEditSnapActive());
+  }
+  syncFlowSubfolderGuidesState() {
+    const enabled = this.plugin.settings.showFlowSubfolderGuides;
+    const isFlow = this.plugin.settings.gridCols === "flow";
+    this.shellEl?.toggleClass("has-flow-subfolder-guides", enabled);
+    if (!this.flowGuidesBtnEl) return;
+    this.flowGuidesBtnEl.toggleClass("is-hidden", !isFlow);
+    this.flowGuidesBtnEl.toggleClass("is-active", enabled);
+    this.flowGuidesBtnEl.setAttr(
+      "aria-label",
+      enabled ? i18n.flowSubfolderGuidesOnAria() : i18n.flowSubfolderGuidesOffAria()
+    );
   }
   renderBreadcrumb() {
     this.breadcrumbEl.empty();
@@ -4497,8 +4540,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         const isSelected = this.selectedPaths.has(item.path);
         const isPinned = !cardModel.isRecentCard && this.plugin.isItemPinned(item.path);
         const isCarryFolder = isCarrying && cardIdx === this.carryCardIndex && this.carryTargetFolderPath === item.path;
+        const hasFlowGuides = isFlowMode && item.depth > 0;
         const row = listEl.createDiv({
-          cls: "tree-item-self is-clickable nav-folder-title fb-row" + (isSelected ? " is-selected" : "") + (isFocused ? " is-focused" : "") + (isCut ? " is-cut" : "") + (isPinned ? " is-pinned" : "") + (isCarryFolder ? " is-carry-target" : ""),
+          cls: "tree-item-self is-clickable nav-folder-title fb-row" + (hasFlowGuides ? " has-tree-guides" : "") + (isSelected ? " is-selected" : "") + (isFocused ? " is-focused" : "") + (isCut ? " is-cut" : "") + (isPinned ? " is-pinned" : "") + (isCarryFolder ? " is-carry-target" : ""),
           attr: {
             "data-path": item.path,
             "data-drag-path": item.path,
@@ -4510,6 +4554,10 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
           }
         });
         row.style.paddingLeft = `${8 + item.depth * 14}px`;
+        if (hasFlowGuides) {
+          const guideEl = row.createSpan({ cls: "fb-row-guides", attr: { "aria-hidden": "true" } });
+          guideEl.style.setProperty("--fb-tree-depth", String(item.depth));
+        }
         const caret = row.createSpan({
           cls: "tree-item-icon collapse-icon" + (item.expanded ? "" : " is-collapsed")
         });
@@ -4583,8 +4631,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       } else {
         const isSelected = this.selectedPaths.has(item.path);
         const isPinned = !cardModel.isRecentCard && this.plugin.isItemPinned(item.path);
+        const hasFlowGuides = isFlowMode && item.depth > 0;
         const row = listEl.createDiv({
-          cls: "tree-item-self is-clickable nav-file-title fb-row" + (isSelected ? " is-selected" : "") + (isFocused ? " is-focused" : "") + (isCut ? " is-cut" : "") + (isPinned ? " is-pinned" : ""),
+          cls: "tree-item-self is-clickable nav-file-title fb-row" + (hasFlowGuides ? " has-tree-guides" : "") + (isSelected ? " is-selected" : "") + (isFocused ? " is-focused" : "") + (isCut ? " is-cut" : "") + (isPinned ? " is-pinned" : ""),
           attr: {
             "data-path": item.path,
             "data-drag-path": item.path,
@@ -4595,6 +4644,10 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
           }
         });
         row.style.paddingLeft = `${10 + item.depth * 14}px`;
+        if (hasFlowGuides) {
+          const guideEl = row.createSpan({ cls: "fb-row-guides", attr: { "aria-hidden": "true" } });
+          guideEl.style.setProperty("--fb-tree-depth", String(item.depth));
+        }
         const nIcon = row.createSpan({ cls: "fb-native-icon" });
         const nTitle = row.createSpan({ cls: "tree-item-inner nav-file-title-content" });
         const nLabel = nTitle.createSpan({ cls: "fb-name-label", text: item.name });
@@ -7675,6 +7728,16 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
       }
     }
   }
+  // [ID 6.6.25] Flow 모드 하위 폴더 세로 가이드선 표시 토글 -> 툴바 버튼과 설정 탭 양방향 동기화
+  async setShowFlowSubfolderGuides(enabled) {
+    this.settings.showFlowSubfolderGuides = enabled;
+    await this.saveSettings();
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FOLDER_BOARD)) {
+      if (leaf.view instanceof FolderBoardView) {
+        leaf.view.syncFlowSubfolderGuidesState();
+      }
+    }
+  }
   // [ID 6.6.11] 옵시디언 기본 탐색기 헤더 버튼 주입 및 언로드 정리
   // -> .nav-buttons-container 맨 뒤에 네이티브 클래스로 1개만 추가해 테마·타 플러그인 버튼과 자연스럽게 어우러짐.
   injectFileExplorerLaunchButtons() {
@@ -8246,6 +8309,9 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
     }
     if (typeof this.settings.showRecentFilesCard !== "boolean") {
       this.settings.showRecentFilesCard = DEFAULT_SETTINGS.showRecentFilesCard;
+    }
+    if (typeof this.settings.showFlowSubfolderGuides !== "boolean") {
+      this.settings.showFlowSubfolderGuides = DEFAULT_SETTINGS.showFlowSubfolderGuides;
     }
     if (typeof this.settings.recentFilesCount !== "number" || !Number.isFinite(this.settings.recentFilesCount) || this.settings.recentFilesCount < 1) {
       this.settings.recentFilesCount = DEFAULT_SETTINGS.recentFilesCount;

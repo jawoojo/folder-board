@@ -317,6 +317,15 @@ export class FolderBoardSettingTab extends PluginSettingTab {
     }
 
     new Setting(containerEl)
+      .setName(i18n.settingFlowSubfolderGuidesName())
+      .setDesc(i18n.settingFlowSubfolderGuidesDesc())
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.showFlowSubfolderGuides).onChange(async (value) => {
+          await this.plugin.setShowFlowSubfolderGuides(value);
+        })
+      );
+
+    new Setting(containerEl)
       .setName(i18n.settingEdgeBehaviorName())
       .setDesc(i18n.settingEdgeBehaviorDesc())
       .addDropdown((dd) =>

@@ -64,6 +64,8 @@ export interface FolderBoardSettings {
   lastHighlightColor: HighlightColor;
   // [ID 6.1.14] 폴더 내 상단 고정(Pin) 항목 경로 배열 (배열 순서 = 사용자 고정·드래그 순서)
   pinnedItems: string[];
+  // [ID 6.1.15] Flow 모드 하위 폴더 세로 가이드선 호버·선택 시 표시 여부 (기본 꺼짐)
+  showFlowSubfolderGuides: boolean;
 }
 
 export const DEFAULT_SETTINGS: FolderBoardSettings = {
@@ -95,7 +97,8 @@ export const DEFAULT_SETTINGS: FolderBoardSettings = {
   itemHighlights: {},
   boldItems: [],
   lastHighlightColor: "gray",
-  pinnedItems: []
+  pinnedItems: [],
+  showFlowSubfolderGuides: false
 };
 
 export interface CardTreeItem {

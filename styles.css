@@ -604,6 +604,32 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
   -webkit-column-break-inside: avoid;
 }
 
+/* [ID 6.7.31] Flow 모드 하위 폴더 세로 가이드선 (옵션 토글: .has-flow-subfolder-guides 켜짐 시 호버·선택 카드에서만 노출)
+   -> .tree-item-self::before와 충돌하지 않는 전용 span(.fb-row-guides)으로 테마·아이콘 플러그인 간섭을 원천 차단함. */
+.fb-layout-flow .fb-row.has-tree-guides {
+  position: relative;
+}
+.fb-layout-flow .fb-row-guides {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 15px;
+  width: calc(var(--fb-tree-depth, 1) * 14px);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 140ms ease;
+  background-image: repeating-linear-gradient(
+    to right,
+    color-mix(in srgb, var(--nav-indentation-guide-color, var(--background-modifier-border)) 74%, transparent) 0
+      var(--nav-indentation-guide-width, 1px),
+    transparent var(--nav-indentation-guide-width, 1px) 14px
+  );
+}
+.fb-shell.has-flow-subfolder-guides .fb-layout-flow .fb-card:hover .fb-row-guides,
+.fb-shell.has-flow-subfolder-guides .fb-layout-flow .fb-card.is-focused-card .fb-row-guides {
+  opacity: 1;
+}
+
 .fb-layout-flow .fb-empty-card {
   padding: 5px 8px;
   text-align: left;

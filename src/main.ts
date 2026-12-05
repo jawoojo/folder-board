@@ -280,6 +280,17 @@ export default class FolderBoardPlugin extends Plugin {
     }
   }
 
+  // [ID 6.6.25] Flow 모드 하위 폴더 세로 가이드선 표시 토글 -> 툴바 버튼과 설정 탭 양방향 동기화
+  async setShowFlowSubfolderGuides(enabled: boolean): Promise<void> {
+    this.settings.showFlowSubfolderGuides = enabled;
+    await this.saveSettings();
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FOLDER_BOARD)) {
+      if (leaf.view instanceof FolderBoardView) {
+        leaf.view.syncFlowSubfolderGuidesState();
+      }
+    }
+  }
+
   // [ID 6.6.11] 옵시디언 기본 탐색기 헤더 버튼 주입 및 언로드 정리
   // -> .nav-buttons-container 맨 뒤에 네이티브 클래스로 1개만 추가해 테마·타 플러그인 버튼과 자연스럽게 어우러짐.
   private injectFileExplorerLaunchButtons(): void {
@@ -1024,6 +1035,9 @@ export default class FolderBoardPlugin extends Plugin {
     }
     if (typeof this.settings.showRecentFilesCard !== "boolean") {
       this.settings.showRecentFilesCard = DEFAULT_SETTINGS.showRecentFilesCard;
+    }
+    if (typeof this.settings.showFlowSubfolderGuides !== "boolean") {
+      this.settings.showFlowSubfolderGuides = DEFAULT_SETTINGS.showFlowSubfolderGuides;
     }
     if (
       typeof this.settings.recentFilesCount !== "number" ||

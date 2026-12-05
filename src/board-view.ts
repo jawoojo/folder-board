@@ -200,6 +200,7 @@ export class FolderBoardView extends ItemView {
   private sortBtnEl!: HTMLButtonElement;
   private folderSortBtnEl!: HTMLButtonElement;
   private batchCardSizeBtnEl!: HTMLButtonElement;
+  private flowGuidesBtnEl!: HTMLButtonElement;
   private newNoteBtnEl!: HTMLButtonElement;
   private newFolderBtnEl!: HTMLButtonElement;
   private sidebarAutoCollapseBtnEl!: HTMLButtonElement;
@@ -1034,6 +1035,19 @@ export class FolderBoardView extends ItemView {
       this.openBatchCardSizeMenu(this.batchCardSizeBtnEl);
     });
 
+    // [ID 6.5.101] Flow 모드 하위 폴더 세로 가이드선 표시(호버·선택 시) 원클릭 토글 버튼
+    this.flowGuidesBtnEl = controls.createEl("button", {
+      cls: "clickable-icon fb-tool-btn",
+      attr: { "aria-label": i18n.flowSubfolderGuidesOffAria() }
+    });
+    setIcon(
+      this.flowGuidesBtnEl,
+      this.pickAvailableIcon(["indent-increase", "list-indent-increase", "git-branch", "align-left"], "list-tree")
+    );
+    this.flowGuidesBtnEl.addEventListener("click", () => {
+      void this.plugin.setShowFlowSubfolderGuides(!this.plugin.settings.showFlowSubfolderGuides);
+    });
+
     controls.createDiv({ cls: "fb-divider" });
 
     // 포커싱된 폴더에 새 노트 / 새 폴더 생성
@@ -1765,11 +1779,25 @@ export class FolderBoardView extends ItemView {
     );
 
     this.updateActionTooltipsOnly();
+    this.syncFlowSubfolderGuidesState();
     this.syncSidebarCollapseButtonState();
     this.syncPinButtonState();
     this.syncStartupButtonState();
     this.qlBtnEl.toggleClass("is-active", this.quickLookOpen);
     this.canvasEl?.toggleClass("is-quick-edit-open", this.isQuickEditSnapActive());
+  }
+
+  syncFlowSubfolderGuidesState(): void {
+    const enabled = this.plugin.settings.showFlowSubfolderGuides;
+    const isFlow = this.plugin.settings.gridCols === "flow";
+    this.shellEl?.toggleClass("has-flow-subfolder-guides", enabled);
+    if (!this.flowGuidesBtnEl) return;
+    this.flowGuidesBtnEl.toggleClass("is-hidden", !isFlow);
+    this.flowGuidesBtnEl.toggleClass("is-active", enabled);
+    this.flowGuidesBtnEl.setAttr(
+      "aria-label",
+      enabled ? i18n.flowSubfolderGuidesOnAria() : i18n.flowSubfolderGuidesOffAria()
+    );
   }
 
   private renderBreadcrumb(): void {
@@ -3633,9 +3661,11 @@ export class FolderBoardView extends ItemView {
         const isPinned = !cardModel.isRecentCard && this.plugin.isItemPinned(item.path);
         const isCarryFolder =
           isCarrying && cardIdx === this.carryCardIndex && this.carryTargetFolderPath === item.path;
+        const hasFlowGuides = isFlowMode && item.depth > 0;
         const row = listEl.createDiv({
           cls:
             "tree-item-self is-clickable nav-folder-title fb-row" +
+            (hasFlowGuides ? " has-tree-guides" : "") +
             (isSelected ? " is-selected" : "") +
             (isFocused ? " is-focused" : "") +
             (isCut ? " is-cut" : "") +
@@ -3652,6 +3682,11 @@ export class FolderBoardView extends ItemView {
           }
         });
         row.style.paddingLeft = `${8 + item.depth * 14}px`;
+        if (hasFlowGuides) {
+          // [ID 6.5.101] .tree-item-self::before 충돌(옵시디언 app.css·아이콘 테마) 방지를 위해 전용 span 사용
+          const guideEl = row.createSpan({ cls: "fb-row-guides", attr: { "aria-hidden": "true" } });
+          guideEl.style.setProperty("--fb-tree-depth", String(item.depth));
+        }
 
         const caret = row.createSpan({
           cls: "tree-item-icon collapse-icon" + (item.expanded ? "" : " is-collapsed")
@@ -3734,9 +3769,11 @@ export class FolderBoardView extends ItemView {
       } else {
         const isSelected = this.selectedPaths.has(item.path);
         const isPinned = !cardModel.isRecentCard && this.plugin.isItemPinned(item.path);
+        const hasFlowGuides = isFlowMode && item.depth > 0;
         const row = listEl.createDiv({
           cls:
             "tree-item-self is-clickable nav-file-title fb-row" +
+            (hasFlowGuides ? " has-tree-guides" : "") +
             (isSelected ? " is-selected" : "") +
             (isFocused ? " is-focused" : "") +
             (isCut ? " is-cut" : "") +
@@ -3751,6 +3788,10 @@ export class FolderBoardView extends ItemView {
           }
         });
         row.style.paddingLeft = `${10 + item.depth * 14}px`;
+        if (hasFlowGuides) {
+          const guideEl = row.createSpan({ cls: "fb-row-guides", attr: { "aria-hidden": "true" } });
+          guideEl.style.setProperty("--fb-tree-depth", String(item.depth));
+        }
 
         const nIcon = row.createSpan({ cls: "fb-native-icon" });
         const nTitle = row.createSpan({ cls: "tree-item-inner nav-file-title-content" });
