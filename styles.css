@@ -577,7 +577,7 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
   display: none;
 }
 
-/* 일반 폴더 섹션 내부: 트리 들여쓰기 가이드선 유지 + 열 경계를 자연스럽게 넘어가도록 overflow visible */
+/* [ID 6.7.30] 일반 폴더 섹션 내부: 평소 1단계 세로선 유지, 포커스 카드(.is-focused-card)는 테두리가 범위를 구분하므로 세로선 숨김 */
 .fb-layout-flow .fb-card:not(.is-root-card) .fb-card-body.nav-files-container {
   display: block;
   margin-left: 11px;
@@ -589,7 +589,7 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
   transition: border-left-color 140ms ease;
 }
 .fb-layout-flow .fb-card:not(.is-root-card).is-focused-card .fb-card-body.nav-files-container {
-  border-left-color: var(--nav-indentation-guide-color, var(--background-modifier-border));
+  border-left-color: transparent;
 }
 
 .fb-layout-flow .fb-card.is-root-card .fb-card-body.nav-files-container {
