@@ -555,6 +555,8 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
   padding-bottom: 3px;
 }
 
+/* [ID 6.7.33] 옵시디언 코어 .collapse-icon.is-collapsed svg(-90deg)와의 이중 회전(-180deg = ^) 방지
+   -> 부모 span 회전은 제거하고 svg에만 단일 rotate(-90deg = >)를 적용해 네이티브 탐색기와 꺽쇠 방향을 일치시킴. */
 .fb-section-caret {
   width: 14px;
   height: 14px;
@@ -563,13 +565,17 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
   justify-content: center;
   color: var(--nav-collapse-icon-color, var(--text-faint));
   flex-shrink: 0;
-  transition: transform 130ms ease;
 }
-.fb-section-caret svg {
+.fb-shell .fb-section-caret svg {
   width: 12px;
   height: 12px;
+  transform: rotate(0deg);
+  transition: transform 130ms ease;
 }
-.fb-section-caret.is-collapsed {
+.fb-shell .fb-section-caret.is-collapsed {
+  transform: none;
+}
+.fb-shell .fb-section-caret.is-collapsed svg {
   transform: rotate(-90deg);
 }
 
@@ -597,6 +603,33 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
   padding: 0;
   max-height: none;
   overflow: visible;
+}
+
+/* [ID 6.7.32] 네이티브 탐색기 스타일 폴더 접기·펼치기 높이 슬라이드 래퍼 및 Flow 본문 슬라이드 클리핑 */
+/* -> Vertical·Horizontal의 flex-column 본문 안에서 height→0 축소가 min-height:auto에 막히지 않도록 flex-shrink:0·min-height:0 명시 */
+.fb-slide-wrap {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex-shrink: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  will-change: height, opacity;
+}
+.fb-layout-flow .fb-slide-wrap {
+  display: block;
+}
+.fb-slide-wrap.is-collapsing {
+  pointer-events: none;
+}
+.fb-layout-flow .fb-card:not(.is-root-card) .fb-card-body.nav-files-container.is-sliding,
+.fb-layout-flow .fb-card.is-root-card .fb-card-body.nav-files-container.is-sliding {
+  overflow: hidden;
+  will-change: height, opacity;
+}
+.fb-card-body.nav-files-container.is-collapsing {
+  pointer-events: none;
 }
 
 .fb-layout-flow .fb-row {
@@ -1092,6 +1125,7 @@ body .fb-shell .fb-card-body.nav-files-container::-webkit-scrollbar-thumb:hover 
   opacity: 0.45;
 }
 
+/* [ID 6.7.33] 하위 폴더 꺽쇠도 옵시디언 코어 svg 회전과 중복되지 않도록 svg 단일 회전(접힘 >, 펼침 v)으로 통일 */
 .fb-row .collapse-icon {
   position: static;
   margin: 0;
@@ -1102,13 +1136,17 @@ body .fb-shell .fb-card-body.nav-files-container::-webkit-scrollbar-thumb:hover 
   justify-content: center;
   color: var(--nav-collapse-icon-color, var(--text-faint));
   flex-shrink: 0;
-  transition: transform 130ms ease;
 }
-.fb-row .collapse-icon svg {
+.fb-shell .fb-row .collapse-icon svg {
   width: 12px;
   height: 12px;
+  transform: rotate(0deg);
+  transition: transform 130ms ease;
 }
-.fb-row .collapse-icon.is-collapsed {
+.fb-shell .fb-row .collapse-icon.is-collapsed {
+  transform: none;
+}
+.fb-shell .fb-row .collapse-icon.is-collapsed svg {
   transform: rotate(-90deg);
 }
 

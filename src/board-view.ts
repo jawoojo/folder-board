@@ -75,6 +75,13 @@ const QL_SPLIT_MIN_RATIO = 0.18;
 const QL_SPLIT_MAX_RATIO = 0.75;
 // [ID 6.5.103] 다중 삭제 병렬 청크 크기 -> Windows Shell COM 휴지통 과부하 없이 직렬 지연을 단축함.
 const DELETE_BATCH_CONCURRENCY = 5;
+// [ID 6.5.104] 네이티브 탐색기 스타일 폴더 접기·펼치기 높이 슬라이드 상수 및 Flow 다단 튕김 방지 한계치
+const SLIDE_EXPAND_DURATION_MS = 180;
+const SLIDE_COLLAPSE_DURATION_MS = 175;
+const SLIDE_FALLBACK_DURATION_MS = 125;
+const SLIDE_MAX_ROWS = 60;
+const SLIDE_MAX_FLOW_HEIGHT_PX = 1000;
+const SLIDE_MAX_VISUAL_HEIGHT_PX = 480;
 
 interface WorkspaceSplitNodeLike {
   dimension?: number;
@@ -252,6 +259,7 @@ export class FolderBoardView extends ItemView {
   private refreshTimer: number | null = null;
   private suppressVaultRefresh = false;
   private isBatchDeleting = false;
+  private activeSlideCleanups = new Map<number, () => void>();
   private lateIconSyncTimer: number | null = null;
   private recentFilesDirty = false;
   // [ID 6.5.102] 드래그 앤 드롭 확장: 하위 폴더 영역 블록 강조 · 접힌 폴더 자동 펼침(Spring-load) · 카드/보드 가장자리 자동 스크롤
@@ -859,6 +867,7 @@ export class FolderBoardView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.cancelAllCardSlides();
     this.closeHighlightPalette(false);
     this.closeQuickEditLeaf(false, false);
     if (this.scopeActive && this.viewScope) {
@@ -1674,6 +1683,7 @@ export class FolderBoardView extends ItemView {
   }
 
   private renderGridAndHeader(): void {
+    this.cancelAllCardSlides();
     const cards = this.buildBoardCards();
     this.renderBreadcrumb();
     this.renderGrid(cards);
@@ -5461,18 +5471,374 @@ export class FolderBoardView extends ItemView {
     }
   }
 
-  // [ID 6.5.52] 무깜박임 부분 카드 갱신(In-Place Patch) + 열림 전용 초경량 100ms GPU 슬라이드
-  // -> 전체 gridEl.empty() 대신 변경된 카드 1개의 본문만 교체해 Baseline 테마 화살표 깜박임과 끊김을 0으로 줄이고,
-  // -> 닫힐 때는 0ms 즉각 반응(▾ 화살표만 부드럽게 회전), 열릴 때만 리플로우 없는 GPU opacity+translateY(100ms)를 적용함.
-  private playGpuReveal(el: HTMLElement | null, durationMs = 100): void {
-    if (!el || typeof el.animate !== "function") return;
+  // [ID 6.5.104] 네이티브 탐색기 스타일 폴더 접기·펼치기 높이 슬라이드 + Flow 다단 튕김 방지 안전장치
+  // -> 단일 열·적정 행 수에서는 임시 래퍼(.fb-slide-wrap) 또는 본문의 height/opacity를 145~170ms 슬라이드하고,
+  // -> Flow 열 분리·초대형 폴더·일괄 펼침에서는 리플로우 없는 GPU 페이드 슬라이드로 자동 폴백하며 연타 시 즉시 취소함.
+  private prefersReducedMotion(): boolean {
+    return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+  }
+
+  private cancelCardSlide(cardIdx: number): void {
+    const cleanup = this.activeSlideCleanups.get(cardIdx);
+    if (!cleanup) return;
+    this.activeSlideCleanups.delete(cardIdx);
+    cleanup();
+  }
+
+  private cancelAllCardSlides(): void {
+    for (const cleanup of [...this.activeSlideCleanups.values()]) {
+      cleanup();
+    }
+    this.activeSlideCleanups.clear();
+  }
+
+  private playGpuReveal(el: HTMLElement | null, durationMs = 135): void {
+    if (!el || typeof el.animate !== "function" || this.prefersReducedMotion()) return;
     el.animate(
       [
-        { opacity: 0, transform: "translateY(-4px)" },
+        { opacity: 0, transform: "translateY(-6px)" },
         { opacity: 1, transform: "translateY(0)" }
       ],
-      { duration: durationMs, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
+      { duration: durationMs, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }
     );
+  }
+
+  private isFlowSingleColumn(rows: HTMLElement[]): boolean {
+    if (rows.length <= 1) return true;
+    const firstLeft = rows[0].getBoundingClientRect().left;
+    const lastLeft = rows[rows.length - 1].getBoundingClientRect().left;
+    return Math.abs(firstLeft - lastLeft) <= 12;
+  }
+
+  private unwrapSlideContainer(wrap: HTMLElement): void {
+    if (!wrap.isConnected) return;
+    const parent = wrap.parentElement;
+    if (!parent) {
+      wrap.remove();
+      return;
+    }
+    while (wrap.firstChild) {
+      parent.insertBefore(wrap.firstChild, wrap);
+    }
+    wrap.remove();
+  }
+
+  private playBodyExpandSlide(cardEl: HTMLElement, cardIdx: number, bodyEl: HTMLElement, isFlowMode: boolean): void {
+    if (typeof bodyEl.animate !== "function" || this.prefersReducedMotion()) return;
+    void cardEl;
+
+    const rows = Array.from(bodyEl.querySelectorAll<HTMLElement>(".fb-row"));
+    const rawHeight = bodyEl.scrollHeight;
+    const canHeightSlide =
+      rawHeight > 0 &&
+      rows.length <= SLIDE_MAX_ROWS &&
+      rawHeight <= SLIDE_MAX_FLOW_HEIGHT_PX &&
+      (!isFlowMode || this.isFlowSingleColumn(rows));
+
+    if (!canHeightSlide) {
+      this.playGpuReveal(bodyEl, 140);
+      return;
+    }
+
+    const cs = window.getComputedStyle(bodyEl);
+    const padTop = cs.paddingTop || "0px";
+    const padBottom = cs.paddingBottom || "0px";
+
+    this.cancelCardSlide(cardIdx);
+    bodyEl.addClass("is-sliding");
+
+    let settled = false;
+    const anim = bodyEl.animate(
+      [
+        { height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 },
+        { offset: 0.35, opacity: 0.85 },
+        { height: `${rawHeight}px`, paddingTop: padTop, paddingBottom: padBottom, opacity: 1 }
+      ],
+      { duration: SLIDE_EXPAND_DURATION_MS, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }
+    );
+
+    const finalize = (cancelled: boolean) => {
+      if (settled) return;
+      settled = true;
+      if (this.activeSlideCleanups.get(cardIdx) === cancelFn) {
+        this.activeSlideCleanups.delete(cardIdx);
+      }
+      bodyEl.removeClass("is-sliding");
+      if (!cancelled && isFlowMode) {
+        this.scheduleFlowColResizersSync();
+      }
+    };
+
+    const cancelFn = () => {
+      anim.cancel();
+      finalize(true);
+    };
+
+    this.activeSlideCleanups.set(cardIdx, cancelFn);
+    anim.onfinish = () => finalize(false);
+    anim.oncancel = () => finalize(true);
+  }
+
+  private playSubfolderExpandSlide(
+    cardEl: HTMLElement,
+    cardIdx: number,
+    folderPath: string,
+    isFlowMode: boolean
+  ): void {
+    if (this.prefersReducedMotion()) return;
+    void cardEl;
+    const descendants = this.findRenderedDescendantRows(cardIdx, folderPath);
+    if (descendants.length === 0) return;
+
+    const parent = descendants[0].parentElement;
+    const contiguous = Boolean(parent) && descendants.every((r) => r.parentElement === parent);
+    const canTryHeightSlide =
+      contiguous &&
+      descendants.length <= SLIDE_MAX_ROWS &&
+      (!isFlowMode || this.isFlowSingleColumn(descendants));
+
+    if (!canTryHeightSlide || !parent) {
+      for (const row of descendants) {
+        this.playGpuReveal(row, 130);
+      }
+      return;
+    }
+
+    const wrap = createDiv({ cls: "fb-slide-wrap" });
+    parent.insertBefore(wrap, descendants[0]);
+    for (const row of descendants) {
+      wrap.appendChild(row);
+    }
+
+    const rawHeight = wrap.scrollHeight;
+    if (rawHeight <= 0 || typeof wrap.animate !== "function" || (isFlowMode && rawHeight > SLIDE_MAX_FLOW_HEIGHT_PX)) {
+      this.unwrapSlideContainer(wrap);
+      for (const row of descendants) {
+        this.playGpuReveal(row, 130);
+      }
+      return;
+    }
+
+    this.cancelCardSlide(cardIdx);
+    const targetHeight = isFlowMode ? rawHeight : Math.min(rawHeight, SLIDE_MAX_VISUAL_HEIGHT_PX);
+
+    let settled = false;
+    const anim = wrap.animate(
+      [
+        { height: "0px", opacity: 0 },
+        { offset: 0.35, opacity: 0.85 },
+        { height: `${targetHeight}px`, opacity: 1 }
+      ],
+      { duration: SLIDE_EXPAND_DURATION_MS, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }
+    );
+
+    const finalize = (cancelled: boolean) => {
+      if (settled) return;
+      settled = true;
+      if (this.activeSlideCleanups.get(cardIdx) === cancelFn) {
+        this.activeSlideCleanups.delete(cardIdx);
+      }
+      this.unwrapSlideContainer(wrap);
+      if (!cancelled && isFlowMode) {
+        this.scheduleFlowColResizersSync();
+      }
+    };
+
+    const cancelFn = () => {
+      anim.cancel();
+      finalize(true);
+    };
+
+    this.activeSlideCleanups.set(cardIdx, cancelFn);
+    anim.onfinish = () => finalize(false);
+    anim.oncancel = () => finalize(true);
+  }
+
+  private playFlowSectionCollapseSlide(cardIdx: number, folderPath: string): boolean {
+    if (this.prefersReducedMotion()) return false;
+    const cardModel = this.renderedCards[cardIdx];
+    const cardEl = this.gridEl.querySelector<HTMLElement>(`.fb-card[data-card-index="${cardIdx}"]`);
+    if (!cardModel || !cardEl) return false;
+
+    const prevBody = cardEl.querySelector<HTMLElement>(".fb-card-body");
+    if (!prevBody || typeof prevBody.animate !== "function") return false;
+
+    const rows = Array.from(prevBody.querySelectorAll<HTMLElement>(".fb-row"));
+    const rawHeight = prevBody.scrollHeight;
+    if (rawHeight <= 0) return false;
+
+    const canHeightSlide =
+      rawHeight <= SLIDE_MAX_FLOW_HEIGHT_PX && rows.length <= SLIDE_MAX_ROWS && this.isFlowSingleColumn(rows);
+    const cs = window.getComputedStyle(prevBody);
+    const padTop = cs.paddingTop || "0px";
+    const padBottom = cs.paddingBottom || "0px";
+
+    this.cancelCardSlide(cardIdx);
+
+    // 모델·포커스·화살표·아이콘은 0ms 즉시 접힘 상태로 확정해 슬라이드 도중 키보드 이동에도 입력이 밀리지 않게 함
+    cardModel.isCollapsedSection = true;
+    cardModel.items = [];
+    if (this.focusedCardIndex === cardIdx) {
+      this.focusedItemKey = CARD_HEADER_KEY;
+    }
+    cardEl.querySelector(".fb-section-caret")?.addClass("is-collapsed");
+    if (!cardModel.isRootCard && !cardModel.isRecentCard) {
+      const hdrIcon = cardEl.querySelector<HTMLElement>(".fb-card-header .fb-native-icon");
+      const hdrTitle = cardEl.querySelector<HTMLElement>(".fb-card-header .fb-card-title");
+      if (hdrIcon && hdrTitle) {
+        applyNativeDecoration(this.app, cardModel.folderPath, hdrIcon, hdrTitle, "folder", false);
+      }
+    }
+    cardEl.querySelector(".fb-flow-scroll-footer")?.remove();
+    prevBody.addClass("is-sliding");
+    prevBody.addClass("is-collapsing");
+    this.syncFocusAndSelectionDOM();
+
+    let settled = false;
+    const anim = canHeightSlide
+      ? prevBody.animate(
+          [
+            { height: `${rawHeight}px`, paddingTop: padTop, paddingBottom: padBottom, opacity: 1 },
+            { offset: 0.65, opacity: 0.78 },
+            { height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 }
+          ],
+          { duration: SLIDE_COLLAPSE_DURATION_MS, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fill: "forwards" }
+        )
+      : prevBody.animate(
+          [
+            { opacity: 1, transform: "translateY(0)" },
+            { opacity: 0, transform: "translateY(-5px)" }
+          ],
+          { duration: SLIDE_FALLBACK_DURATION_MS, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fill: "forwards" }
+        );
+
+    const finalize = (cancelled: boolean) => {
+      if (settled) return;
+      settled = true;
+      if (this.activeSlideCleanups.get(cardIdx) === cancelFn) {
+        this.activeSlideCleanups.delete(cardIdx);
+      }
+      if (!cancelled) {
+        this.patchCardInPlace(cardIdx);
+      } else {
+        prevBody.removeClass("is-sliding");
+        prevBody.removeClass("is-collapsing");
+      }
+    };
+
+    const cancelFn = () => {
+      anim.cancel();
+      finalize(true);
+    };
+
+    this.activeSlideCleanups.set(cardIdx, cancelFn);
+    anim.onfinish = () => finalize(false);
+    anim.oncancel = () => finalize(true);
+    void folderPath;
+    return true;
+  }
+
+  private playSubfolderCollapseSlide(cardIdx: number, folderPath: string): boolean {
+    if (this.prefersReducedMotion()) return false;
+    const cardEl = this.gridEl.querySelector<HTMLElement>(`.fb-card[data-card-index="${cardIdx}"]`);
+    if (!cardEl) return false;
+
+    const isFlowMode = this.plugin.settings.gridCols === "flow";
+    const descendants = this.findRenderedDescendantRows(cardIdx, folderPath);
+    if (descendants.length === 0) return false;
+
+    const parent = descendants[0].parentElement;
+    if (!parent || !descendants.every((r) => r.parentElement === parent)) return false;
+
+    this.cancelCardSlide(cardIdx);
+
+    const wrap = createDiv({ cls: "fb-slide-wrap is-collapsing" });
+    parent.insertBefore(wrap, descendants[0]);
+    for (const row of descendants) {
+      wrap.appendChild(row);
+    }
+
+    const rawHeight = wrap.scrollHeight;
+    if (rawHeight <= 0 || typeof wrap.animate !== "function") {
+      this.unwrapSlideContainer(wrap);
+      return false;
+    }
+
+    const canHeightSlide =
+      descendants.length <= SLIDE_MAX_ROWS &&
+      (!isFlowMode || (rawHeight <= SLIDE_MAX_FLOW_HEIGHT_PX && this.isFlowSingleColumn(descendants)));
+
+    // 모델·포커스·화살표·아이콘을 0ms 즉시 닫힘 상태로 동기화해 슬라이드 도중 키보드 이동에도 닫힌 자식으로 포커스가 빠지지 않게 함
+    const cardModel = this.renderedCards[cardIdx];
+    const prefix = `${folderPath}/`;
+    if (cardModel) {
+      cardModel.items = cardModel.items
+        .filter((it) => !it.path.startsWith(prefix))
+        .map((it) => (it.type === "folder" && it.path === folderPath ? { ...it, expanded: false } : it));
+      if (this.focusedCardIndex === cardIdx && this.focusedItemKey) {
+        const focusedPath = this.focusedItemKey.startsWith("folder:")
+          ? this.focusedItemKey.slice(7)
+          : extractFilePathFromKey(this.focusedItemKey) || "";
+        if (focusedPath.startsWith(prefix)) {
+          this.focusedItemKey = `folder:${folderPath}`;
+        }
+      }
+    }
+    const folderRow = Array.from(cardEl.querySelectorAll<HTMLElement>(".fb-row.nav-folder-title")).find(
+      (el) => el.dataset.path === folderPath
+    );
+    if (folderRow) {
+      folderRow.querySelector(".collapse-icon")?.addClass("is-collapsed");
+      const fIcon = folderRow.querySelector<HTMLElement>(".fb-native-icon");
+      const fTitle = folderRow.querySelector<HTMLElement>(".nav-folder-title-content");
+      if (fIcon && fTitle) {
+        applyNativeDecoration(this.app, folderPath, fIcon, fTitle, "folder", false);
+      }
+    }
+    this.syncFocusAndSelectionDOM();
+
+    const startHeight = isFlowMode ? rawHeight : Math.min(rawHeight, SLIDE_MAX_VISUAL_HEIGHT_PX);
+    let settled = false;
+    const anim = canHeightSlide
+      ? wrap.animate(
+          [
+            { height: `${startHeight}px`, opacity: 1 },
+            { offset: 0.65, opacity: 0.78 },
+            { height: "0px", opacity: 0 }
+          ],
+          { duration: SLIDE_COLLAPSE_DURATION_MS, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fill: "forwards" }
+        )
+      : wrap.animate(
+          [
+            { opacity: 1, transform: "translateY(0)" },
+            { opacity: 0, transform: "translateY(-5px)" }
+          ],
+          { duration: SLIDE_FALLBACK_DURATION_MS, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fill: "forwards" }
+        );
+
+    const finalize = (cancelled: boolean) => {
+      if (settled) return;
+      settled = true;
+      if (this.activeSlideCleanups.get(cardIdx) === cancelFn) {
+        this.activeSlideCleanups.delete(cardIdx);
+      }
+      if (!cancelled) {
+        wrap.remove();
+        this.patchCardInPlace(cardIdx);
+      } else {
+        this.unwrapSlideContainer(wrap);
+      }
+    };
+
+    const cancelFn = () => {
+      anim.cancel();
+      finalize(true);
+    };
+
+    this.activeSlideCleanups.set(cardIdx, cancelFn);
+    anim.onfinish = () => finalize(false);
+    anim.oncancel = () => finalize(true);
+    return true;
   }
 
   private findRenderedDescendantRows(cardIdx: number, folderPath: string): HTMLElement[] {
@@ -5487,8 +5853,15 @@ export class FolderBoardView extends ItemView {
 
   private patchCardInPlace(
     cardIdx: number,
-    options: { animateBody?: boolean; animateSubfolderPath?: string; skipSync?: boolean } = {}
+    options: {
+      animateBody?: boolean;
+      animateSubfolderPath?: string;
+      fastRevealOnly?: boolean;
+      skipSync?: boolean;
+    } = {}
   ): void {
+    this.cancelCardSlide(cardIdx);
+
     const cardModel = this.renderedCards[cardIdx];
     const cardEl = this.gridEl.querySelector<HTMLElement>(`.fb-card[data-card-index="${cardIdx}"]`);
     if (!cardModel || !cardEl) {
@@ -5548,15 +5921,23 @@ export class FolderBoardView extends ItemView {
     }
 
     if (options.animateBody && newBody) {
-      this.playGpuReveal(newBody, 105);
+      if (options.fastRevealOnly) {
+        this.playGpuReveal(newBody, 115);
+      } else {
+        this.playBodyExpandSlide(cardEl, cardIdx, newBody, isFlowMode);
+      }
       const newFooter = cardEl.querySelector<HTMLElement>(".fb-flow-scroll-footer");
-      if (newFooter && typeof newFooter.animate === "function") {
-        newFooter.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 95, easing: "ease-out" });
+      if (newFooter && typeof newFooter.animate === "function" && !this.prefersReducedMotion()) {
+        newFooter.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 130, easing: "ease-out" });
       }
     } else if (options.animateSubfolderPath) {
-      const descendants = this.findRenderedDescendantRows(cardIdx, options.animateSubfolderPath);
-      for (const row of descendants) {
-        this.playGpuReveal(row, 100);
+      if (options.fastRevealOnly) {
+        const descendants = this.findRenderedDescendantRows(cardIdx, options.animateSubfolderPath);
+        for (const row of descendants) {
+          this.playGpuReveal(row, 115);
+        }
+      } else {
+        this.playSubfolderExpandSlide(cardEl, cardIdx, options.animateSubfolderPath, isFlowMode);
       }
     }
 
@@ -5571,12 +5952,18 @@ export class FolderBoardView extends ItemView {
     const willExpand = this.plugin.isFlowSectionCollapsed(folderPath);
     // 메모리 상태는 즉시 반영하고 디스크 저장은 백그라운드로 비동기 처리 (0ms UI 응답)
     void this.plugin.toggleFlowSectionCollapsed(folderPath);
+    if (!willExpand && this.playFlowSectionCollapseSlide(cardIdx, folderPath)) {
+      return;
+    }
     this.patchCardInPlace(cardIdx, { animateBody: willExpand });
   }
 
   private toggleInlineSubfolderInPlace(cardIdx: number, folderPath: string): void {
     const willExpand = !this.plugin.isFolderExpanded(folderPath);
     void this.plugin.toggleFolderExpanded(folderPath);
+    if (!willExpand && this.playSubfolderCollapseSlide(cardIdx, folderPath)) {
+      return;
+    }
     this.patchCardInPlace(cardIdx, { animateSubfolderPath: willExpand ? folderPath : undefined });
   }
 
@@ -5622,6 +6009,7 @@ export class FolderBoardView extends ItemView {
         if (card.isRootCard) return;
         this.patchCardInPlace(idx, {
           animateBody: expanded && isFlowMode && prevCollapsedIdx.has(idx),
+          fastRevealOnly: true,
           skipSync: true
         });
       });
@@ -5659,14 +6047,22 @@ export class FolderBoardView extends ItemView {
       const hasExpandedDescendant = subfolders.some((p) => this.plugin.isFolderExpanded(p));
       if (hasExpandedDescendant) {
         void this.plugin.setFoldersExpandedBatch(subfolders, false);
+        this.patchCardInPlace(cardIdx);
       } else if (!isCardRootScope) {
         void this.plugin.setFoldersExpandedBatch([targetFolderPath], false);
         this.focusedItemKey = `folder:${targetFolderPath}`;
+        if (!this.playSubfolderCollapseSlide(cardIdx, targetFolderPath)) {
+          this.patchCardInPlace(cardIdx);
+        }
       } else if (isFlowMode) {
         void this.plugin.setFlowSectionsCollapsedBatch([curCard.folderPath], true);
         this.focusedItemKey = CARD_HEADER_KEY;
+        if (!this.playFlowSectionCollapseSlide(cardIdx, curCard.folderPath)) {
+          this.patchCardInPlace(cardIdx);
+        }
+      } else {
+        this.patchCardInPlace(cardIdx);
       }
-      this.patchCardInPlace(cardIdx);
     }
 
     this.scrollFocusedIntoView();
