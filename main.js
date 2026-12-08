@@ -1558,6 +1558,8 @@ function getFileByPath(app, path) {
 }
 
 // src/types.ts
+var ROOT_CARD_ORDER_KEY = "__root__";
+var RECENT_CARD_ORDER_KEY = "__recent__";
 var HIGHLIGHT_COLORS = [
   "gray",
   "yellow",
@@ -1605,8 +1607,6 @@ var VIEW_TYPE_FOLDER_BOARD = "folder-board-view";
 var DRAG_MIME = "application/x-obsidian-folder-board";
 var CARD_REORDER_MIME = "application/x-obsidian-folder-board-card";
 var CARD_HEADER_KEY = "__card_header__";
-var ROOT_CARD_ORDER_KEY = "__root__";
-var RECENT_CARD_ORDER_KEY = "__recent__";
 var FLOW_SIZE_SM = 4;
 var FLOW_WINDOW_SIZE = 15;
 var CARD_PAGE_JUMP_STEP = 15;
@@ -2595,14 +2595,18 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     );
     this.vaultRefs.push(
       this.app.vault.on("rename", (file, oldPath) => {
-        if (file instanceof import_obsidian7.TFolder) {
-          void this.plugin.renameExpandedFolder(oldPath, file.path);
-        }
-        if (this.currentFolderPath === oldPath) {
-          this.currentFolderPath = normalizeFolderStr(file.path);
+        const cleanOld = normalizeFolderStr(oldPath);
+        const cleanNew = normalizeFolderStr(file.path);
+        const prefix = cleanOld ? `${cleanOld}/` : "";
+        if (this.currentFolderPath === cleanOld) {
+          this.currentFolderPath = cleanNew;
+        } else if (prefix && this.currentFolderPath.startsWith(prefix)) {
+          this.currentFolderPath = `${cleanNew}/${this.currentFolderPath.slice(prefix.length)}`;
         }
         if (this.quickLookPath === oldPath) {
           this.quickLookPath = file.path;
+        } else if (prefix && this.quickLookPath && this.quickLookPath.startsWith(prefix)) {
+          this.quickLookPath = `${cleanNew}/${this.quickLookPath.slice(prefix.length)}`;
         }
         scheduleRefresh();
       })
@@ -7746,6 +7750,12 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
 };
 
 // src/main.ts
+var VIRTUAL_CARD_KEYS = /* @__PURE__ */ new Set(["", ROOT_CARD_ORDER_KEY, RECENT_CARD_ORDER_KEY]);
+var VAULT_SAVE_DEBOUNCE_MS = 200;
+var ORPHAN_PRUNE_STARTUP_DELAY_MS = 4e3;
+var ORPHAN_PRUNE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1e3;
+var ORPHAN_PRUNE_GRACE_MS = 14 * 24 * 60 * 60 * 1e3;
+var ORPHAN_PRUNE_LOCAL_STORAGE_KEY = "folder-board:last-prune-at";
 var FolderBoardPlugin = class extends import_obsidian8.Plugin {
   constructor() {
     super(...arguments);
@@ -7763,6 +7773,8 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
     this.lastBoardVisible = false;
     this.sidebarSyncRaf = null;
     this.startupTimer = null;
+    this.debouncedSaveTimer = null;
+    this.orphanPruneTimer = null;
   }
   async onload() {
     await this.loadSettings();
@@ -7804,6 +7816,7 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
       if (isAppStartup) {
         this.scheduleStartupPage();
       }
+      this.scheduleOrphanPrune();
     });
     this.registerEvent(
       this.app.workspace.on("layout-change", () => {
@@ -7825,17 +7838,17 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
     );
     this.registerEvent(
       this.app.vault.on("rename", (file, oldPath) => {
-        if (file instanceof import_obsidian8.TFile && this.settings.startupNotePath && this.settings.startupNotePath === oldPath) {
-          this.settings.startupNotePath = file.path;
-          void this.saveSettings();
-          this.syncOpenBoardStartupState();
-        }
-        void this.renameItemStylePaths(oldPath, file.path);
+        this.handleVaultRename(file, oldPath);
       })
     );
     this.registerEvent(
       this.app.vault.on("delete", (file) => {
-        void this.deleteItemStylePaths(file.path);
+        this.handleVaultDelete(file);
+      })
+    );
+    this.registerEvent(
+      this.app.vault.on("create", (file) => {
+        this.handleVaultCreate(file);
       })
     );
   }
@@ -8334,6 +8347,15 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
       window.clearTimeout(this.startupTimer);
       this.startupTimer = null;
     }
+    if (this.orphanPruneTimer !== null) {
+      window.clearTimeout(this.orphanPruneTimer);
+      this.orphanPruneTimer = null;
+    }
+    if (this.debouncedSaveTimer !== null) {
+      window.clearTimeout(this.debouncedSaveTimer);
+      this.debouncedSaveTimer = null;
+      void this.saveSettings();
+    }
     if (this.sidebarSyncRaf !== null) {
       window.cancelAnimationFrame(this.sidebarSyncRaf);
       this.sidebarSyncRaf = null;
@@ -8585,16 +8607,47 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
       }
     }
     this.settings.pinnedItems = sanitizedPinned;
+    const sanitizedMissing = {};
+    if (this.settings.missingPaths && typeof this.settings.missingPaths === "object") {
+      for (const [k, v] of Object.entries(this.settings.missingPaths)) {
+        const clean = this.normalizeStoredPath(k);
+        if (clean && !VIRTUAL_CARD_KEYS.has(clean) && typeof v === "number" && Number.isFinite(v) && v > 0) {
+          sanitizedMissing[clean] = v;
+        }
+      }
+    }
+    if (Object.keys(sanitizedMissing).length > 0) {
+      this.settings.missingPaths = sanitizedMissing;
+    } else {
+      delete this.settings.missingPaths;
+    }
     this.expandedSet = new Set(this.settings.expandedFolders || []);
     this.collapsedFlowSet = new Set(this.settings.collapsedFlowSections || []);
     this.boldSet = new Set(rawBold);
     this.rebuildPinnedIndex();
   }
   async saveSettings() {
+    if (this.debouncedSaveTimer !== null) {
+      window.clearTimeout(this.debouncedSaveTimer);
+      this.debouncedSaveTimer = null;
+    }
     this.settings.expandedFolders = [...this.expandedSet];
     this.settings.collapsedFlowSections = [...this.collapsedFlowSet];
     this.settings.boldItems = [...this.boldSet];
+    if (this.settings.missingPaths && Object.keys(this.settings.missingPaths).length === 0) {
+      delete this.settings.missingPaths;
+    }
     await this.saveData(this.settings);
+  }
+  // [ID 6.6.26] 볼트 대량 삭제·이동 시 연속 saveData() 호출을 1회 디스크 쓰기로 병합
+  scheduleDebouncedSave() {
+    if (this.debouncedSaveTimer !== null) {
+      window.clearTimeout(this.debouncedSaveTimer);
+    }
+    this.debouncedSaveTimer = window.setTimeout(() => {
+      this.debouncedSaveTimer = null;
+      void this.saveSettings();
+    }, VAULT_SAVE_DEBOUNCE_MS);
   }
   // [ID 6.6.20] 파일·폴더 이름 텍스트 형광펜 색상 및 굵게(Bold) 영속 관리 + 경로 변경/삭제 자동 추적
   getItemHighlight(path) {
@@ -8668,35 +8721,62 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
       await this.saveSettings();
     }
   }
-  async renameItemStylePaths(oldPath, newPath) {
-    const cleanOld = oldPath.replace(/^\/+|\/+$/g, "");
-    const cleanNew = newPath.replace(/^\/+|\/+$/g, "");
-    if (!cleanOld || !cleanNew || cleanOld === cleanNew) return;
+  // [ID 6.6.26] 통합 경로 정규화·접두사 매칭 및 실시간 rename/delete/create 추적 + 14일 유예 Mark-and-Sweep GC
+  // -> 메모리 상태는 동기적으로 즉시 갱신해 UI 리렌더 일관성을 보장하고, 디스크 저장만 디바운스로 묶음.
+  normalizeStoredPath(raw) {
+    return raw.replace(/^\/+|\/+$/g, "");
+  }
+  getParentFolderPath(cleanPath) {
+    const slashIdx = cleanPath.lastIndexOf("/");
+    return slashIdx >= 0 ? cleanPath.slice(0, slashIdx) : "";
+  }
+  remapPathPrefix(path, cleanOld, cleanNew) {
+    if (path === cleanOld) return cleanNew;
     const prefix = `${cleanOld}/`;
+    if (path.startsWith(prefix)) return `${cleanNew}/${path.slice(prefix.length)}`;
+    return null;
+  }
+  matchesPathOrDescendant(path, cleanTarget) {
+    return path === cleanTarget || path.startsWith(`${cleanTarget}/`);
+  }
+  handleVaultRename(file, oldPath) {
+    const cleanOld = this.normalizeStoredPath(oldPath);
+    const cleanNew = this.normalizeStoredPath(file.path);
+    if (!cleanOld || !cleanNew || cleanOld === cleanNew) return;
     let changed = false;
+    if (this.settings.startupNotePath) {
+      const remappedStartup = this.remapPathPrefix(
+        this.normalizeStoredPath(this.settings.startupNotePath),
+        cleanOld,
+        cleanNew
+      );
+      if (remappedStartup !== null) {
+        this.settings.startupNotePath = remappedStartup;
+        changed = true;
+        this.syncOpenBoardStartupState();
+      }
+    }
+    let highlightsChanged = false;
     const nextHighlights = {};
     for (const [k, v] of Object.entries(this.settings.itemHighlights)) {
-      if (k === cleanOld) {
-        nextHighlights[cleanNew] = v;
-        changed = true;
-      } else if (k.startsWith(prefix)) {
-        nextHighlights[`${cleanNew}/${k.slice(prefix.length)}`] = v;
-        changed = true;
+      const remapped = this.remapPathPrefix(k, cleanOld, cleanNew);
+      if (remapped !== null) {
+        nextHighlights[remapped] = v;
+        highlightsChanged = true;
       } else {
         nextHighlights[k] = v;
       }
     }
-    if (changed) {
+    if (highlightsChanged) {
       this.settings.itemHighlights = nextHighlights;
+      changed = true;
     }
-    const nextBold = /* @__PURE__ */ new Set();
     let boldChanged = false;
+    const nextBold = /* @__PURE__ */ new Set();
     for (const k of this.boldSet) {
-      if (k === cleanOld) {
-        nextBold.add(cleanNew);
-        boldChanged = true;
-      } else if (k.startsWith(prefix)) {
-        nextBold.add(`${cleanNew}/${k.slice(prefix.length)}`);
+      const remapped = this.remapPathPrefix(k, cleanOld, cleanNew);
+      if (remapped !== null) {
+        nextBold.add(remapped);
         boldChanged = true;
       } else {
         nextBold.add(k);
@@ -8706,18 +8786,13 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
       this.boldSet = nextBold;
       changed = true;
     }
+    let pinnedChanged = false;
     const nextPinned = [];
     const seenNextPinned = /* @__PURE__ */ new Set();
-    let pinnedChanged = false;
     for (const k of this.settings.pinnedItems) {
-      let updated = k;
-      if (k === cleanOld) {
-        updated = cleanNew;
-        pinnedChanged = true;
-      } else if (k.startsWith(prefix)) {
-        updated = `${cleanNew}/${k.slice(prefix.length)}`;
-        pinnedChanged = true;
-      }
+      const remapped = this.remapPathPrefix(k, cleanOld, cleanNew);
+      const updated = remapped ?? k;
+      if (remapped !== null) pinnedChanged = true;
       if (!seenNextPinned.has(updated)) {
         seenNextPinned.add(updated);
         nextPinned.push(updated);
@@ -8728,33 +8803,332 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
       this.rebuildPinnedIndex();
       changed = true;
     }
+    if (file instanceof import_obsidian8.TFolder) {
+      let expandedChanged = false;
+      const nextExpanded = /* @__PURE__ */ new Set();
+      for (const k of this.expandedSet) {
+        const remapped = this.remapPathPrefix(k, cleanOld, cleanNew);
+        if (remapped !== null) {
+          nextExpanded.add(remapped);
+          expandedChanged = true;
+        } else {
+          nextExpanded.add(k);
+        }
+      }
+      if (expandedChanged) {
+        this.expandedSet = nextExpanded;
+        changed = true;
+      }
+      let collapsedChanged = false;
+      const nextCollapsed = /* @__PURE__ */ new Set();
+      for (const k of this.collapsedFlowSet) {
+        if (VIRTUAL_CARD_KEYS.has(k)) {
+          nextCollapsed.add(k);
+          continue;
+        }
+        const remapped = this.remapPathPrefix(k, cleanOld, cleanNew);
+        if (remapped !== null) {
+          nextCollapsed.add(remapped);
+          collapsedChanged = true;
+        } else {
+          nextCollapsed.add(k);
+        }
+      }
+      if (collapsedChanged) {
+        this.collapsedFlowSet = nextCollapsed;
+        changed = true;
+      }
+      let flowSizeChanged = false;
+      const nextFlowSizes = {};
+      for (const [k, v] of Object.entries(this.settings.flowWindowSizes)) {
+        if (VIRTUAL_CARD_KEYS.has(k)) {
+          nextFlowSizes[k] = v;
+          continue;
+        }
+        const remapped = this.remapPathPrefix(k, cleanOld, cleanNew);
+        if (remapped !== null) {
+          nextFlowSizes[remapped] = v;
+          flowSizeChanged = true;
+        } else {
+          nextFlowSizes[k] = v;
+        }
+      }
+      if (flowSizeChanged) {
+        this.settings.flowWindowSizes = nextFlowSizes;
+        changed = true;
+      }
+      for (const cardMode of ["vertical", "horizontal"]) {
+        const prevBucket = this.settings.cardRowUnitsByMode[cardMode];
+        let bucketChanged = false;
+        const nextBucket = {};
+        for (const [k, v] of Object.entries(prevBucket)) {
+          if (VIRTUAL_CARD_KEYS.has(k)) {
+            nextBucket[k] = v;
+            continue;
+          }
+          const remapped = this.remapPathPrefix(k, cleanOld, cleanNew);
+          if (remapped !== null) {
+            nextBucket[remapped] = v;
+            bucketChanged = true;
+          } else {
+            nextBucket[k] = v;
+          }
+        }
+        if (bucketChanged) {
+          this.settings.cardRowUnitsByMode[cardMode] = nextBucket;
+          changed = true;
+        }
+      }
+      const oldParent = this.getParentFolderPath(cleanOld);
+      const newParent = this.getParentFolderPath(cleanNew);
+      const sameParent = oldParent === newParent;
+      for (const layoutMode of ["flow", "vertical", "horizontal"]) {
+        const prevMap = this.settings.folderOrderByMode[layoutMode];
+        let modeChanged = false;
+        const nextOrder = {};
+        for (const [parentKey, list] of Object.entries(prevMap)) {
+          const remappedParent = VIRTUAL_CARD_KEYS.has(parentKey) ? null : this.remapPathPrefix(parentKey, cleanOld, cleanNew);
+          const updatedParent = remappedParent ?? parentKey;
+          if (remappedParent !== null) modeChanged = true;
+          const updatedList = [];
+          const seenItem = /* @__PURE__ */ new Set();
+          for (const item of list) {
+            if (VIRTUAL_CARD_KEYS.has(item)) {
+              if (!seenItem.has(item)) {
+                seenItem.add(item);
+                updatedList.push(item);
+              }
+              continue;
+            }
+            if (item === cleanOld && parentKey === oldParent && !sameParent) {
+              modeChanged = true;
+              continue;
+            }
+            const remappedItem = this.remapPathPrefix(item, cleanOld, cleanNew);
+            const nextItem = remappedItem ?? item;
+            if (remappedItem !== null) modeChanged = true;
+            if (!seenItem.has(nextItem)) {
+              seenItem.add(nextItem);
+              updatedList.push(nextItem);
+            }
+          }
+          if (updatedList.length !== list.length) modeChanged = true;
+          if (updatedList.length > 0) {
+            nextOrder[updatedParent] = updatedList;
+          }
+        }
+        if (modeChanged) {
+          this.settings.folderOrderByMode[layoutMode] = nextOrder;
+          changed = true;
+        }
+      }
+    }
+    if (this.settings.missingPaths) {
+      let missingChanged = false;
+      for (const k of Object.keys(this.settings.missingPaths)) {
+        if (this.matchesPathOrDescendant(k, cleanOld) || this.matchesPathOrDescendant(k, cleanNew)) {
+          delete this.settings.missingPaths[k];
+          missingChanged = true;
+        }
+      }
+      if (missingChanged) {
+        if (Object.keys(this.settings.missingPaths).length === 0) {
+          delete this.settings.missingPaths;
+        }
+        changed = true;
+      }
+    }
     if (changed) {
-      await this.saveSettings();
+      this.scheduleDebouncedSave();
     }
   }
-  async deleteItemStylePaths(deletedPath) {
-    const clean = deletedPath.replace(/^\/+|\/+$/g, "");
-    if (!clean) return;
-    const prefix = `${clean}/`;
+  handleVaultDelete(file) {
+    const clean = this.normalizeStoredPath(file.path);
+    if (!clean || VIRTUAL_CARD_KEYS.has(clean)) return;
+    const changed = this.purgePathsMatching((k) => this.matchesPathOrDescendant(this.normalizeStoredPath(k), clean));
+    if (changed) {
+      this.scheduleDebouncedSave();
+    }
+  }
+  handleVaultCreate(file) {
+    if (!this.settings.missingPaths) return;
+    const clean = this.normalizeStoredPath(file.path);
+    if (!clean || !(clean in this.settings.missingPaths)) return;
+    delete this.settings.missingPaths[clean];
+    if (Object.keys(this.settings.missingPaths).length === 0) {
+      delete this.settings.missingPaths;
+    }
+    this.scheduleDebouncedSave();
+  }
+  // [ID 6.6.26] 조건에 일치하는 모든 경로 메타데이터 일괄 제거 (가상 카드 키 "", "__root__", "__recent__" 항상 보호)
+  purgePathsMatching(shouldRemove) {
     let changed = false;
     for (const k of Object.keys(this.settings.itemHighlights)) {
-      if (k === clean || k.startsWith(prefix)) {
+      if (shouldRemove(k)) {
         delete this.settings.itemHighlights[k];
         changed = true;
       }
     }
     for (const k of [...this.boldSet]) {
-      if (k === clean || k.startsWith(prefix)) {
+      if (shouldRemove(k)) {
         this.boldSet.delete(k);
         changed = true;
       }
     }
-    const nextPinned = this.settings.pinnedItems.filter((k) => k !== clean && !k.startsWith(prefix));
+    const nextPinned = this.settings.pinnedItems.filter((k) => !shouldRemove(k));
     if (nextPinned.length !== this.settings.pinnedItems.length) {
       this.settings.pinnedItems = nextPinned;
       this.rebuildPinnedIndex();
       changed = true;
     }
+    for (const k of [...this.expandedSet]) {
+      if (!VIRTUAL_CARD_KEYS.has(k) && shouldRemove(k)) {
+        this.expandedSet.delete(k);
+        changed = true;
+      }
+    }
+    for (const k of [...this.collapsedFlowSet]) {
+      if (!VIRTUAL_CARD_KEYS.has(k) && shouldRemove(k)) {
+        this.collapsedFlowSet.delete(k);
+        changed = true;
+      }
+    }
+    for (const k of Object.keys(this.settings.flowWindowSizes)) {
+      if (!VIRTUAL_CARD_KEYS.has(k) && shouldRemove(k)) {
+        delete this.settings.flowWindowSizes[k];
+        changed = true;
+      }
+    }
+    for (const cardMode of ["vertical", "horizontal"]) {
+      const bucket = this.settings.cardRowUnitsByMode[cardMode];
+      for (const k of Object.keys(bucket)) {
+        if (!VIRTUAL_CARD_KEYS.has(k) && shouldRemove(k)) {
+          delete bucket[k];
+          changed = true;
+        }
+      }
+    }
+    for (const layoutMode of ["flow", "vertical", "horizontal"]) {
+      const prevMap = this.settings.folderOrderByMode[layoutMode];
+      let modeChanged = false;
+      const nextOrder = {};
+      for (const [parentKey, list] of Object.entries(prevMap)) {
+        if (!VIRTUAL_CARD_KEYS.has(parentKey) && shouldRemove(parentKey)) {
+          modeChanged = true;
+          continue;
+        }
+        const filtered = list.filter((item) => VIRTUAL_CARD_KEYS.has(item) || !shouldRemove(item));
+        if (filtered.length !== list.length) modeChanged = true;
+        if (filtered.length > 0) {
+          nextOrder[parentKey] = filtered;
+        }
+      }
+      if (modeChanged) {
+        this.settings.folderOrderByMode[layoutMode] = nextOrder;
+        changed = true;
+      }
+    }
+    if (this.settings.missingPaths) {
+      for (const k of Object.keys(this.settings.missingPaths)) {
+        if (shouldRemove(k)) {
+          delete this.settings.missingPaths[k];
+          changed = true;
+        }
+      }
+      if (Object.keys(this.settings.missingPaths).length === 0) {
+        delete this.settings.missingPaths;
+      }
+    }
+    return changed;
+  }
+  // [ID 6.6.26] 하루 1회 유휴 시점 14일 유예 Mark-and-Sweep GC
+  // -> lastPruneAt은 볼트별 localStorage에 저장해 찌꺼기 없는 날에는 data.json 쓰기·Sync/Git diff를 0으로 유지함.
+  scheduleOrphanPrune() {
+    if (this.orphanPruneTimer !== null) {
+      window.clearTimeout(this.orphanPruneTimer);
+    }
+    this.orphanPruneTimer = window.setTimeout(() => {
+      this.orphanPruneTimer = null;
+      void this.runOrphanPruneIfDue();
+    }, ORPHAN_PRUNE_STARTUP_DELAY_MS);
+  }
+  async runOrphanPruneIfDue() {
+    const now = Date.now();
+    const rawLast = this.app.loadLocalStorage(ORPHAN_PRUNE_LOCAL_STORAGE_KEY);
+    if (typeof rawLast === "number" && Number.isFinite(rawLast) && now - rawLast < ORPHAN_PRUNE_CHECK_INTERVAL_MS) {
+      return;
+    }
+    const root = this.app.vault.getRoot();
+    if (!root || root.children.length === 0) {
+      return;
+    }
+    const folderCandidates = /* @__PURE__ */ new Set();
+    const anyCandidates = /* @__PURE__ */ new Set();
+    const addFolderCandidate = (raw) => {
+      const clean = this.normalizeStoredPath(raw);
+      if (clean && !VIRTUAL_CARD_KEYS.has(clean)) folderCandidates.add(clean);
+    };
+    const addAnyCandidate = (raw) => {
+      const clean = this.normalizeStoredPath(raw);
+      if (clean && !VIRTUAL_CARD_KEYS.has(clean)) anyCandidates.add(clean);
+    };
+    for (const k of this.expandedSet) addFolderCandidate(k);
+    for (const k of this.collapsedFlowSet) addFolderCandidate(k);
+    for (const k of Object.keys(this.settings.flowWindowSizes)) addFolderCandidate(k);
+    for (const cardMode of ["vertical", "horizontal"]) {
+      for (const k of Object.keys(this.settings.cardRowUnitsByMode[cardMode])) {
+        addFolderCandidate(k);
+      }
+    }
+    for (const layoutMode of ["flow", "vertical", "horizontal"]) {
+      for (const [parentKey, list] of Object.entries(this.settings.folderOrderByMode[layoutMode])) {
+        addFolderCandidate(parentKey);
+        for (const item of list) addFolderCandidate(item);
+      }
+    }
+    for (const k of Object.keys(this.settings.itemHighlights)) addAnyCandidate(k);
+    for (const k of this.boldSet) addAnyCandidate(k);
+    for (const k of this.settings.pinnedItems) addAnyCandidate(k);
+    const allReferenced = /* @__PURE__ */ new Set([...folderCandidates, ...anyCandidates]);
+    const nextMissing = { ...this.settings.missingPaths ?? {} };
+    const expiredPaths = /* @__PURE__ */ new Set();
+    let changed = false;
+    for (const k of Object.keys(nextMissing)) {
+      if (!allReferenced.has(k)) {
+        delete nextMissing[k];
+        changed = true;
+      }
+    }
+    for (const path of allReferenced) {
+      const af = this.app.vault.getAbstractFileByPath(path);
+      const exists = folderCandidates.has(path) && !anyCandidates.has(path) ? af instanceof import_obsidian8.TFolder : af !== null;
+      if (exists) {
+        if (path in nextMissing) {
+          delete nextMissing[path];
+          changed = true;
+        }
+      } else {
+        const firstSeen = nextMissing[path];
+        if (typeof firstSeen !== "number" || !Number.isFinite(firstSeen)) {
+          nextMissing[path] = now;
+          changed = true;
+        } else if (now - firstSeen >= ORPHAN_PRUNE_GRACE_MS) {
+          expiredPaths.add(path);
+        }
+      }
+    }
+    if (Object.keys(nextMissing).length > 0) {
+      this.settings.missingPaths = nextMissing;
+    } else if (this.settings.missingPaths) {
+      delete this.settings.missingPaths;
+      changed = true;
+    }
+    if (expiredPaths.size > 0) {
+      if (this.purgePathsMatching((k) => expiredPaths.has(this.normalizeStoredPath(k)))) {
+        changed = true;
+      }
+    }
+    this.app.saveLocalStorage(ORPHAN_PRUNE_LOCAL_STORAGE_KEY, now);
     if (changed) {
       await this.saveSettings();
     }
@@ -8945,46 +9319,6 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
   async resetAllFolderOrders() {
     this.settings.folderOrderByMode = { flow: {}, vertical: {}, horizontal: {} };
     await this.saveSettings();
-  }
-  async renameExpandedFolder(oldPath, newPath) {
-    let changed = false;
-    if (this.expandedSet.has(oldPath)) {
-      this.expandedSet.delete(oldPath);
-      this.expandedSet.add(newPath);
-      changed = true;
-    }
-    if (this.collapsedFlowSet.has(oldPath)) {
-      this.collapsedFlowSet.delete(oldPath);
-      this.collapsedFlowSet.add(newPath);
-      changed = true;
-    }
-    for (const cardMode of ["vertical", "horizontal"]) {
-      const bucket = this.settings.cardRowUnitsByMode[cardMode];
-      if (oldPath in bucket) {
-        bucket[newPath] = bucket[oldPath];
-        delete bucket[oldPath];
-        changed = true;
-      }
-    }
-    if (oldPath in this.settings.flowWindowSizes) {
-      this.settings.flowWindowSizes[newPath] = this.settings.flowWindowSizes[oldPath];
-      delete this.settings.flowWindowSizes[oldPath];
-      changed = true;
-    }
-    for (const layoutMode of ["flow", "vertical", "horizontal"]) {
-      const prevMap = this.settings.folderOrderByMode[layoutMode];
-      const nextOrder = {};
-      for (const [parentKey, list] of Object.entries(prevMap)) {
-        const updatedParent = parentKey === oldPath ? newPath : parentKey;
-        const updatedList = list.map((p) => p === oldPath ? newPath : p);
-        if (updatedParent !== parentKey || updatedList.some((v, i) => v !== list[i])) {
-          changed = true;
-        }
-        nextOrder[updatedParent] = updatedList;
-      }
-      this.settings.folderOrderByMode[layoutMode] = nextOrder;
-    }
-    if (changed) await this.saveSettings();
   }
   getFolderOrder(mode, parentPath) {
     return this.settings.folderOrderByMode[mode]?.[parentPath] || [];

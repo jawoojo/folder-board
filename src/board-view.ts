@@ -38,6 +38,8 @@ import {
 } from "./native-sync";
 import {
   HIGHLIGHT_COLORS,
+  RECENT_CARD_ORDER_KEY,
+  ROOT_CARD_ORDER_KEY,
   type BoardCardModel,
   type BoardUndoEntry,
   type CardTreeItem,
@@ -51,8 +53,6 @@ export const VIEW_TYPE_FOLDER_BOARD = "folder-board-view";
 const DRAG_MIME = "application/x-obsidian-folder-board";
 const CARD_REORDER_MIME = "application/x-obsidian-folder-board-card";
 const CARD_HEADER_KEY = "__card_header__";
-const ROOT_CARD_ORDER_KEY = "__root__";
-const RECENT_CARD_ORDER_KEY = "__recent__";
 const FLOW_SIZE_SM = 4;
 const FLOW_WINDOW_SIZE = 15;
 const CARD_PAGE_JUMP_STEP = 15;
@@ -1305,16 +1305,22 @@ export class FolderBoardView extends ItemView {
         }
       })
     );
+    // [ID 6.5.94] 뷰 로컬 경로 추적(영속 경로 갱신은 main.ts 전역 리스너가 보드 개폐와 무관하게 통합 처리)
+    // -> 상위 폴더 이름 변경·이동 시 현재 보고 있는 하위 폴더 및 Quick Edit 경로도 함께 따라가도록 접두사까지 갱신함.
     this.vaultRefs.push(
       this.app.vault.on("rename", (file, oldPath) => {
-        if (file instanceof TFolder) {
-          void this.plugin.renameExpandedFolder(oldPath, file.path);
-        }
-        if (this.currentFolderPath === oldPath) {
-          this.currentFolderPath = normalizeFolderStr(file.path);
+        const cleanOld = normalizeFolderStr(oldPath);
+        const cleanNew = normalizeFolderStr(file.path);
+        const prefix = cleanOld ? `${cleanOld}/` : "";
+        if (this.currentFolderPath === cleanOld) {
+          this.currentFolderPath = cleanNew;
+        } else if (prefix && this.currentFolderPath.startsWith(prefix)) {
+          this.currentFolderPath = `${cleanNew}/${this.currentFolderPath.slice(prefix.length)}`;
         }
         if (this.quickLookPath === oldPath) {
           this.quickLookPath = file.path;
+        } else if (prefix && this.quickLookPath && this.quickLookPath.startsWith(prefix)) {
+          this.quickLookPath = `${cleanNew}/${this.quickLookPath.slice(prefix.length)}`;
         }
         scheduleRefresh();
       })
