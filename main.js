@@ -4288,9 +4288,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         e.stopPropagation();
         this.navigateToFolder(cardModel.folderPath);
       });
-      if (!isFlowMode) {
-        headerEl.addEventListener("dblclick", () => this.navigateToFolder(cardModel.folderPath));
-      }
       headerEl.addEventListener("contextmenu", (e) => {
         const folder = getFolderByPath(this.app, cardModel.folderPath);
         if (folder) this.openContextMenu(e, folder);
@@ -4530,7 +4527,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   }
   renderCardRows(listEl, cardModel, cardIdx, isCarrying, startIdx, endIdx) {
     const cutSet = new Set(this.clipboardMode === "cut" ? this.clipboardPaths : []);
-    const isFlowMode = this.plugin.settings.gridCols === "flow";
     for (let itemIdx = startIdx; itemIdx < endIdx && itemIdx < cardModel.items.length; itemIdx++) {
       const item = cardModel.items[itemIdx];
       const isFocused = !isCarrying && cardIdx === this.focusedCardIndex && this.focusedItemKey === item.key;
@@ -4580,17 +4576,15 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         if (item.childCount !== void 0) {
           row.createSpan({ cls: "fb-row-count", text: String(item.childCount) });
         }
-        if (isFlowMode) {
-          const rowDrillBtn = row.createEl("button", {
-            cls: "clickable-icon fb-row-drill-btn",
-            attr: { "aria-label": i18n.openItemAria(item.name) }
-          });
-          (0, import_obsidian7.setIcon)(rowDrillBtn, "arrow-right");
-          rowDrillBtn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            this.enterInlineSubfolderLevel(item.path);
-          });
-        }
+        const rowDrillBtn = row.createEl("button", {
+          cls: "clickable-icon fb-row-drill-btn",
+          attr: { "aria-label": i18n.openItemAria(item.name) }
+        });
+        (0, import_obsidian7.setIcon)(rowDrillBtn, "arrow-right");
+        rowDrillBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this.enterInlineSubfolderLevel(item.path);
+        });
         row.addEventListener("click", (e) => {
           e.stopPropagation();
           if (e.shiftKey && cardIdx === this.focusedCardIndex) {
@@ -4616,12 +4610,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
           this.selectionAnchorIndex = null;
           this.toggleInlineSubfolderInPlace(cardIdx, item.path);
         });
-        if (!isFlowMode) {
-          row.addEventListener("dblclick", (e) => {
-            e.stopPropagation();
-            this.enterInlineSubfolderLevel(item.path);
-          });
-        }
         row.addEventListener("contextmenu", (e) => {
           const folder = getFolderByPath(this.app, item.path);
           if (folder) this.openContextMenu(e, folder, !cardModel.isRecentCard);

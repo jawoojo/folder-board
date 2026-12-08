@@ -3332,10 +3332,7 @@ export class FolderBoardView extends ItemView {
         this.navigateToFolder(cardModel.folderPath);
       });
 
-      // [ID 6.5.50] 여러줄(트리) 모드에서는 클릭 접기/펼치기와 충돌하는 더블클릭 폴더 진입을 비활성화 (우측 → 버튼·Enter로만 진입)
-      if (!isFlowMode) {
-        headerEl.addEventListener("dblclick", () => this.navigateToFolder(cardModel.folderPath));
-      }
+      // [ID 6.5.50] 전 모드(Flow · Horizontal · Vertical) 공통: 실수 진입을 막기 위해 폴더 헤더 더블클릭 진입을 비활성화하고 우측 → 버튼·Enter로 통일함.
       headerEl.addEventListener("contextmenu", (e) => {
         const folder = getFolderByPath(this.app, cardModel.folderPath);
         if (folder) this.openContextMenu(e, folder);
@@ -3645,7 +3642,6 @@ export class FolderBoardView extends ItemView {
     endIdx: number
   ): void {
     const cutSet = new Set(this.clipboardMode === "cut" ? this.clipboardPaths : []);
-    const isFlowMode = this.plugin.settings.gridCols === "flow";
 
     for (let itemIdx = startIdx; itemIdx < endIdx && itemIdx < cardModel.items.length; itemIdx++) {
       const item = cardModel.items[itemIdx];
@@ -3711,17 +3707,16 @@ export class FolderBoardView extends ItemView {
           row.createSpan({ cls: "fb-row-count", text: String(item.childCount) });
         }
 
-        if (isFlowMode) {
-          const rowDrillBtn = row.createEl("button", {
-            cls: "clickable-icon fb-row-drill-btn",
-            attr: { "aria-label": i18n.openItemAria(item.name) }
-          });
-          setIcon(rowDrillBtn, "arrow-right");
-          rowDrillBtn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            this.enterInlineSubfolderLevel(item.path);
-          });
-        }
+        // [ID 6.5.50] 전 모드(Flow · Horizontal · Vertical) 공통: 하위 폴더 행 호버·포커스 시 우측 → 진입 버튼 제공 + 더블클릭 오진입 비활성화
+        const rowDrillBtn = row.createEl("button", {
+          cls: "clickable-icon fb-row-drill-btn",
+          attr: { "aria-label": i18n.openItemAria(item.name) }
+        });
+        setIcon(rowDrillBtn, "arrow-right");
+        rowDrillBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this.enterInlineSubfolderLevel(item.path);
+        });
 
         row.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -3748,14 +3743,6 @@ export class FolderBoardView extends ItemView {
           this.selectionAnchorIndex = null;
           this.toggleInlineSubfolderInPlace(cardIdx, item.path);
         });
-
-        // [ID 6.5.50] 여러줄(트리) 모드에서는 하위 폴더도 더블클릭 진입을 막아 빠른 접기/펼치기 오작동을 방지함
-        if (!isFlowMode) {
-          row.addEventListener("dblclick", (e) => {
-            e.stopPropagation();
-            this.enterInlineSubfolderLevel(item.path);
-          });
-        }
 
         row.addEventListener("contextmenu", (e) => {
           const folder = getFolderByPath(this.app, item.path);

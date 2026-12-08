@@ -1268,7 +1268,7 @@ body .fb-shell .fb-card-body.nav-files-container::-webkit-scrollbar-thumb:hover 
   box-shadow: inset 0 -2px 0 0 var(--interactive-accent);
 }
 
-/* [ID 6.7.13] 여러줄(트리) 모드 하위 폴더 행 전용 우측 진입 버튼 -> 호버·포커스 시에만 은은하게 표시 */
+/* [ID 6.7.13] 전 모드 하위 폴더 행 우측 진입(→) 버튼 -> 호버·포커스 시에만 은은하게 표시 */
 .fb-row-drill-btn.clickable-icon {
   padding: 2px;
   opacity: 0;
