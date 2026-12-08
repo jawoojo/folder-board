@@ -65,6 +65,7 @@ var i18n = {
   rename: () => tr("\uC774\uB984 \uBC14\uAFB8\uAE30", "Rename"),
   renameConfirm: () => tr("\uBCC0\uACBD", "Rename"),
   delete: () => tr("\uC0AD\uC81C", "Delete"),
+  deleteCount: (n) => tr(`\uC0AD\uC81C (${n}\uAC1C)`, `Delete (${n} items)`),
   reset: () => tr("\uCD08\uAE30\uD654", "Reset"),
   newNote: () => tr("\uC0C8 \uB178\uD2B8", "New note"),
   newFolder: () => tr("\uC0C8 \uD3F4\uB354", "New folder"),
@@ -1511,7 +1512,11 @@ function openNativeFileMenu(app, event, target, cb) {
         (item) => item.setTitle(i18n.rename()).setIcon("pencil").setSection("danger").onClick(() => cb.onRequestRename(target))
       );
       menu.addItem(
-        (item) => item.setTitle(i18n.delete()).setIcon("trash").setSection("danger").setWarning(true).onClick(async () => {
+        (item) => item.setTitle(cb.deleteLabel || i18n.delete()).setIcon("trash").setSection("danger").setWarning(true).onClick(async () => {
+          if (cb.onRequestDelete) {
+            await cb.onRequestDelete();
+            return;
+          }
           try {
             await app.fileManager.trashFile(target);
             cb.onMutated();
@@ -1531,7 +1536,11 @@ function openNativeFileMenu(app, event, target, cb) {
       (item) => item.setTitle(i18n.rename()).setIcon("pencil").setSection("danger").onClick(() => cb.onRequestRename(target))
     );
     menu.addItem(
-      (item) => item.setTitle(i18n.delete()).setIcon("trash").setSection("danger").setWarning(true).onClick(async () => {
+      (item) => item.setTitle(cb.deleteLabel || i18n.delete()).setIcon("trash").setSection("danger").setWarning(true).onClick(async () => {
+        if (cb.onRequestDelete) {
+          await cb.onRequestDelete();
+          return;
+        }
         try {
           await app.fileManager.trashFile(target);
           cb.onMutated();
@@ -1627,6 +1636,7 @@ var GRID_ROW_UNITS_TOTAL = 12;
 var GRID_ROW_SNAP_UNITS = [3, 4, 6, 8, 9, 12];
 var QL_SPLIT_MIN_RATIO = 0.18;
 var QL_SPLIT_MAX_RATIO = 0.75;
+var DELETE_BATCH_CONCURRENCY = 5;
 function getWorkspaceLeafId(leaf) {
   const id = leaf?.id;
   return typeof id === "string" && id.length > 0 ? id : null;
@@ -1735,6 +1745,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     this.viewScope = null;
     this.scopeActive = false;
     this.refreshTimer = null;
+    this.suppressVaultRefresh = false;
+    this.isBatchDeleting = false;
     this.lateIconSyncTimer = null;
     this.recentFilesDirty = false;
     // [ID 6.5.102] 드래그 앤 드롭 확장: 하위 폴더 영역 블록 강조 · 접힌 폴더 자동 펼침(Spring-load) · 카드/보드 가장자리 자동 스크롤
@@ -2539,6 +2551,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   }
   bindVaultEvents() {
     const scheduleRefresh = () => {
+      if (this.suppressVaultRefresh) return;
       if (this.refreshTimer !== null) window.clearTimeout(this.refreshTimer);
       this.refreshTimer = window.setTimeout(() => {
         this.refreshTimer = null;
@@ -3200,12 +3213,16 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   openContextMenu(e, target, allowPin = false) {
     e.preventDefault();
     e.stopPropagation();
+    const isTargetInMultiSelection = !(target instanceof import_obsidian7.TFolder && target.isRoot()) && this.selectedPaths.size > 1 && this.selectedPaths.has(target.path);
+    const deletePaths = isTargetInMultiSelection ? [...this.selectedPaths] : [target.path];
     openNativeFileMenu(this.app, e, target, {
       leaf: this.leaf,
       onMutated: () => this.renderAll(),
       onRequestRename: (file) => this.promptRename(file),
       onRequestCreateNote: (folderPath) => this.promptCreateNote(folderPath),
       onRequestCreateFolder: (folderPath) => this.promptCreateFolder(folderPath),
+      deleteLabel: isTargetInMultiSelection ? i18n.deleteCount(deletePaths.length) : void 0,
+      onRequestDelete: () => this.deleteTargetPaths(deletePaths),
       onPopulateCustomItems: (menu) => this.populateStyleContextMenu(menu, target, allowPin)
     });
   }
@@ -5853,21 +5870,86 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   async deleteFocusedOrSelected() {
     const paths = this.resolveCarrySourcePaths();
     if (paths.length === 0) return;
-    let deleted = 0;
-    for (const p of paths) {
-      const target = this.app.vault.getAbstractFileByPath(p);
-      if (!target || target instanceof import_obsidian7.TFolder && target.isRoot()) continue;
-      try {
-        await this.app.fileManager.trashFile(target);
-        deleted++;
-      } catch {
+    await this.deleteTargetPaths(paths);
+  }
+  // [ID 6.5.103] 단축키·우클릭 공용 다중 삭제 엔진 (상위 폴더 중복 제거 + 중간 재렌더 차단 + 청크 병렬 휴지통 이동)
+  // -> Windows에서 개별 trashFile() 지연(>60ms)으로 인한 연쇄 renderAll() 버벅임과 직렬 대기 시간을 제거함.
+  dedupeNestedDeleteTargets(rawPaths) {
+    const uniquePaths = [...new Set(rawPaths.map((p) => normalizeFolderStr(p)).filter(Boolean))];
+    const resolved = [];
+    for (const p of uniquePaths) {
+      const af = this.app.vault.getAbstractFileByPath(p);
+      if (!af || af instanceof import_obsidian7.TFolder && af.isRoot()) continue;
+      resolved.push(af);
+    }
+    resolved.sort((a, b) => a.path.length - b.path.length);
+    const effective = [];
+    const folderPrefixes = [];
+    for (const af of resolved) {
+      const clean = normalizeFolderStr(af.path);
+      if (folderPrefixes.some((prefix) => clean.startsWith(prefix))) {
+        continue;
+      }
+      effective.push(af);
+      if (af instanceof import_obsidian7.TFolder) {
+        folderPrefixes.push(`${clean}/`);
       }
     }
-    if (deleted > 0) {
-      this.selectedPaths.clear();
-      this.selectionAnchorIndex = null;
-      new import_obsidian7.Notice(i18n.trashedItems(deleted));
+    return effective;
+  }
+  async deleteTargetPaths(rawPaths) {
+    if (this.isBatchDeleting) return;
+    const targets = this.dedupeNestedDeleteTargets(rawPaths);
+    if (targets.length === 0) return;
+    this.isBatchDeleting = true;
+    this.suppressVaultRefresh = true;
+    if (this.refreshTimer !== null) {
+      window.clearTimeout(this.refreshTimer);
+      this.refreshTimer = null;
+    }
+    const succeededPaths = [];
+    const succeededFolderPrefixes = [];
+    let firstErrorMessage = "";
+    try {
+      for (let i = 0; i < targets.length; i += DELETE_BATCH_CONCURRENCY) {
+        const chunk = targets.slice(i, i + DELETE_BATCH_CONCURRENCY);
+        const results = await Promise.allSettled(
+          chunk.map(async (target) => {
+            await this.app.fileManager.trashFile(target);
+            return target;
+          })
+        );
+        for (const res of results) {
+          if (res.status === "fulfilled") {
+            const clean = normalizeFolderStr(res.value.path);
+            succeededPaths.push(res.value.path);
+            if (res.value instanceof import_obsidian7.TFolder && clean) {
+              succeededFolderPrefixes.push(`${clean}/`);
+            }
+          } else if (!firstErrorMessage) {
+            firstErrorMessage = res.reason instanceof Error ? res.reason.message : String(res.reason);
+          }
+        }
+      }
+    } finally {
+      this.suppressVaultRefresh = false;
+      this.isBatchDeleting = false;
+    }
+    if (succeededPaths.length > 0) {
+      const deletedSet = new Set(succeededPaths.map((p) => normalizeFolderStr(p)));
+      for (const sel of [...this.selectedPaths]) {
+        const cleanSel = normalizeFolderStr(sel);
+        if (deletedSet.has(cleanSel) || succeededFolderPrefixes.some((prefix) => cleanSel.startsWith(prefix))) {
+          this.selectedPaths.delete(sel);
+        }
+      }
+      if (this.selectedPaths.size === 0) {
+        this.selectionAnchorIndex = null;
+      }
+      new import_obsidian7.Notice(i18n.trashedItems(succeededPaths.length));
       this.renderAll();
+    } else if (firstErrorMessage) {
+      new import_obsidian7.Notice(i18n.deleteFailed(firstErrorMessage));
     }
   }
   selectAllInFocusedCard() {

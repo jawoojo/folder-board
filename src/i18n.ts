@@ -47,6 +47,7 @@ export const i18n = {
   rename: () => tr("이름 바꾸기", "Rename"),
   renameConfirm: () => tr("변경", "Rename"),
   delete: () => tr("삭제", "Delete"),
+  deleteCount: (n: number) => tr(`삭제 (${n}개)`, `Delete (${n} items)`),
   reset: () => tr("초기화", "Reset"),
   newNote: () => tr("새 노트", "New note"),
   newFolder: () => tr("새 폴더", "New folder"),

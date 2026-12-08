@@ -146,6 +146,9 @@ export interface NativeMenuCallbacks {
   onRequestRename: (file: TAbstractFile) => void;
   onRequestCreateNote: (folderPath: string) => void;
   onRequestCreateFolder: (folderPath: string) => void;
+  // [ID 6.2.7] 다중 선택 우클릭 일괄 삭제 라벨 및 공용 배치 삭제 핸들러 주입
+  deleteLabel?: string;
+  onRequestDelete?: () => Promise<void> | void;
   onPopulateCustomItems?: (menu: Menu) => void;
 }
 
@@ -618,11 +621,15 @@ export function openNativeFileMenu(
 
       menu.addItem((item) =>
         item
-          .setTitle(i18n.delete())
+          .setTitle(cb.deleteLabel || i18n.delete())
           .setIcon("trash")
           .setSection("danger")
           .setWarning(true)
           .onClick(async () => {
+            if (cb.onRequestDelete) {
+              await cb.onRequestDelete();
+              return;
+            }
             try {
               await app.fileManager.trashFile(target);
               cb.onMutated();
@@ -653,11 +660,15 @@ export function openNativeFileMenu(
 
     menu.addItem((item) =>
       item
-        .setTitle(i18n.delete())
+        .setTitle(cb.deleteLabel || i18n.delete())
         .setIcon("trash")
         .setSection("danger")
         .setWarning(true)
         .onClick(async () => {
+          if (cb.onRequestDelete) {
+            await cb.onRequestDelete();
+            return;
+          }
           try {
             await app.fileManager.trashFile(target);
             cb.onMutated();

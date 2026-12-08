@@ -73,6 +73,8 @@ const GRID_ROW_UNITS_TOTAL = 12;
 const GRID_ROW_SNAP_UNITS = [3, 4, 6, 8, 9, 12] as const;
 const QL_SPLIT_MIN_RATIO = 0.18;
 const QL_SPLIT_MAX_RATIO = 0.75;
+// [ID 6.5.103] 다중 삭제 병렬 청크 크기 -> Windows Shell COM 휴지통 과부하 없이 직렬 지연을 단축함.
+const DELETE_BATCH_CONCURRENCY = 5;
 
 interface WorkspaceSplitNodeLike {
   dimension?: number;
@@ -248,6 +250,8 @@ export class FolderBoardView extends ItemView {
   private boundDrop: (e: DragEvent) => void;
   private boundDragEnd: () => void;
   private refreshTimer: number | null = null;
+  private suppressVaultRefresh = false;
+  private isBatchDeleting = false;
   private lateIconSyncTimer: number | null = null;
   private recentFilesDirty = false;
   // [ID 6.5.102] 드래그 앤 드롭 확장: 하위 폴더 영역 블록 강조 · 접힌 폴더 자동 펼침(Spring-load) · 카드/보드 가장자리 자동 스크롤
@@ -1249,6 +1253,8 @@ export class FolderBoardView extends ItemView {
 
   private bindVaultEvents(): void {
     const scheduleRefresh = () => {
+      // [ID 6.5.103] 일괄 삭제 진행 중에는 개별 delete 이벤트마다 60ms 디바운스를 뚫고 연쇄 renderAll()이 돌지 않도록 보류함.
+      if (this.suppressVaultRefresh) return;
       if (this.refreshTimer !== null) window.clearTimeout(this.refreshTimer);
       this.refreshTimer = window.setTimeout(() => {
         this.refreshTimer = null;
@@ -2038,12 +2044,21 @@ export class FolderBoardView extends ItemView {
   private openContextMenu(e: MouseEvent, target: TAbstractFile, allowPin = false): void {
     e.preventDefault();
     e.stopPropagation();
+    // [ID 6.5.103] 다중 선택된 항목 중 하나를 우클릭한 경우 선택 전체 일괄 삭제(개수 라벨 명시), 선택 밖 항목은 단일 삭제 유지
+    const isTargetInMultiSelection =
+      !(target instanceof TFolder && target.isRoot()) &&
+      this.selectedPaths.size > 1 &&
+      this.selectedPaths.has(target.path);
+    const deletePaths = isTargetInMultiSelection ? [...this.selectedPaths] : [target.path];
+
     openNativeFileMenu(this.app, e, target, {
       leaf: this.leaf,
       onMutated: () => this.renderAll(),
       onRequestRename: (file) => this.promptRename(file),
       onRequestCreateNote: (folderPath) => this.promptCreateNote(folderPath),
       onRequestCreateFolder: (folderPath) => this.promptCreateFolder(folderPath),
+      deleteLabel: isTargetInMultiSelection ? i18n.deleteCount(deletePaths.length) : undefined,
+      onRequestDelete: () => this.deleteTargetPaths(deletePaths),
       onPopulateCustomItems: (menu) => this.populateStyleContextMenu(menu, target, allowPin)
     });
   }
@@ -5231,24 +5246,94 @@ export class FolderBoardView extends ItemView {
   private async deleteFocusedOrSelected(): Promise<void> {
     const paths = this.resolveCarrySourcePaths();
     if (paths.length === 0) return;
+    await this.deleteTargetPaths(paths);
+  }
 
-    let deleted = 0;
-    for (const p of paths) {
-      const target = this.app.vault.getAbstractFileByPath(p);
-      if (!target || (target instanceof TFolder && target.isRoot())) continue;
-      try {
-        await this.app.fileManager.trashFile(target);
-        deleted++;
-      } catch {
-        // 삭제 실패 항목 건너뜀
+  // [ID 6.5.103] 단축키·우클릭 공용 다중 삭제 엔진 (상위 폴더 중복 제거 + 중간 재렌더 차단 + 청크 병렬 휴지통 이동)
+  // -> Windows에서 개별 trashFile() 지연(>60ms)으로 인한 연쇄 renderAll() 버벅임과 직렬 대기 시간을 제거함.
+  private dedupeNestedDeleteTargets(rawPaths: string[]): TAbstractFile[] {
+    const uniquePaths = [...new Set(rawPaths.map((p) => normalizeFolderStr(p)).filter(Boolean))];
+    const resolved: TAbstractFile[] = [];
+    for (const p of uniquePaths) {
+      const af = this.app.vault.getAbstractFileByPath(p);
+      if (!af || (af instanceof TFolder && af.isRoot())) continue;
+      resolved.push(af);
+    }
+    // 짧은 경로(상위 폴더)를 먼저 검사해 하위 파일/폴더에 대한 중복 trashFile 호출을 건너뜀
+    resolved.sort((a, b) => a.path.length - b.path.length);
+
+    const effective: TAbstractFile[] = [];
+    const folderPrefixes: string[] = [];
+    for (const af of resolved) {
+      const clean = normalizeFolderStr(af.path);
+      if (folderPrefixes.some((prefix) => clean.startsWith(prefix))) {
+        continue;
+      }
+      effective.push(af);
+      if (af instanceof TFolder) {
+        folderPrefixes.push(`${clean}/`);
       }
     }
+    return effective;
+  }
 
-    if (deleted > 0) {
-      this.selectedPaths.clear();
-      this.selectionAnchorIndex = null;
-      new Notice(i18n.trashedItems(deleted));
+  private async deleteTargetPaths(rawPaths: string[]): Promise<void> {
+    if (this.isBatchDeleting) return;
+    const targets = this.dedupeNestedDeleteTargets(rawPaths);
+    if (targets.length === 0) return;
+
+    this.isBatchDeleting = true;
+    this.suppressVaultRefresh = true;
+    if (this.refreshTimer !== null) {
+      window.clearTimeout(this.refreshTimer);
+      this.refreshTimer = null;
+    }
+
+    const succeededPaths: string[] = [];
+    const succeededFolderPrefixes: string[] = [];
+    let firstErrorMessage = "";
+
+    try {
+      for (let i = 0; i < targets.length; i += DELETE_BATCH_CONCURRENCY) {
+        const chunk = targets.slice(i, i + DELETE_BATCH_CONCURRENCY);
+        const results = await Promise.allSettled(
+          chunk.map(async (target) => {
+            await this.app.fileManager.trashFile(target);
+            return target;
+          })
+        );
+        for (const res of results) {
+          if (res.status === "fulfilled") {
+            const clean = normalizeFolderStr(res.value.path);
+            succeededPaths.push(res.value.path);
+            if (res.value instanceof TFolder && clean) {
+              succeededFolderPrefixes.push(`${clean}/`);
+            }
+          } else if (!firstErrorMessage) {
+            firstErrorMessage = res.reason instanceof Error ? res.reason.message : String(res.reason);
+          }
+        }
+      }
+    } finally {
+      this.suppressVaultRefresh = false;
+      this.isBatchDeleting = false;
+    }
+
+    if (succeededPaths.length > 0) {
+      const deletedSet = new Set(succeededPaths.map((p) => normalizeFolderStr(p)));
+      for (const sel of [...this.selectedPaths]) {
+        const cleanSel = normalizeFolderStr(sel);
+        if (deletedSet.has(cleanSel) || succeededFolderPrefixes.some((prefix) => cleanSel.startsWith(prefix))) {
+          this.selectedPaths.delete(sel);
+        }
+      }
+      if (this.selectedPaths.size === 0) {
+        this.selectionAnchorIndex = null;
+      }
+      new Notice(i18n.trashedItems(succeededPaths.length));
       this.renderAll();
+    } else if (firstErrorMessage) {
+      new Notice(i18n.deleteFailed(firstErrorMessage));
     }
   }
 
