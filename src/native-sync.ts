@@ -640,6 +640,9 @@ export function openNativeFileMenu(
       );
     }
   } else if (target instanceof TFile) {
+    const parentFolderPath =
+      target.parent && !target.parent.isRoot() && target.parent.path !== "/" ? target.parent.path : "";
+
     menu.addItem((item) =>
       item
         .setTitle(i18n.openInNewTab())
@@ -648,6 +651,24 @@ export function openNativeFileMenu(
         .onClick(async () => {
           await app.workspace.getLeaf("tab").openFile(target);
         })
+    );
+
+    // [ID 6.2.8] 파일 우클릭 시에도 해당 파일이 속한 폴더에 새 노트·새 폴더를 바로 생성할 수 있게 제공
+    // -> 파일이 가득 찬 카드나 긴 Flow 섹션에서 폴더 헤더까지 이동하는 번거로움을 없애고 N/Shift+N 동작과 일관화함.
+    menu.addItem((item) =>
+      item
+        .setTitle(i18n.newNote())
+        .setIcon("file-plus")
+        .setSection("action-primary")
+        .onClick(() => cb.onRequestCreateNote(parentFolderPath))
+    );
+
+    menu.addItem((item) =>
+      item
+        .setTitle(i18n.newFolder())
+        .setIcon("folder-plus")
+        .setSection("action-primary")
+        .onClick(() => cb.onRequestCreateFolder(parentFolderPath))
     );
 
     menu.addItem((item) =>

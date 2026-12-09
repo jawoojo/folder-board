@@ -1527,10 +1527,17 @@ function openNativeFileMenu(app, event, target, cb) {
       );
     }
   } else if (target instanceof import_obsidian6.TFile) {
+    const parentFolderPath = target.parent && !target.parent.isRoot() && target.parent.path !== "/" ? target.parent.path : "";
     menu.addItem(
       (item) => item.setTitle(i18n.openInNewTab()).setIcon("file-plus").setSection("open").onClick(async () => {
         await app.workspace.getLeaf("tab").openFile(target);
       })
+    );
+    menu.addItem(
+      (item) => item.setTitle(i18n.newNote()).setIcon("file-plus").setSection("action-primary").onClick(() => cb.onRequestCreateNote(parentFolderPath))
+    );
+    menu.addItem(
+      (item) => item.setTitle(i18n.newFolder()).setIcon("folder-plus").setSection("action-primary").onClick(() => cb.onRequestCreateFolder(parentFolderPath))
     );
     menu.addItem(
       (item) => item.setTitle(i18n.rename()).setIcon("pencil").setSection("danger").onClick(() => cb.onRequestRename(target))
