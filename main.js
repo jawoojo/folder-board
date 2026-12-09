@@ -1091,6 +1091,38 @@ var stickyFolderClosed = null;
 var stickyFolderOpen = null;
 var mfiSvgIdCounter = 0;
 var CACHE_TTL_MS = 2e3;
+var MATERIAL_SVG_CACHE_MAX = 320;
+var materialSvgCache = /* @__PURE__ */ new Map();
+function remapSvgIdsInPlace(svgEl) {
+  const idNodes = Array.from(svgEl.querySelectorAll("[id]"));
+  if (svgEl.hasAttribute("id")) idNodes.unshift(svgEl);
+  if (idNodes.length === 0) return;
+  const prefix = `fb-mfi-${++mfiSvgIdCounter}-`;
+  const idMap = /* @__PURE__ */ new Map();
+  for (const node of idNodes) {
+    const oldId = node.getAttribute("id");
+    if (!oldId) continue;
+    const nextId = `${prefix}${oldId}`;
+    idMap.set(oldId, nextId);
+    node.setAttribute("id", nextId);
+  }
+  for (const node of [svgEl, ...Array.from(svgEl.querySelectorAll("*"))]) {
+    for (const attr of Array.from(node.attributes)) {
+      let val = attr.value;
+      if (attr.localName === "href" && val.startsWith("#")) {
+        const mapped = idMap.get(val.slice(1));
+        if (mapped) val = `#${mapped}`;
+      }
+      val = val.replace(/url\(\s*(['"]?)#([^'")\s]+)\1\s*\)/g, (m, _q, ref) => {
+        const mapped = idMap.get(ref);
+        return mapped ? `url(#${mapped})` : m;
+      });
+      if (val !== attr.value) {
+        node.setAttributeNS(attr.namespaceURI, attr.name, val);
+      }
+    }
+  }
+}
 function tryExtractMaterialIcon(app, path, fallbackIcon, isExpandedFolder) {
   try {
     const plugins = app.plugins;
@@ -1116,42 +1148,29 @@ function tryExtractMaterialIcon(app, path, fallbackIcon, isExpandedFolder) {
       return null;
     }
     if (!svgMarkup) return null;
-    const parsed = new DOMParser().parseFromString(svgMarkup, "image/svg+xml");
-    if (parsed.querySelector("parsererror")) return null;
-    const svgRoot = parsed.documentElement;
-    if (!svgRoot || svgRoot.nodeName.toLowerCase() !== "svg") return null;
-    const svgEl = document.importNode(svgRoot, true);
-    const idNodes = Array.from(svgEl.querySelectorAll("[id]"));
-    if (svgEl.hasAttribute("id")) idNodes.unshift(svgEl);
-    if (idNodes.length > 0) {
-      const prefix = `fb-mfi-${++mfiSvgIdCounter}-`;
-      const idMap = /* @__PURE__ */ new Map();
-      for (const node of idNodes) {
-        const oldId = node.getAttribute("id");
-        if (!oldId) continue;
-        const nextId = `${prefix}${oldId}`;
-        idMap.set(oldId, nextId);
-        node.setAttribute("id", nextId);
+    let cached = materialSvgCache.get(svgMarkup);
+    if (!cached) {
+      const parsed = new DOMParser().parseFromString(svgMarkup, "image/svg+xml");
+      if (parsed.querySelector("parsererror")) return null;
+      const svgRoot = parsed.documentElement;
+      if (!svgRoot || svgRoot.nodeName.toLowerCase() !== "svg") return null;
+      const svgTemplate = document.importNode(svgRoot, true);
+      svgTemplate.setAttribute("width", "15");
+      svgTemplate.setAttribute("height", "15");
+      const hasIds = svgTemplate.hasAttribute("id") || Boolean(svgTemplate.querySelector("[id]"));
+      const wrapperTemplate = createSpan({ cls: "mfi-icon fb-cloned-native-icon" });
+      wrapperTemplate.appendChild(svgTemplate.cloneNode(true));
+      if (materialSvgCache.size >= MATERIAL_SVG_CACHE_MAX) {
+        materialSvgCache.clear();
       }
-      for (const node of [svgEl, ...Array.from(svgEl.querySelectorAll("*"))]) {
-        for (const attr of Array.from(node.attributes)) {
-          let val = attr.value;
-          if (attr.localName === "href" && val.startsWith("#")) {
-            const mapped = idMap.get(val.slice(1));
-            if (mapped) val = `#${mapped}`;
-          }
-          val = val.replace(/url\(\s*(['"]?)#([^'")\s]+)\1\s*\)/g, (m, _q, ref) => {
-            const mapped = idMap.get(ref);
-            return mapped ? `url(#${mapped})` : m;
-          });
-          if (val !== attr.value) {
-            node.setAttributeNS(attr.namespaceURI, attr.name, val);
-          }
-        }
-      }
+      cached = { svgTemplate, wrapperTemplate, hasIds };
+      materialSvgCache.set(svgMarkup, cached);
     }
-    svgEl.setAttribute("width", "15");
-    svgEl.setAttribute("height", "15");
+    if (!cached.hasIds) {
+      return { kind: "node", template: cached.wrapperTemplate };
+    }
+    const svgEl = cached.svgTemplate.cloneNode(true);
+    remapSvgIdsInPlace(svgEl);
     const wrapper = createSpan({ cls: "mfi-icon fb-cloned-native-icon" });
     wrapper.appendChild(svgEl);
     return { kind: "node", template: wrapper };
@@ -1161,6 +1180,7 @@ function tryExtractMaterialIcon(app, path, fallbackIcon, isExpandedFolder) {
 }
 function invalidateNativeIconCache() {
   fallbackCache = null;
+  materialSvgCache.clear();
 }
 function getNativeFileExplorerItems(app) {
   try {
@@ -1496,6 +1516,38 @@ function applyNativeDecoration(app, path, iconContainer, titleEl, fallbackIcon, 
     }
   }
   (0, import_obsidian6.setIcon)(iconContainer, fallbackIcon === "folder" && isExpandedFolder ? "folder-open" : fallbackIcon);
+}
+function reconcileRowPseudoIcons(app, container) {
+  if (!container.isConnected) return;
+  const rows = Array.from(container.querySelectorAll(".fb-row"));
+  if (rows.length === 0) return;
+  const customCss = app.customCss;
+  const hasSnippets = Boolean(customCss?.enabledSnippets && customCss.enabledSnippets.size > 0);
+  if (!hasSnippets) {
+    const sampleFolder = rows.find((r) => r.classList.contains("nav-folder-title")) ?? null;
+    const sampleFile = rows.find((r) => r.classList.contains("nav-file-title")) ?? null;
+    const samples = [sampleFolder, sampleFile].filter((r) => r !== null);
+    let anySamplePseudo = false;
+    for (const row of samples) {
+      const titleEl = row.querySelector(".tree-item-inner");
+      if (extractPseudoIcon(titleEl) || extractPseudoIcon(row)) {
+        anySamplePseudo = true;
+        break;
+      }
+    }
+    if (!anySamplePseudo) return;
+  }
+  const toHide = [];
+  for (const row of rows) {
+    const titleEl = row.querySelector(".tree-item-inner");
+    if (extractPseudoIcon(titleEl) || extractPseudoIcon(row)) {
+      const iconContainer = row.querySelector(".fb-native-icon");
+      if (iconContainer) toHide.push(iconContainer);
+    }
+  }
+  for (const iconContainer of toHide) {
+    iconContainer.addClass("is-hidden");
+  }
 }
 function openNativeFileMenu(app, event, target, cb) {
   const menu = new import_obsidian6.Menu();
@@ -2932,41 +2984,83 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     this.updateToolbarStates();
     this.leaf.updateHeader?.();
   }
-  // [ID 6.5.13] DOM 무파괴 포커스/선택 인플레이스 갱신
-  // -> 방향키 이동 때마다 그리드와 툴바 SVG를 재생성하면 Baseline 등 테마의 아이콘/버튼 전환 효과가 깜빡이므로
-  // -> 기존 DOM 노드의 CSS 클래스만 토글해 깜빡임을 원천 제거하고 60fps 반응성을 확보함.
+  // [ID 6.5.13 / 6.5.105] DOM 무파괴 포커스/선택 인플레이스 갱신 (O(1) 타겟 쿼리 최적화)
+  // -> 전체 카드·행 수백~수천 개를 매 클릭/방향키마다 전수 순회하지 않고, 기존 활성 요소만 해제한 뒤
+  // -> 새 포커스·선택·잘라내기·캐리 대상 요소만 직접 갱신해 저사양 Windows 클릭·키보드 지연을 제거함.
+  escapeAttrSelector(value) {
+    return typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(value) : value.replace(/["\\]/g, "\\$&");
+  }
   syncFocusAndSelectionDOM() {
-    const cardEls = this.gridEl.querySelectorAll(".fb-card");
     const isCarrying = this.carryPaths.length > 0;
     const cutSet = new Set(this.clipboardMode === "cut" ? this.clipboardPaths : []);
-    cardEls.forEach((cardEl) => {
-      const idx = Number(cardEl.dataset.cardIndex);
-      const dropFolder = cardEl.dataset.dropFolder;
-      const isFocusedCard = !isCarrying && idx === this.focusedCardIndex;
-      const isHeaderFocused = isFocusedCard && this.focusedItemKey === CARD_HEADER_KEY;
-      const isCarryCard = isCarrying && dropFolder !== void 0 && idx === this.carryCardIndex && this.carryTargetFolderPath === dropFolder;
-      const isCutCard = Boolean(dropFolder && cutSet.has(dropFolder));
-      cardEl.toggleClass("is-focused-card", isFocusedCard);
-      cardEl.toggleClass("is-carry-target", isCarryCard);
-      cardEl.toggleClass("is-cut", isCutCard);
-      const headerEl = cardEl.querySelector(".fb-card-header");
-      if (headerEl) headerEl.toggleClass("is-header-focused", isHeaderFocused);
+    this.gridEl.querySelectorAll(
+      ".is-focused-card, .is-header-focused, .is-focused, .is-selected, .is-cut, .is-carry-target"
+    ).forEach((el) => {
+      el.removeClass("is-focused-card");
+      el.removeClass("is-header-focused");
+      el.removeClass("is-focused");
+      el.removeClass("is-selected");
+      el.removeClass("is-cut");
+      el.removeClass("is-carry-target");
     });
-    const rowEls = this.gridEl.querySelectorAll(".fb-row");
-    rowEls.forEach((rowEl) => {
-      const key = rowEl.dataset.itemKey || "";
-      const itemPath = rowEl.dataset.dragPath || "";
-      const dropPath = rowEl.dataset.dropFolder;
-      const cardIdx = Number(rowEl.dataset.cardIndex);
-      const isFocused = !isCarrying && cardIdx === this.focusedCardIndex && key === this.focusedItemKey;
-      const isSelected = Boolean(itemPath && this.selectedPaths.has(itemPath));
-      const isCut = Boolean(itemPath && cutSet.has(itemPath));
-      const isCarryFolder = isCarrying && dropPath !== void 0 && cardIdx === this.carryCardIndex && this.carryTargetFolderPath === dropPath;
-      rowEl.toggleClass("is-focused", isFocused);
-      rowEl.toggleClass("is-selected", isSelected);
-      rowEl.toggleClass("is-cut", isCut);
-      rowEl.toggleClass("is-carry-target", isCarryFolder);
-    });
+    if (!isCarrying) {
+      const focusCardEl = this.gridEl.querySelector(
+        `.fb-card[data-card-index="${this.focusedCardIndex}"]`
+      );
+      if (focusCardEl) {
+        focusCardEl.addClass("is-focused-card");
+        if (this.focusedItemKey === CARD_HEADER_KEY) {
+          focusCardEl.querySelector(".fb-card-header")?.addClass("is-header-focused");
+        } else if (this.focusedItemKey) {
+          focusCardEl.querySelector(`.fb-row[data-item-key="${this.escapeAttrSelector(this.focusedItemKey)}"]`)?.addClass("is-focused");
+        }
+      }
+    } else if (this.carryTargetFolderPath !== null) {
+      const carryCardEl = this.gridEl.querySelector(
+        `.fb-card[data-card-index="${this.carryCardIndex}"]`
+      );
+      if (carryCardEl) {
+        if (carryCardEl.dataset.dropFolder === this.carryTargetFolderPath) {
+          carryCardEl.addClass("is-carry-target");
+        }
+        carryCardEl.querySelector(
+          `.fb-row[data-drop-folder="${this.escapeAttrSelector(this.carryTargetFolderPath)}"]`
+        )?.addClass("is-carry-target");
+      }
+    }
+    if (this.selectedPaths.size > 0) {
+      if (this.selectedPaths.size <= 24) {
+        for (const p of this.selectedPaths) {
+          if (!p) continue;
+          this.gridEl.querySelectorAll(`.fb-row[data-drag-path="${this.escapeAttrSelector(p)}"]`).forEach((rowEl) => rowEl.addClass("is-selected"));
+        }
+      } else {
+        this.gridEl.querySelectorAll(".fb-row").forEach((rowEl) => {
+          const itemPath = rowEl.dataset.dragPath || "";
+          if (itemPath && this.selectedPaths.has(itemPath)) {
+            rowEl.addClass("is-selected");
+          }
+        });
+      }
+    }
+    if (cutSet.size > 0) {
+      if (cutSet.size <= 24) {
+        for (const p of cutSet) {
+          if (!p) continue;
+          const esc = this.escapeAttrSelector(p);
+          this.gridEl.querySelectorAll(`.fb-card[data-drop-folder="${esc}"], .fb-row[data-drag-path="${esc}"]`).forEach((el) => el.addClass("is-cut"));
+        }
+      } else {
+        this.gridEl.querySelectorAll(".fb-card").forEach((cardEl) => {
+          const dropFolder = cardEl.dataset.dropFolder;
+          if (dropFolder && cutSet.has(dropFolder)) cardEl.addClass("is-cut");
+        });
+        this.gridEl.querySelectorAll(".fb-row").forEach((rowEl) => {
+          const itemPath = rowEl.dataset.dragPath || "";
+          if (itemPath && cutSet.has(itemPath)) rowEl.addClass("is-cut");
+        });
+      }
+    }
     this.updateActionTooltipsOnly();
   }
   updateActionTooltipsOnly() {
@@ -4532,8 +4626,10 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     }
     return listEl;
   }
+  // [ID 6.5.105] DocumentFragment 일괄 조립 + 1회 DOM 삽입으로 매 행 레이아웃 스래싱(getComputedStyle 반복)을 제거함
   renderCardRows(listEl, cardModel, cardIdx, isCarrying, startIdx, endIdx) {
     const cutSet = new Set(this.clipboardMode === "cut" ? this.clipboardPaths : []);
+    const frag = createFragment();
     for (let itemIdx = startIdx; itemIdx < endIdx && itemIdx < cardModel.items.length; itemIdx++) {
       const item = cardModel.items[itemIdx];
       const isFocused = !isCarrying && cardIdx === this.focusedCardIndex && this.focusedItemKey === item.key;
@@ -4543,7 +4639,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         const isPinned = !cardModel.isRecentCard && this.plugin.isItemPinned(item.path);
         const isCarryFolder = isCarrying && cardIdx === this.carryCardIndex && this.carryTargetFolderPath === item.path;
         const hasTreeGuides = item.depth > 0;
-        const row = listEl.createDiv({
+        const row = createDiv({
           cls: "tree-item-self is-clickable nav-folder-title fb-row" + (hasTreeGuides ? " has-tree-guides" : "") + (isSelected ? " is-selected" : "") + (isFocused ? " is-focused" : "") + (isCut ? " is-cut" : "") + (isPinned ? " is-pinned" : "") + (isCarryFolder ? " is-carry-target" : ""),
           attr: {
             "data-path": item.path,
@@ -4622,11 +4718,12 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
           if (folder) this.openContextMenu(e, folder, !cardModel.isRecentCard);
         });
         row.addEventListener("dragstart", (e) => this.handleDragStart(e, item.path));
+        frag.appendChild(row);
       } else {
         const isSelected = this.selectedPaths.has(item.path);
         const isPinned = !cardModel.isRecentCard && this.plugin.isItemPinned(item.path);
         const hasTreeGuides = item.depth > 0;
-        const row = listEl.createDiv({
+        const row = createDiv({
           cls: "tree-item-self is-clickable nav-file-title fb-row" + (hasTreeGuides ? " has-tree-guides" : "") + (isSelected ? " is-selected" : "") + (isFocused ? " is-focused" : "") + (isCut ? " is-cut" : "") + (isPinned ? " is-pinned" : ""),
           attr: {
             "data-path": item.path,
@@ -4668,8 +4765,11 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
           if (file) this.openContextMenu(e, file, !cardModel.isRecentCard);
         });
         row.addEventListener("dragstart", (e) => this.handleDragStart(e, item.path));
+        frag.appendChild(row);
       }
     }
+    listEl.appendChild(frag);
+    reconcileRowPseudoIcons(this.app, listEl);
   }
   renderSelectionBar() {
     const count = this.selectedPaths.size;

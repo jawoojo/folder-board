@@ -42,6 +42,41 @@ let stickyFolderClosed: ExtractedIcon | null = null;
 let stickyFolderOpen: ExtractedIcon | null = null;
 let mfiSvgIdCounter = 0;
 const CACHE_TTL_MS = 2000;
+// [ID 6.2.9] Material Icon Theme SVG XML 파싱 캐시 (마크업 원문 키 -> 라이트/다크·설정 변경 자동 반영, [id] 포함 시 복제마다 고유 ID 재부여)
+const MATERIAL_SVG_CACHE_MAX = 320;
+const materialSvgCache = new Map<string, { svgTemplate: Element; wrapperTemplate: Element; hasIds: boolean }>();
+
+function remapSvgIdsInPlace(svgEl: Element): void {
+  const idNodes = Array.from(svgEl.querySelectorAll("[id]"));
+  if (svgEl.hasAttribute("id")) idNodes.unshift(svgEl);
+  if (idNodes.length === 0) return;
+
+  const prefix = `fb-mfi-${++mfiSvgIdCounter}-`;
+  const idMap = new Map<string, string>();
+  for (const node of idNodes) {
+    const oldId = node.getAttribute("id");
+    if (!oldId) continue;
+    const nextId = `${prefix}${oldId}`;
+    idMap.set(oldId, nextId);
+    node.setAttribute("id", nextId);
+  }
+  for (const node of [svgEl, ...Array.from(svgEl.querySelectorAll("*"))]) {
+    for (const attr of Array.from(node.attributes)) {
+      let val = attr.value;
+      if (attr.localName === "href" && val.startsWith("#")) {
+        const mapped = idMap.get(val.slice(1));
+        if (mapped) val = `#${mapped}`;
+      }
+      val = val.replace(/url\(\s*(['"]?)#([^'")\s]+)\1\s*\)/g, (m, _q: string, ref: string) => {
+        const mapped = idMap.get(ref);
+        return mapped ? `url(#${mapped})` : m;
+      });
+      if (val !== attr.value) {
+        node.setAttributeNS(attr.namespaceURI, attr.name, val);
+      }
+    }
+  }
+}
 
 interface MaterialIconPluginLike {
   settings?: {
@@ -89,45 +124,34 @@ function tryExtractMaterialIcon(
     }
 
     if (!svgMarkup) return null;
-    const parsed = new DOMParser().parseFromString(svgMarkup, "image/svg+xml");
-    if (parsed.querySelector("parsererror")) return null;
-    const svgRoot = parsed.documentElement;
-    if (!svgRoot || svgRoot.nodeName.toLowerCase() !== "svg") return null;
+    let cached = materialSvgCache.get(svgMarkup);
+    if (!cached) {
+      const parsed = new DOMParser().parseFromString(svgMarkup, "image/svg+xml");
+      if (parsed.querySelector("parsererror")) return null;
+      const svgRoot = parsed.documentElement;
+      if (!svgRoot || svgRoot.nodeName.toLowerCase() !== "svg") return null;
 
-    const svgEl = document.importNode(svgRoot, true) as Element;
-    // 동일 SVG 내부 gradient/clipPath id 충돌 방지
-    const idNodes = Array.from(svgEl.querySelectorAll("[id]"));
-    if (svgEl.hasAttribute("id")) idNodes.unshift(svgEl);
-    if (idNodes.length > 0) {
-      const prefix = `fb-mfi-${++mfiSvgIdCounter}-`;
-      const idMap = new Map<string, string>();
-      for (const node of idNodes) {
-        const oldId = node.getAttribute("id");
-        if (!oldId) continue;
-        const nextId = `${prefix}${oldId}`;
-        idMap.set(oldId, nextId);
-        node.setAttribute("id", nextId);
+      const svgTemplate = document.importNode(svgRoot, true) as Element;
+      svgTemplate.setAttribute("width", "15");
+      svgTemplate.setAttribute("height", "15");
+      const hasIds = svgTemplate.hasAttribute("id") || Boolean(svgTemplate.querySelector("[id]"));
+      const wrapperTemplate = createSpan({ cls: "mfi-icon fb-cloned-native-icon" });
+      wrapperTemplate.appendChild(svgTemplate.cloneNode(true));
+
+      if (materialSvgCache.size >= MATERIAL_SVG_CACHE_MAX) {
+        materialSvgCache.clear();
       }
-      for (const node of [svgEl, ...Array.from(svgEl.querySelectorAll("*"))]) {
-        for (const attr of Array.from(node.attributes)) {
-          let val = attr.value;
-          if (attr.localName === "href" && val.startsWith("#")) {
-            const mapped = idMap.get(val.slice(1));
-            if (mapped) val = `#${mapped}`;
-          }
-          val = val.replace(/url\(\s*(['"]?)#([^'")\s]+)\1\s*\)/g, (m, _q: string, ref: string) => {
-            const mapped = idMap.get(ref);
-            return mapped ? `url(#${mapped})` : m;
-          });
-          if (val !== attr.value) {
-            node.setAttributeNS(attr.namespaceURI, attr.name, val);
-          }
-        }
-      }
+      cached = { svgTemplate, wrapperTemplate, hasIds };
+      materialSvgCache.set(svgMarkup, cached);
     }
 
-    svgEl.setAttribute("width", "15");
-    svgEl.setAttribute("height", "15");
+    if (!cached.hasIds) {
+      return { kind: "node", template: cached.wrapperTemplate };
+    }
+
+    // [id](gradient/clipPath)가 있는 SVG는 DOM 제거 시 타 아이콘 소실을 막기 위해 매 인스턴스마다 고유 ID 재부여
+    const svgEl = cached.svgTemplate.cloneNode(true) as Element;
+    remapSvgIdsInPlace(svgEl);
     const wrapper = createSpan({ cls: "mfi-icon fb-cloned-native-icon" });
     wrapper.appendChild(svgEl);
     return { kind: "node", template: wrapper };
@@ -138,6 +162,7 @@ function tryExtractMaterialIcon(
 
 export function invalidateNativeIconCache(): void {
   fallbackCache = null;
+  materialSvgCache.clear();
 }
 
 export interface NativeMenuCallbacks {
@@ -578,6 +603,45 @@ export function applyNativeDecoration(
 
   // 6) 커스텀 아이콘이 전혀 없는 경우 옵시디언 기본 Lucide 아이콘 표시 (폴더 열림/닫힘 구분)
   setIcon(iconContainer, fallbackIcon === "folder" && isExpandedFolder ? "folder-open" : fallbackIcon);
+}
+
+// [ID 6.2.10] DocumentFragment 배치 삽입 직후 ::before 커스텀 아이콘 이중 표시 방지(Read-all -> Write-all)
+// -> DOM 조립 중 매 행 getComputedStyle 스래싱을 없애고, CSS 스니펫 미사용 시에는 대표 행 2개만 샘플링해 즉시 종료함.
+export function reconcileRowPseudoIcons(app: App, container: HTMLElement): void {
+  if (!container.isConnected) return;
+  const rows = Array.from(container.querySelectorAll<HTMLElement>(".fb-row"));
+  if (rows.length === 0) return;
+
+  const customCss = (app as unknown as { customCss?: { enabledSnippets?: Set<string> } }).customCss;
+  const hasSnippets = Boolean(customCss?.enabledSnippets && customCss.enabledSnippets.size > 0);
+
+  if (!hasSnippets) {
+    const sampleFolder = rows.find((r) => r.classList.contains("nav-folder-title")) ?? null;
+    const sampleFile = rows.find((r) => r.classList.contains("nav-file-title")) ?? null;
+    const samples = [sampleFolder, sampleFile].filter((r): r is HTMLElement => r !== null);
+    let anySamplePseudo = false;
+    for (const row of samples) {
+      const titleEl = row.querySelector<HTMLElement>(".tree-item-inner");
+      if (extractPseudoIcon(titleEl) || extractPseudoIcon(row)) {
+        anySamplePseudo = true;
+        break;
+      }
+    }
+    if (!anySamplePseudo) return;
+  }
+
+  // Read-all 후 Write-all 분리로 강제 동기 리플로우를 단 1회로 제한
+  const toHide: HTMLElement[] = [];
+  for (const row of rows) {
+    const titleEl = row.querySelector<HTMLElement>(".tree-item-inner");
+    if (extractPseudoIcon(titleEl) || extractPseudoIcon(row)) {
+      const iconContainer = row.querySelector<HTMLElement>(".fb-native-icon");
+      if (iconContainer) toHide.push(iconContainer);
+    }
+  }
+  for (const iconContainer of toHide) {
+    iconContainer.addClass("is-hidden");
+  }
 }
 
 // [ID 6.2.2] 옵시디언 네이티브 우클릭 컨텍스트 메뉴 호출 (자동 생성 메뉴 연동)

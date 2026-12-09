@@ -1003,6 +1003,11 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
   flex-direction: column;
   gap: 1px;
 }
+/* [ID 6.7.34] Vertical·Horizontal 고정 스크롤 본문 페인트 격리 -> 호버·스크롤 시 바깥 보드 전체 재계산 차단 (Flow 다단은 제외) */
+.fb-layout-vertical .fb-card-body.nav-files-container,
+.fb-layout-horizontal .fb-card-body.nav-files-container {
+  contain: layout style paint;
+}
 /* [ID 6.7.29] Vertical·Horizontal 카드 내부 세로 스크롤바도 평소 숨김 · 호버 시 슬림 표시 (클릭 8px · 시각 6px)
    -> Obsidian app.css의 box-shadow: inset 및 --scrollbar-thumb-bg 변수를 제거해 비호버 시 완전히 숨김. */
 .fb-shell .fb-card-body.nav-files-container {
@@ -1036,6 +1041,7 @@ body .fb-shell .fb-card-body.nav-files-container::-webkit-scrollbar-thumb:hover 
   box-shadow: none;
 }
 
+/* [ID 6.7.34] 행 호버 0ms 즉각 반응 -> 70ms background/box-shadow CPU 리페인트 누적 제거(옵시디언 기본 탐색기와 동일) */
 .fb-row.tree-item-self {
   display: flex;
   align-items: center;
@@ -1047,8 +1053,6 @@ body .fb-shell .fb-card-body.nav-files-container::-webkit-scrollbar-thumb:hover 
   font-size: var(--nav-item-size, var(--font-ui-small, 13px));
   font-weight: var(--nav-item-weight, 400);
   color: var(--nav-item-color, var(--text-muted));
-  box-shadow: inset 0 0 0 1px transparent;
-  transition: background-color 70ms ease, color 70ms ease, box-shadow 70ms ease;
 }
 
 .fb-row.tree-item-self:hover {
@@ -1268,13 +1272,12 @@ body .fb-shell .fb-card-body.nav-files-container::-webkit-scrollbar-thumb:hover 
   box-shadow: inset 0 -2px 0 0 var(--interactive-accent);
 }
 
-/* [ID 6.7.13] 전 모드 하위 폴더 행 우측 진입(→) 버튼 -> 호버·포커스 시에만 은은하게 표시 */
+/* [ID 6.7.13] 전 모드 하위 폴더 행 우측 진입(→) 버튼 -> 호버·포커스 시 0ms 즉시 표시해 저사양 호버 리페인트 경감 */
 .fb-row-drill-btn.clickable-icon {
   padding: 2px;
   opacity: 0;
   pointer-events: none;
   flex-shrink: 0;
-  transition: opacity 110ms ease;
 }
 .fb-row-drill-btn.clickable-icon svg {
   width: 12px;

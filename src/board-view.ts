@@ -34,7 +34,8 @@ import {
   getFileByPath,
   getFolderByPath,
   invalidateNativeIconCache,
-  openNativeFileMenu
+  openNativeFileMenu,
+  reconcileRowPseudoIcons
 } from "./native-sync";
 import {
   HIGHLIGHT_COLORS,
@@ -1692,51 +1693,103 @@ export class FolderBoardView extends ItemView {
     (this.leaf as unknown as { updateHeader?: () => void }).updateHeader?.();
   }
 
-  // [ID 6.5.13] DOM 무파괴 포커스/선택 인플레이스 갱신
-  // -> 방향키 이동 때마다 그리드와 툴바 SVG를 재생성하면 Baseline 등 테마의 아이콘/버튼 전환 효과가 깜빡이므로
-  // -> 기존 DOM 노드의 CSS 클래스만 토글해 깜빡임을 원천 제거하고 60fps 반응성을 확보함.
-  private syncFocusAndSelectionDOM(): void {
-    const cardEls = this.gridEl.querySelectorAll<HTMLElement>(".fb-card");
-    const isCarrying = this.carryPaths.length > 0;
+  // [ID 6.5.13 / 6.5.105] DOM 무파괴 포커스/선택 인플레이스 갱신 (O(1) 타겟 쿼리 최적화)
+  // -> 전체 카드·행 수백~수천 개를 매 클릭/방향키마다 전수 순회하지 않고, 기존 활성 요소만 해제한 뒤
+  // -> 새 포커스·선택·잘라내기·캐리 대상 요소만 직접 갱신해 저사양 Windows 클릭·키보드 지연을 제거함.
+  private escapeAttrSelector(value: string): string {
+    return typeof CSS !== "undefined" && typeof CSS.escape === "function"
+      ? CSS.escape(value)
+      : value.replace(/["\\]/g, "\\$&");
+  }
 
+  private syncFocusAndSelectionDOM(): void {
+    const isCarrying = this.carryPaths.length > 0;
     const cutSet = new Set(this.clipboardMode === "cut" ? this.clipboardPaths : []);
 
-    cardEls.forEach((cardEl) => {
-      const idx = Number(cardEl.dataset.cardIndex);
-      const dropFolder = cardEl.dataset.dropFolder;
-      const isFocusedCard = !isCarrying && idx === this.focusedCardIndex;
-      const isHeaderFocused = isFocusedCard && this.focusedItemKey === CARD_HEADER_KEY;
-      const isCarryCard =
-        isCarrying && dropFolder !== undefined && idx === this.carryCardIndex && this.carryTargetFolderPath === dropFolder;
-      const isCutCard = Boolean(dropFolder && cutSet.has(dropFolder));
-      cardEl.toggleClass("is-focused-card", isFocusedCard);
-      cardEl.toggleClass("is-carry-target", isCarryCard);
-      cardEl.toggleClass("is-cut", isCutCard);
-      const headerEl = cardEl.querySelector<HTMLElement>(".fb-card-header");
-      if (headerEl) headerEl.toggleClass("is-header-focused", isHeaderFocused);
-    });
+    // 1) 기존에 활성 클래스가 붙어 있던 소수 요소만 초기화 (잔상 0%)
+    this.gridEl
+      .querySelectorAll<HTMLElement>(
+        ".is-focused-card, .is-header-focused, .is-focused, .is-selected, .is-cut, .is-carry-target"
+      )
+      .forEach((el) => {
+        el.removeClass("is-focused-card");
+        el.removeClass("is-header-focused");
+        el.removeClass("is-focused");
+        el.removeClass("is-selected");
+        el.removeClass("is-cut");
+        el.removeClass("is-carry-target");
+      });
 
-    const rowEls = this.gridEl.querySelectorAll<HTMLElement>(".fb-row");
-    rowEls.forEach((rowEl) => {
-      const key = rowEl.dataset.itemKey || "";
-      const itemPath = rowEl.dataset.dragPath || "";
-      const dropPath = rowEl.dataset.dropFolder;
-      const cardIdx = Number(rowEl.dataset.cardIndex);
+    // 2) 포커스 카드 · 헤더 · 행 (O(1) 단일 대상)
+    if (!isCarrying) {
+      const focusCardEl = this.gridEl.querySelector<HTMLElement>(
+        `.fb-card[data-card-index="${this.focusedCardIndex}"]`
+      );
+      if (focusCardEl) {
+        focusCardEl.addClass("is-focused-card");
+        if (this.focusedItemKey === CARD_HEADER_KEY) {
+          focusCardEl.querySelector<HTMLElement>(".fb-card-header")?.addClass("is-header-focused");
+        } else if (this.focusedItemKey) {
+          focusCardEl
+            .querySelector<HTMLElement>(`.fb-row[data-item-key="${this.escapeAttrSelector(this.focusedItemKey)}"]`)
+            ?.addClass("is-focused");
+        }
+      }
+    } else if (this.carryTargetFolderPath !== null) {
+      const carryCardEl = this.gridEl.querySelector<HTMLElement>(
+        `.fb-card[data-card-index="${this.carryCardIndex}"]`
+      );
+      if (carryCardEl) {
+        if (carryCardEl.dataset.dropFolder === this.carryTargetFolderPath) {
+          carryCardEl.addClass("is-carry-target");
+        }
+        carryCardEl
+          .querySelector<HTMLElement>(
+            `.fb-row[data-drop-folder="${this.escapeAttrSelector(this.carryTargetFolderPath)}"]`
+          )
+          ?.addClass("is-carry-target");
+      }
+    }
 
-      const isFocused = !isCarrying && cardIdx === this.focusedCardIndex && key === this.focusedItemKey;
-      const isSelected = Boolean(itemPath && this.selectedPaths.has(itemPath));
-      const isCut = Boolean(itemPath && cutSet.has(itemPath));
-      const isCarryFolder =
-        isCarrying &&
-        dropPath !== undefined &&
-        cardIdx === this.carryCardIndex &&
-        this.carryTargetFolderPath === dropPath;
+    // 3) 다중 선택 / 잘라내기 표시 (소수는 타겟 쿼리, 대량은 1회 스캔으로 최근 파일 카드 중복 경로까지 일괄 동기화)
+    if (this.selectedPaths.size > 0) {
+      if (this.selectedPaths.size <= 24) {
+        for (const p of this.selectedPaths) {
+          if (!p) continue;
+          this.gridEl
+            .querySelectorAll<HTMLElement>(`.fb-row[data-drag-path="${this.escapeAttrSelector(p)}"]`)
+            .forEach((rowEl) => rowEl.addClass("is-selected"));
+        }
+      } else {
+        this.gridEl.querySelectorAll<HTMLElement>(".fb-row").forEach((rowEl) => {
+          const itemPath = rowEl.dataset.dragPath || "";
+          if (itemPath && this.selectedPaths.has(itemPath)) {
+            rowEl.addClass("is-selected");
+          }
+        });
+      }
+    }
 
-      rowEl.toggleClass("is-focused", isFocused);
-      rowEl.toggleClass("is-selected", isSelected);
-      rowEl.toggleClass("is-cut", isCut);
-      rowEl.toggleClass("is-carry-target", isCarryFolder);
-    });
+    if (cutSet.size > 0) {
+      if (cutSet.size <= 24) {
+        for (const p of cutSet) {
+          if (!p) continue;
+          const esc = this.escapeAttrSelector(p);
+          this.gridEl
+            .querySelectorAll<HTMLElement>(`.fb-card[data-drop-folder="${esc}"], .fb-row[data-drag-path="${esc}"]`)
+            .forEach((el) => el.addClass("is-cut"));
+        }
+      } else {
+        this.gridEl.querySelectorAll<HTMLElement>(".fb-card").forEach((cardEl) => {
+          const dropFolder = cardEl.dataset.dropFolder;
+          if (dropFolder && cutSet.has(dropFolder)) cardEl.addClass("is-cut");
+        });
+        this.gridEl.querySelectorAll<HTMLElement>(".fb-row").forEach((rowEl) => {
+          const itemPath = rowEl.dataset.dragPath || "";
+          if (itemPath && cutSet.has(itemPath)) rowEl.addClass("is-cut");
+        });
+      }
+    }
 
     this.updateActionTooltipsOnly();
   }
@@ -3633,6 +3686,7 @@ export class FolderBoardView extends ItemView {
     return listEl;
   }
 
+  // [ID 6.5.105] DocumentFragment 일괄 조립 + 1회 DOM 삽입으로 매 행 레이아웃 스래싱(getComputedStyle 반복)을 제거함
   private renderCardRows(
     listEl: HTMLElement,
     cardModel: BoardCardModel,
@@ -3642,6 +3696,7 @@ export class FolderBoardView extends ItemView {
     endIdx: number
   ): void {
     const cutSet = new Set(this.clipboardMode === "cut" ? this.clipboardPaths : []);
+    const frag = createFragment();
 
     for (let itemIdx = startIdx; itemIdx < endIdx && itemIdx < cardModel.items.length; itemIdx++) {
       const item = cardModel.items[itemIdx];
@@ -3654,7 +3709,7 @@ export class FolderBoardView extends ItemView {
         const isCarryFolder =
           isCarrying && cardIdx === this.carryCardIndex && this.carryTargetFolderPath === item.path;
         const hasTreeGuides = item.depth > 0;
-        const row = listEl.createDiv({
+        const row = createDiv({
           cls:
             "tree-item-self is-clickable nav-folder-title fb-row" +
             (hasTreeGuides ? " has-tree-guides" : "") +
@@ -3749,11 +3804,12 @@ export class FolderBoardView extends ItemView {
           if (folder) this.openContextMenu(e, folder, !cardModel.isRecentCard);
         });
         row.addEventListener("dragstart", (e) => this.handleDragStart(e, item.path));
+        frag.appendChild(row);
       } else {
         const isSelected = this.selectedPaths.has(item.path);
         const isPinned = !cardModel.isRecentCard && this.plugin.isItemPinned(item.path);
         const hasTreeGuides = item.depth > 0;
-        const row = listEl.createDiv({
+        const row = createDiv({
           cls:
             "tree-item-self is-clickable nav-file-title fb-row" +
             (hasTreeGuides ? " has-tree-guides" : "") +
@@ -3804,8 +3860,12 @@ export class FolderBoardView extends ItemView {
           if (file) this.openContextMenu(e, file, !cardModel.isRecentCard);
         });
         row.addEventListener("dragstart", (e) => this.handleDragStart(e, item.path));
+        frag.appendChild(row);
       }
     }
+
+    listEl.appendChild(frag);
+    reconcileRowPseudoIcons(this.app, listEl);
   }
 
   private renderSelectionBar(): void {
