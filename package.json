@@ -1,6 +1,6 @@
 {
   "name": "folder-board",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Replace the single-column file explorer with a keyboard-first 2D explorer featuring multi-column flow, drag-split grid cards, quick edit, and drag-and-drop.",
   "main": "main.js",
   "scripts": {
