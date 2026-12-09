@@ -83,6 +83,9 @@ const SLIDE_FALLBACK_DURATION_MS = 125;
 const SLIDE_MAX_ROWS = 60;
 const SLIDE_MAX_FLOW_HEIGHT_PX = 1000;
 const SLIDE_MAX_VISUAL_HEIGHT_PX = 480;
+// [ID 6.5.106] Excalidraw·Canvas·React 기반 뷰어의 비동기 마운트 포커스 탈취 방어 창(ms) 및 회수 상한
+const QUICK_EDIT_FOCUS_GUARD_MS = 1200;
+const QUICK_EDIT_FOCUS_GUARD_MAX_RECLAIMS = 6;
 
 interface WorkspaceSplitNodeLike {
   dimension?: number;
@@ -253,10 +256,14 @@ export class FolderBoardView extends ItemView {
   private boundQuickEditEscKeydown: (e: KeyboardEvent) => void;
   private boundKeyup: (e: KeyboardEvent) => void;
   private boundWindowBlur: () => void;
+  private boundQuickEditGuardPointerDown: (e: PointerEvent) => void;
+  private boundQuickEditGuardFocusIn: (e: FocusEvent) => void;
   private boundDragOver: (e: DragEvent) => void;
   private boundDragLeave: (e: DragEvent) => void;
   private boundDrop: (e: DragEvent) => void;
   private boundDragEnd: () => void;
+  private quickEditFocusGuardUntil = 0;
+  private quickEditFocusGuardReclaims = 0;
   private refreshTimer: number | null = null;
   private suppressVaultRefresh = false;
   private isBatchDeleting = false;
@@ -284,6 +291,8 @@ export class FolderBoardView extends ItemView {
     this.boundQuickEditEscKeydown = this.handleQuickEditEscKeydown.bind(this);
     this.boundKeyup = this.handleKeyup.bind(this);
     this.boundWindowBlur = this.cancelCarryMode.bind(this);
+    this.boundQuickEditGuardPointerDown = this.handleQuickEditGuardPointerDown.bind(this);
+    this.boundQuickEditGuardFocusIn = this.handleQuickEditGuardFocusIn.bind(this);
     this.boundDragOver = this.handleDragOver.bind(this);
     this.boundDragLeave = this.handleDragLeave.bind(this);
     this.boundDrop = this.handleDrop.bind(this);
@@ -881,6 +890,8 @@ export class FolderBoardView extends ItemView {
     window.removeEventListener("keydown", this.boundQuickEditEscKeydown, true);
     document.removeEventListener("keyup", this.boundKeyup, true);
     window.removeEventListener("blur", this.boundWindowBlur);
+    document.removeEventListener("pointerdown", this.boundQuickEditGuardPointerDown, true);
+    document.removeEventListener("focusin", this.boundQuickEditGuardFocusIn, true);
     this.contentEl.removeEventListener("dragover", this.boundDragOver);
     this.contentEl.removeEventListener("dragleave", this.boundDragLeave);
     this.contentEl.removeEventListener("drop", this.boundDrop);
@@ -1289,7 +1300,14 @@ export class FolderBoardView extends ItemView {
       })
     );
     this.vaultRefs.push(
-      this.app.workspace.on("active-leaf-change", () => {
+      this.app.workspace.on("active-leaf-change", (leaf) => {
+        if (leaf && this.quickEditLeaf && leaf === this.quickEditLeaf) {
+          if (this.reclaimFocusFromQuickEditIfGuarded()) {
+            return;
+          }
+        } else if (leaf && leaf !== this.leaf) {
+          this.disarmQuickEditFocusGuard();
+        }
         this.syncScopeState();
         if (this.recentFilesDirty && this.containerEl.isConnected && this.containerEl.offsetParent !== null) {
           this.recentFilesDirty = false;
@@ -1356,6 +1374,8 @@ export class FolderBoardView extends ItemView {
     window.addEventListener("keydown", this.boundQuickEditEscKeydown, true);
     document.addEventListener("keyup", this.boundKeyup, true);
     window.addEventListener("blur", this.boundWindowBlur);
+    document.addEventListener("pointerdown", this.boundQuickEditGuardPointerDown, true);
+    document.addEventListener("focusin", this.boundQuickEditGuardFocusIn, true);
     this.contentEl.addEventListener("dragover", this.boundDragOver);
     this.contentEl.addEventListener("dragleave", this.boundDragLeave);
     this.contentEl.addEventListener("drop", this.boundDrop);
@@ -4024,7 +4044,84 @@ export class FolderBoardView extends ItemView {
     }, 220);
   }
 
+  // [ID 6.5.106] Quick Edit 비동기 포커스 탈취 방어(Excalidraw·Canvas·React/iframe 뷰어 공통 대응)
+  // -> openFile 이후 1.2초 내 사용자 클릭(pointerdown)·Enter 진입 없이 우측 분할창으로 포커스가 뺏기면 보드로 즉시 회수함.
+  private armQuickEditFocusGuard(): void {
+    this.quickEditFocusGuardUntil = Date.now() + QUICK_EDIT_FOCUS_GUARD_MS;
+    this.quickEditFocusGuardReclaims = 0;
+  }
+
+  private disarmQuickEditFocusGuard(): void {
+    this.quickEditFocusGuardUntil = 0;
+    this.quickEditFocusGuardReclaims = 0;
+  }
+
+  private isNodeInsideQuickEditLeaf(node: Node | null): boolean {
+    if (!node || !this.quickEditLeaf) return false;
+    const leafEl = (this.quickEditLeaf as unknown as { containerEl?: HTMLElement }).containerEl;
+    const viewEl = this.quickEditLeaf.view?.containerEl;
+    return Boolean((leafEl && leafEl.contains(node)) || (viewEl && viewEl.contains(node)));
+  }
+
+  private handleQuickEditGuardPointerDown(e: PointerEvent): void {
+    if (this.quickEditFocusGuardUntil === 0) return;
+    const target = e.target instanceof Node ? e.target : null;
+    if (!target || !this.containerEl.contains(target)) {
+      this.disarmQuickEditFocusGuard();
+    }
+  }
+
+  private handleQuickEditGuardFocusIn(e: FocusEvent): void {
+    if (this.quickEditFocusGuardUntil === 0) return;
+    const target = e.target instanceof Node ? e.target : null;
+    if (this.isNodeInsideQuickEditLeaf(target)) {
+      this.reclaimFocusFromQuickEditIfGuarded();
+    }
+  }
+
+  private reclaimFocusFromQuickEditIfGuarded(): boolean {
+    if (this.quickEditFocusGuardUntil === 0) return false;
+    if (Date.now() > this.quickEditFocusGuardUntil) {
+      this.disarmQuickEditFocusGuard();
+      return false;
+    }
+    if (!this.quickLookOpen || !this.isQuickEditLeafAlive() || !this.quickEditLeaf) {
+      this.disarmQuickEditFocusGuard();
+      return false;
+    }
+    if (this.isModalOrOverlayOpen() || this.isSubModalOpen || this.isInlineRenaming) {
+      this.disarmQuickEditFocusGuard();
+      return false;
+    }
+    if (this.quickEditFocusGuardReclaims >= QUICK_EDIT_FOCUS_GUARD_MAX_RECLAIMS) {
+      this.disarmQuickEditFocusGuard();
+      return false;
+    }
+
+    this.quickEditFocusGuardReclaims++;
+    const activeEl = document.activeElement;
+    if (activeEl?.instanceOf(HTMLElement) && this.isNodeInsideQuickEditLeaf(activeEl)) {
+      activeEl.blur();
+    }
+    this.app.workspace.setActiveLeaf(this.leaf, { focus: true });
+    this.shellEl?.focus({ preventScroll: true });
+    this.syncScopeState();
+
+    window.requestAnimationFrame(() => {
+      if (this.quickEditFocusGuardUntil === 0 || Date.now() > this.quickEditFocusGuardUntil) return;
+      const curActive = document.activeElement;
+      if (curActive?.instanceOf(HTMLElement) && this.isNodeInsideQuickEditLeaf(curActive)) {
+        curActive.blur();
+        this.app.workspace.setActiveLeaf(this.leaf, { focus: true });
+        this.shellEl?.focus({ preventScroll: true });
+        this.syncScopeState();
+      }
+    });
+    return true;
+  }
+
   private closeQuickEditLeaf(refocusBoard = true, persistLayout = true): void {
+    this.disarmQuickEditFocusGuard();
     this.captureQuickEditSplitRatio(true);
     this.quickLookOpen = false;
     this.quickLookPath = null;
@@ -4058,6 +4155,7 @@ export class FolderBoardView extends ItemView {
   // -> 일반 마크다운 탭에는 일절 개입하지 않고 오직 quickEditLeaf 내부에서 오버레이/검색창/IME 조합이 없을 때만 Esc로 보드 복귀함.
   private focusQuickEditLeaf(): void {
     if (!this.isQuickEditLeafAlive() || !this.quickEditLeaf) return;
+    this.disarmQuickEditFocusGuard();
     const targetLeaf = this.quickEditLeaf;
     this.app.workspace.setActiveLeaf(targetLeaf, { focus: true });
     this.syncScopeState();
@@ -4077,6 +4175,7 @@ export class FolderBoardView extends ItemView {
   // [ID 6.5.83] Space 빠른 편집 분할창 → 전체 화면 편집기 즉시 승격 (커서·스크롤·편집 모드 유지)
   async promoteQuickEditToFullView(): Promise<void> {
     if (!this.isQuickEditLeafAlive() || !this.quickEditLeaf) return;
+    this.disarmQuickEditFocusGuard();
     const quickView = this.quickEditLeaf.view;
     const file =
       (quickView instanceof FileView ? quickView.file : null) ??
@@ -4214,6 +4313,9 @@ export class FolderBoardView extends ItemView {
 
     if (!this.quickEditLeaf) return;
     this.quickLookPath = file.path;
+    if (refocusBoard) {
+      this.armQuickEditFocusGuard();
+    }
 
     try {
       if (strategy === "unsupported") {
@@ -4250,10 +4352,13 @@ export class FolderBoardView extends ItemView {
     }
 
     if (refocusBoard) {
+      // openFile 이후 비동기로 마운트되는 Excalidraw·Canvas 등의 포커스 탈취까지 덮도록 보호 창을 완료 시점으로 연장
+      this.armQuickEditFocusGuard();
       // 보드 포커스를 되찾아 ↑/↓ 연속 탐색과 Space 즉시 닫기가 끊김 없이 동작하도록 유지
       this.app.workspace.setActiveLeaf(this.leaf, { focus: true });
       window.requestAnimationFrame(() => {
-        this.shellEl?.focus();
+        if (this.quickEditFocusGuardUntil === 0) return;
+        this.shellEl?.focus({ preventScroll: true });
         this.syncScopeState();
         if (this.plugin.settings.gridCols === "flow") {
           this.scheduleFlowColResizersSync();

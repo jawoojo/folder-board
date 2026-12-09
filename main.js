@@ -1702,6 +1702,8 @@ var SLIDE_FALLBACK_DURATION_MS = 125;
 var SLIDE_MAX_ROWS = 60;
 var SLIDE_MAX_FLOW_HEIGHT_PX = 1e3;
 var SLIDE_MAX_VISUAL_HEIGHT_PX = 480;
+var QUICK_EDIT_FOCUS_GUARD_MS = 1200;
+var QUICK_EDIT_FOCUS_GUARD_MAX_RECLAIMS = 6;
 function getWorkspaceLeafId(leaf) {
   const id = leaf?.id;
   return typeof id === "string" && id.length > 0 ? id : null;
@@ -1809,6 +1811,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     // [ID 6.5.32] 뷰 전용 Obsidian Scope -> 옵시디언 글로벌 Cmd+F/A/D 단축키보다 우선해 보드 활성 시 안전하게 가로챔
     this.viewScope = null;
     this.scopeActive = false;
+    this.quickEditFocusGuardUntil = 0;
+    this.quickEditFocusGuardReclaims = 0;
     this.refreshTimer = null;
     this.suppressVaultRefresh = false;
     this.isBatchDeleting = false;
@@ -1832,6 +1836,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     this.boundQuickEditEscKeydown = this.handleQuickEditEscKeydown.bind(this);
     this.boundKeyup = this.handleKeyup.bind(this);
     this.boundWindowBlur = this.cancelCarryMode.bind(this);
+    this.boundQuickEditGuardPointerDown = this.handleQuickEditGuardPointerDown.bind(this);
+    this.boundQuickEditGuardFocusIn = this.handleQuickEditGuardFocusIn.bind(this);
     this.boundDragOver = this.handleDragOver.bind(this);
     this.boundDragLeave = this.handleDragLeave.bind(this);
     this.boundDrop = this.handleDrop.bind(this);
@@ -2293,6 +2299,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     window.removeEventListener("keydown", this.boundQuickEditEscKeydown, true);
     document.removeEventListener("keyup", this.boundKeyup, true);
     window.removeEventListener("blur", this.boundWindowBlur);
+    document.removeEventListener("pointerdown", this.boundQuickEditGuardPointerDown, true);
+    document.removeEventListener("focusin", this.boundQuickEditGuardFocusIn, true);
     this.contentEl.removeEventListener("dragover", this.boundDragOver);
     this.contentEl.removeEventListener("dragleave", this.boundDragLeave);
     this.contentEl.removeEventListener("drop", this.boundDrop);
@@ -2641,7 +2649,14 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       })
     );
     this.vaultRefs.push(
-      this.app.workspace.on("active-leaf-change", () => {
+      this.app.workspace.on("active-leaf-change", (leaf) => {
+        if (leaf && this.quickEditLeaf && leaf === this.quickEditLeaf) {
+          if (this.reclaimFocusFromQuickEditIfGuarded()) {
+            return;
+          }
+        } else if (leaf && leaf !== this.leaf) {
+          this.disarmQuickEditFocusGuard();
+        }
         this.syncScopeState();
         if (this.recentFilesDirty && this.containerEl.isConnected && this.containerEl.offsetParent !== null) {
           this.recentFilesDirty = false;
@@ -2704,6 +2719,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     window.addEventListener("keydown", this.boundQuickEditEscKeydown, true);
     document.addEventListener("keyup", this.boundKeyup, true);
     window.addEventListener("blur", this.boundWindowBlur);
+    document.addEventListener("pointerdown", this.boundQuickEditGuardPointerDown, true);
+    document.addEventListener("focusin", this.boundQuickEditGuardFocusIn, true);
     this.contentEl.addEventListener("dragover", this.boundDragOver);
     this.contentEl.addEventListener("dragleave", this.boundDragLeave);
     this.contentEl.addEventListener("drop", this.boundDrop);
@@ -4898,7 +4915,76 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       this.captureQuickEditSplitRatio();
     }, 220);
   }
+  // [ID 6.5.106] Quick Edit 비동기 포커스 탈취 방어(Excalidraw·Canvas·React/iframe 뷰어 공통 대응)
+  // -> openFile 이후 1.2초 내 사용자 클릭(pointerdown)·Enter 진입 없이 우측 분할창으로 포커스가 뺏기면 보드로 즉시 회수함.
+  armQuickEditFocusGuard() {
+    this.quickEditFocusGuardUntil = Date.now() + QUICK_EDIT_FOCUS_GUARD_MS;
+    this.quickEditFocusGuardReclaims = 0;
+  }
+  disarmQuickEditFocusGuard() {
+    this.quickEditFocusGuardUntil = 0;
+    this.quickEditFocusGuardReclaims = 0;
+  }
+  isNodeInsideQuickEditLeaf(node) {
+    if (!node || !this.quickEditLeaf) return false;
+    const leafEl = this.quickEditLeaf.containerEl;
+    const viewEl = this.quickEditLeaf.view?.containerEl;
+    return Boolean(leafEl && leafEl.contains(node) || viewEl && viewEl.contains(node));
+  }
+  handleQuickEditGuardPointerDown(e) {
+    if (this.quickEditFocusGuardUntil === 0) return;
+    const target = e.target instanceof Node ? e.target : null;
+    if (!target || !this.containerEl.contains(target)) {
+      this.disarmQuickEditFocusGuard();
+    }
+  }
+  handleQuickEditGuardFocusIn(e) {
+    if (this.quickEditFocusGuardUntil === 0) return;
+    const target = e.target instanceof Node ? e.target : null;
+    if (this.isNodeInsideQuickEditLeaf(target)) {
+      this.reclaimFocusFromQuickEditIfGuarded();
+    }
+  }
+  reclaimFocusFromQuickEditIfGuarded() {
+    if (this.quickEditFocusGuardUntil === 0) return false;
+    if (Date.now() > this.quickEditFocusGuardUntil) {
+      this.disarmQuickEditFocusGuard();
+      return false;
+    }
+    if (!this.quickLookOpen || !this.isQuickEditLeafAlive() || !this.quickEditLeaf) {
+      this.disarmQuickEditFocusGuard();
+      return false;
+    }
+    if (this.isModalOrOverlayOpen() || this.isSubModalOpen || this.isInlineRenaming) {
+      this.disarmQuickEditFocusGuard();
+      return false;
+    }
+    if (this.quickEditFocusGuardReclaims >= QUICK_EDIT_FOCUS_GUARD_MAX_RECLAIMS) {
+      this.disarmQuickEditFocusGuard();
+      return false;
+    }
+    this.quickEditFocusGuardReclaims++;
+    const activeEl = document.activeElement;
+    if (activeEl?.instanceOf(HTMLElement) && this.isNodeInsideQuickEditLeaf(activeEl)) {
+      activeEl.blur();
+    }
+    this.app.workspace.setActiveLeaf(this.leaf, { focus: true });
+    this.shellEl?.focus({ preventScroll: true });
+    this.syncScopeState();
+    window.requestAnimationFrame(() => {
+      if (this.quickEditFocusGuardUntil === 0 || Date.now() > this.quickEditFocusGuardUntil) return;
+      const curActive = document.activeElement;
+      if (curActive?.instanceOf(HTMLElement) && this.isNodeInsideQuickEditLeaf(curActive)) {
+        curActive.blur();
+        this.app.workspace.setActiveLeaf(this.leaf, { focus: true });
+        this.shellEl?.focus({ preventScroll: true });
+        this.syncScopeState();
+      }
+    });
+    return true;
+  }
   closeQuickEditLeaf(refocusBoard = true, persistLayout = true) {
+    this.disarmQuickEditFocusGuard();
     this.captureQuickEditSplitRatio(true);
     this.quickLookOpen = false;
     this.quickLookPath = null;
@@ -4928,6 +5014,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   // -> 일반 마크다운 탭에는 일절 개입하지 않고 오직 quickEditLeaf 내부에서 오버레이/검색창/IME 조합이 없을 때만 Esc로 보드 복귀함.
   focusQuickEditLeaf() {
     if (!this.isQuickEditLeafAlive() || !this.quickEditLeaf) return;
+    this.disarmQuickEditFocusGuard();
     const targetLeaf = this.quickEditLeaf;
     this.app.workspace.setActiveLeaf(targetLeaf, { focus: true });
     this.syncScopeState();
@@ -4946,6 +5033,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   // [ID 6.5.83] Space 빠른 편집 분할창 → 전체 화면 편집기 즉시 승격 (커서·스크롤·편집 모드 유지)
   async promoteQuickEditToFullView() {
     if (!this.isQuickEditLeafAlive() || !this.quickEditLeaf) return;
+    this.disarmQuickEditFocusGuard();
     const quickView = this.quickEditLeaf.view;
     const file = (quickView instanceof import_obsidian7.FileView ? quickView.file : null) ?? (this.quickLookPath ? getFileByPath(this.app, this.quickLookPath) : null);
     if (!file) return;
@@ -5051,6 +5139,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     }
     if (!this.quickEditLeaf) return;
     this.quickLookPath = file.path;
+    if (refocusBoard) {
+      this.armQuickEditFocusGuard();
+    }
     try {
       if (strategy === "unsupported") {
         await this.quickEditLeaf.setViewState({
@@ -5081,9 +5172,11 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       });
     }
     if (refocusBoard) {
+      this.armQuickEditFocusGuard();
       this.app.workspace.setActiveLeaf(this.leaf, { focus: true });
       window.requestAnimationFrame(() => {
-        this.shellEl?.focus();
+        if (this.quickEditFocusGuardUntil === 0) return;
+        this.shellEl?.focus({ preventScroll: true });
         this.syncScopeState();
         if (this.plugin.settings.gridCols === "flow") {
           this.scheduleFlowColResizersSync();
