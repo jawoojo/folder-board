@@ -69,6 +69,8 @@ export interface FolderBoardSettings {
   pinnedItems: string[];
   // [ID 6.1.15] Flow 모드 하위 폴더 세로 가이드선 호버·선택 시 표시 여부 (기본 꺼짐)
   showFlowSubfolderGuides: boolean;
+  // [ID 6.1.17] Flow 모드 카드 상시 테두리·배경 표시 토글 (실험 비교용 · 기본 켜짐)
+  showFlowCardBorders: boolean;
   // [ID 6.1.16] 오프라인 삭제·이동 고아 경로 14일 유예 GC(Mark-and-Sweep) 추적 맵 (비어 있으면 저장 생략)
   // -> 동기화 지연·Git 브랜치 전환 중 오삭제를 막기 위해 최초 부재 감지 시각(ms)만 기록하고, 14일 연속 부재 시 영구 정리함.
   missingPaths?: Record<string, number>;
@@ -104,7 +106,8 @@ export const DEFAULT_SETTINGS: FolderBoardSettings = {
   boldItems: [],
   lastHighlightColor: "gray",
   pinnedItems: [],
-  showFlowSubfolderGuides: false
+  showFlowSubfolderGuides: false,
+  showFlowCardBorders: true
 };
 
 export interface CardTreeItem {

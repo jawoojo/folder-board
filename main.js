@@ -108,6 +108,14 @@ var i18n = {
     "\uD558\uC704 \uD3F4\uB354 \uC138\uB85C\uC120 \uD45C\uC2DC \uB044\uAE30 \uC0C1\uD0DC \u2014 \uD074\uB9AD\uD574 \uD638\uBC84\xB7\uC120\uD0DD \uC2DC \uD45C\uC2DC \uCF1C\uAE30",
     "Subfolder guide lines OFF \u2014 click to show on hover/focus"
   ),
+  flowCardBordersOnAria: () => tr(
+    "Flow \uCE74\uB4DC \uC0C1\uC2DC \uD14C\uB450\uB9AC\xB7\uBC30\uACBD \uCF1C\uC9D0 \u2014 \uD074\uB9AD\uD574 \uC120\uD0DD \uC2DC\uC5D0\uB9CC \uD45C\uC2DC",
+    "Flow card borders & tint ON \u2014 click to show on focus only"
+  ),
+  flowCardBordersOffAria: () => tr(
+    "Flow \uCE74\uB4DC \uC0C1\uC2DC \uD14C\uB450\uB9AC\xB7\uBC30\uACBD \uAEBC\uC9D0 \u2014 \uD074\uB9AD\uD574 \uAE30\uBCF8 \uD45C\uC2DC \uCF1C\uAE30",
+    "Flow card borders & tint OFF \u2014 click to show by default"
+  ),
   batchFlowSizeInf: () => tr("\u221E (\uC804\uCCB4 \uC790\uB3D9 \uD655\uC7A5)", "\u221E (auto-grow all)"),
   batchGridSizeAuto: () => tr("\uC790\uB3D9 \uAE30\uBCF8 \uB192\uC774\uB85C \uCD08\uAE30\uD654", "Reset to auto default height"),
   batchGridSizeAutoShort: () => tr("\uC790\uB3D9 \uAE30\uBCF8 \uB192\uC774", "Auto default height"),
@@ -1667,7 +1675,8 @@ var DEFAULT_SETTINGS = {
   boldItems: [],
   lastHighlightColor: "gray",
   pinnedItems: [],
-  showFlowSubfolderGuides: false
+  showFlowSubfolderGuides: false,
+  showFlowCardBorders: true
 };
 
 // src/board-view.ts
@@ -2465,6 +2474,17 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     this.flowGuidesBtnEl.addEventListener("click", () => {
       void this.plugin.setShowFlowSubfolderGuides(!this.plugin.settings.showFlowSubfolderGuides);
     });
+    this.flowCardBordersBtnEl = controls.createEl("button", {
+      cls: "clickable-icon fb-tool-btn",
+      attr: { "aria-label": i18n.flowCardBordersOnAria() }
+    });
+    (0, import_obsidian7.setIcon)(
+      this.flowCardBordersBtnEl,
+      this.pickAvailableIcon(["square", "frame", "app-window", "layout-template"], "layout-grid")
+    );
+    this.flowCardBordersBtnEl.addEventListener("click", () => {
+      void this.plugin.setShowFlowCardBorders(!this.plugin.settings.showFlowCardBorders);
+    });
     controls.createDiv({ cls: "fb-divider" });
     this.newNoteBtnEl = controls.createEl("button", { cls: "clickable-icon fb-tool-btn" });
     (0, import_obsidian7.setIcon)(this.newNoteBtnEl, "file-plus");
@@ -3103,6 +3123,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     );
     this.updateActionTooltipsOnly();
     this.syncFlowSubfolderGuidesState();
+    this.syncFlowCardBordersState();
     this.syncSidebarCollapseButtonState();
     this.syncPinButtonState();
     this.syncStartupButtonState();
@@ -3117,6 +3138,19 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     this.flowGuidesBtnEl.setAttr(
       "aria-label",
       enabled ? i18n.flowSubfolderGuidesOnAria() : i18n.flowSubfolderGuidesOffAria()
+    );
+  }
+  // [ID 6.5.107] Flow 카드 상시 테두리·배경 상태 동기화 (Flow 모드에서만 버튼 노출)
+  syncFlowCardBordersState() {
+    const enabled = this.plugin.settings.showFlowCardBorders;
+    this.shellEl?.toggleClass("has-flow-card-borders", enabled);
+    if (!this.flowCardBordersBtnEl) return;
+    const isFlow = this.plugin.settings.gridCols === "flow";
+    this.flowCardBordersBtnEl.toggleClass("is-hidden", !isFlow);
+    this.flowCardBordersBtnEl.toggleClass("is-active", enabled);
+    this.flowCardBordersBtnEl.setAttr(
+      "aria-label",
+      enabled ? i18n.flowCardBordersOnAria() : i18n.flowCardBordersOffAria()
     );
   }
   renderBreadcrumb() {
@@ -8576,6 +8610,16 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
       }
     }
   }
+  // [ID 6.6.27] Flow 모드 카드 상시 테두리·배경 토글 -> 열린 모든 보드 탭에 즉시 동기화
+  async setShowFlowCardBorders(enabled) {
+    this.settings.showFlowCardBorders = enabled;
+    await this.saveSettings();
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FOLDER_BOARD)) {
+      if (leaf.view instanceof FolderBoardView) {
+        leaf.view.syncFlowCardBordersState();
+      }
+    }
+  }
   // [ID 6.6.11] 옵시디언 기본 탐색기 헤더 버튼 주입 및 언로드 정리
   // -> .nav-buttons-container 맨 뒤에 네이티브 클래스로 1개만 추가해 테마·타 플러그인 버튼과 자연스럽게 어우러짐.
   injectFileExplorerLaunchButtons() {
@@ -9159,6 +9203,9 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
     }
     if (typeof this.settings.showFlowSubfolderGuides !== "boolean") {
       this.settings.showFlowSubfolderGuides = DEFAULT_SETTINGS.showFlowSubfolderGuides;
+    }
+    if (typeof this.settings.showFlowCardBorders !== "boolean") {
+      this.settings.showFlowCardBorders = DEFAULT_SETTINGS.showFlowCardBorders;
     }
     if (typeof this.settings.recentFilesCount !== "number" || !Number.isFinite(this.settings.recentFilesCount) || this.settings.recentFilesCount < 1) {
       this.settings.recentFilesCount = DEFAULT_SETTINGS.recentFilesCount;

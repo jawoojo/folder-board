@@ -100,6 +100,16 @@ export const i18n = {
       "하위 폴더 세로선 표시 끄기 상태 — 클릭해 호버·선택 시 표시 켜기",
       "Subfolder guide lines OFF — click to show on hover/focus"
     ),
+  flowCardBordersOnAria: () =>
+    tr(
+      "Flow 카드 상시 테두리·배경 켜짐 — 클릭해 선택 시에만 표시",
+      "Flow card borders & tint ON — click to show on focus only"
+    ),
+  flowCardBordersOffAria: () =>
+    tr(
+      "Flow 카드 상시 테두리·배경 꺼짐 — 클릭해 기본 표시 켜기",
+      "Flow card borders & tint OFF — click to show by default"
+    ),
   batchFlowSizeInf: () => tr("∞ (전체 자동 확장)", "∞ (auto-grow all)"),
   batchGridSizeAuto: () => tr("자동 기본 높이로 초기화", "Reset to auto default height"),
   batchGridSizeAutoShort: () => tr("자동 기본 높이", "Auto default height"),

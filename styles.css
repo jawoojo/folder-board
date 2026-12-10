@@ -450,6 +450,19 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
   border-color: color-mix(in srgb, var(--divider-color, var(--background-modifier-border)) 90%, transparent);
 }
 
+/* [ID 6.7.35] Flow 카드 상시 테두리·배경 표시 토글 (.has-flow-card-borders)
+   -> 비선택 카드에도 포커스 톤을 기본 적용해 카드 구분감을 높이고, 포커스 카드는 한 단계 더 선명하게 구분함. */
+:where(.fb-shell.has-flow-card-borders) .fb-layout-flow .fb-card:not(.is-root-card),
+:where(.fb-shell.has-flow-card-borders) .fb-layout-flow .fb-card.is-root-card.is-root-moved {
+  background-color: color-mix(in srgb, var(--background-secondary) 68%, transparent);
+  border-color: color-mix(in srgb, var(--divider-color, var(--background-modifier-border)) 90%, transparent);
+}
+:where(.fb-shell.has-flow-card-borders) .fb-layout-flow .fb-card:not(.is-root-card).is-focused-card:not(.is-drag-over):not(.is-carry-target),
+:where(.fb-shell.has-flow-card-borders) .fb-layout-flow .fb-card.is-root-card.is-root-moved.is-focused-card:not(.is-drag-over):not(.is-carry-target) {
+  background-color: var(--background-secondary);
+  border-color: var(--background-modifier-border-focus, var(--background-modifier-border-hover));
+}
+
 /* [ID 6.7.16] 직속 카드 C안 하이브리드: 여러줄 모드 맨 앞(0번) 상단 여백 전용 호버 드래그 손잡이 + 이동 시 은은한 미니 헤더 */
 .fb-layout-flow .fb-card.is-root-card {
   position: relative;
@@ -594,7 +607,8 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
   overflow: visible;
   transition: border-left-color 140ms ease;
 }
-.fb-layout-flow .fb-card:not(.is-root-card).is-focused-card .fb-card-body.nav-files-container {
+.fb-layout-flow .fb-card:not(.is-root-card).is-focused-card .fb-card-body.nav-files-container,
+:where(.fb-shell.has-flow-card-borders) .fb-layout-flow .fb-card:not(.is-root-card) .fb-card-body.nav-files-container {
   border-left-color: transparent;
 }
 

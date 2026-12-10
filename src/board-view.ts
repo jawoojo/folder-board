@@ -212,6 +212,7 @@ export class FolderBoardView extends ItemView {
   private folderSortBtnEl!: HTMLButtonElement;
   private batchCardSizeBtnEl!: HTMLButtonElement;
   private flowGuidesBtnEl!: HTMLButtonElement;
+  private flowCardBordersBtnEl!: HTMLButtonElement;
   private newNoteBtnEl!: HTMLButtonElement;
   private newFolderBtnEl!: HTMLButtonElement;
   private sidebarAutoCollapseBtnEl!: HTMLButtonElement;
@@ -1078,6 +1079,19 @@ export class FolderBoardView extends ItemView {
       void this.plugin.setShowFlowSubfolderGuides(!this.plugin.settings.showFlowSubfolderGuides);
     });
 
+    // [ID 6.5.107] Flow 모드 카드 상시 테두리·배경 표시 토글 버튼 (우측 상단 툴바에서 즉시 비교 전환)
+    this.flowCardBordersBtnEl = controls.createEl("button", {
+      cls: "clickable-icon fb-tool-btn",
+      attr: { "aria-label": i18n.flowCardBordersOnAria() }
+    });
+    setIcon(
+      this.flowCardBordersBtnEl,
+      this.pickAvailableIcon(["square", "frame", "app-window", "layout-template"], "layout-grid")
+    );
+    this.flowCardBordersBtnEl.addEventListener("click", () => {
+      void this.plugin.setShowFlowCardBorders(!this.plugin.settings.showFlowCardBorders);
+    });
+
     controls.createDiv({ cls: "fb-divider" });
 
     // 포커싱된 폴더에 새 노트 / 새 폴더 생성
@@ -1842,6 +1856,7 @@ export class FolderBoardView extends ItemView {
 
     this.updateActionTooltipsOnly();
     this.syncFlowSubfolderGuidesState();
+    this.syncFlowCardBordersState();
     this.syncSidebarCollapseButtonState();
     this.syncPinButtonState();
     this.syncStartupButtonState();
@@ -1857,6 +1872,20 @@ export class FolderBoardView extends ItemView {
     this.flowGuidesBtnEl.setAttr(
       "aria-label",
       enabled ? i18n.flowSubfolderGuidesOnAria() : i18n.flowSubfolderGuidesOffAria()
+    );
+  }
+
+  // [ID 6.5.107] Flow 카드 상시 테두리·배경 상태 동기화 (Flow 모드에서만 버튼 노출)
+  syncFlowCardBordersState(): void {
+    const enabled = this.plugin.settings.showFlowCardBorders;
+    this.shellEl?.toggleClass("has-flow-card-borders", enabled);
+    if (!this.flowCardBordersBtnEl) return;
+    const isFlow = this.plugin.settings.gridCols === "flow";
+    this.flowCardBordersBtnEl.toggleClass("is-hidden", !isFlow);
+    this.flowCardBordersBtnEl.toggleClass("is-active", enabled);
+    this.flowCardBordersBtnEl.setAttr(
+      "aria-label",
+      enabled ? i18n.flowCardBordersOnAria() : i18n.flowCardBordersOffAria()
     );
   }
 
