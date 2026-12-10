@@ -40,6 +40,9 @@ export interface FolderBoardSettings {
   flowWindowSizes: Record<string, FlowWindowSizeSpec>;
   expandedFlowWindows?: string[];
   flowColumnWidth: number;
+  // [ID 6.1.18] Flow 열 분할 스냅 모드 토글(기본 켜짐) 및 희망 분할 수(기본 4분할 · 초광폭 6분할 초과 허용)
+  flowSplitMode: boolean;
+  flowCols: number;
   quickLookSplitRatio: number;
   // [ID 6.1.6] 커맨드 팔레트(Cmd+P) 사용자 지정 검색 별칭 · 탭 자동 고정 · 좌측 패널 자동 접힘
   openCommandAlias: string;
@@ -88,6 +91,8 @@ export const DEFAULT_SETTINGS: FolderBoardSettings = {
   collapsedFlowSections: [],
   flowWindowSizes: {},
   flowColumnWidth: 270,
+  flowSplitMode: true,
+  flowCols: 4,
   quickLookSplitRatio: 0.4,
   openCommandAlias: "",
   verticalCols: 3,

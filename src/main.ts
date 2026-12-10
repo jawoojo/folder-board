@@ -328,6 +328,17 @@ export default class FolderBoardPlugin extends Plugin {
     }
   }
 
+  // [ID 6.6.28] Flow 열 분할 스냅 모드 토글 -> 열린 모든 보드 탭의 레이아웃·리사이저를 즉시 재동기화
+  async setFlowSplitMode(enabled: boolean): Promise<void> {
+    this.settings.flowSplitMode = enabled;
+    await this.saveSettings();
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FOLDER_BOARD)) {
+      if (leaf.view instanceof FolderBoardView) {
+        leaf.view.syncFlowSplitModeState(true);
+      }
+    }
+  }
+
   // [ID 6.6.11] 옵시디언 기본 탐색기 헤더 버튼 주입 및 언로드 정리
   // -> .nav-buttons-container 맨 뒤에 네이티브 클래스로 1개만 추가해 테마·타 플러그인 버튼과 자연스럽게 어우러짐.
   private injectFileExplorerLaunchButtons(): void {
@@ -1022,6 +1033,15 @@ export default class FolderBoardPlugin extends Plugin {
     }
     if (typeof this.settings.flowColumnWidth !== "number" || !Number.isFinite(this.settings.flowColumnWidth)) {
       this.settings.flowColumnWidth = DEFAULT_SETTINGS.flowColumnWidth;
+    }
+    if (typeof this.settings.flowSplitMode !== "boolean") {
+      this.settings.flowSplitMode = DEFAULT_SETTINGS.flowSplitMode;
+    }
+    // [ID 6.6.28] 초광폭 모니터 6분할 초과 지원 -> 상한을 6으로 자르지 않고 최소 1 이상의 정수로 보존함
+    if (typeof this.settings.flowCols !== "number" || !Number.isFinite(this.settings.flowCols)) {
+      this.settings.flowCols = DEFAULT_SETTINGS.flowCols;
+    } else {
+      this.settings.flowCols = Math.max(1, Math.round(this.settings.flowCols));
     }
     if (
       typeof this.settings.quickLookSplitRatio !== "number" ||

@@ -110,6 +110,16 @@ export const i18n = {
       "Flow 카드 상시 테두리·배경 꺼짐 — 클릭해 기본 표시 켜기",
       "Flow card borders & tint OFF — click to show by default"
     ),
+  flowSplitModeOnAria: (cols: number) =>
+    tr(
+      `Flow 열 분할 모드 켜짐 (${cols}분할 · 경계 드래그로 분할 수 조절) — 클릭해 자유 너비 모드로 전환`,
+      `Flow split-column mode ON (${cols} cols · drag border to adjust) — click for free-width mode`
+    ),
+  flowSplitModeOffAria: () =>
+    tr(
+      "Flow 자유 너비 모드 (경계 드래그로 픽셀 조절) — 클릭해 열 분할 스냅 모드로 전환",
+      "Flow free-width mode (drag border by pixel) — click for split-column snap mode"
+    ),
   batchFlowSizeInf: () => tr("∞ (전체 자동 확장)", "∞ (auto-grow all)"),
   batchGridSizeAuto: () => tr("자동 기본 높이로 초기화", "Reset to auto default height"),
   batchGridSizeAutoShort: () => tr("자동 기본 높이", "Auto default height"),

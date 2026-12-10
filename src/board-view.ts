@@ -59,7 +59,7 @@ const FLOW_WINDOW_SIZE = 15;
 const CARD_PAGE_JUMP_STEP = 15;
 const FLOW_MAX_DRAG_COLS = 4;
 const FLOW_MAX_DRAG_ROWS = 200;
-const FLOW_COL_GAP = 24;
+const FLOW_COL_GAP = 12;
 const FLOW_CANVAS_PAD_LEFT = 14;
 const FLOW_COL_MIN_WIDTH = 180;
 const FLOW_COL_MAX_WIDTH = 560;
@@ -213,6 +213,7 @@ export class FolderBoardView extends ItemView {
   private batchCardSizeBtnEl!: HTMLButtonElement;
   private flowGuidesBtnEl!: HTMLButtonElement;
   private flowCardBordersBtnEl!: HTMLButtonElement;
+  private flowSplitModeBtnEl!: HTMLButtonElement;
   private newNoteBtnEl!: HTMLButtonElement;
   private newFolderBtnEl!: HTMLButtonElement;
   private sidebarAutoCollapseBtnEl!: HTMLButtonElement;
@@ -1092,6 +1093,19 @@ export class FolderBoardView extends ItemView {
       void this.plugin.setShowFlowCardBorders(!this.plugin.settings.showFlowCardBorders);
     });
 
+    // [ID 6.5.108] Flow 열 분할 스냅 모드 ↔ 자유 너비 모드 비교 토글 버튼 (Flow 모드 전용)
+    this.flowSplitModeBtnEl = controls.createEl("button", {
+      cls: "clickable-icon fb-tool-btn",
+      attr: { "aria-label": i18n.flowSplitModeOnAria(this.plugin.settings.flowCols) }
+    });
+    setIcon(
+      this.flowSplitModeBtnEl,
+      this.pickAvailableIcon(["columns-3", "columns-4", "align-horizontal-distribute-center", "move-horizontal"], "sliders-horizontal")
+    );
+    this.flowSplitModeBtnEl.addEventListener("click", () => {
+      void this.plugin.setFlowSplitMode(!this.plugin.settings.flowSplitMode);
+    });
+
     controls.createDiv({ cls: "fb-divider" });
 
     // 포커싱된 폴더에 새 노트 / 새 폴더 생성
@@ -1192,6 +1206,11 @@ export class FolderBoardView extends ItemView {
           this.scheduleAlignAfterResize();
         }
       } else if (mode === "flow") {
+        // [ID 6.5.108] Flow 분할 모드에서 창·편집창 폭 변화 시 N분할 열 폭을 즉시 재계산
+        if (this.plugin.settings.flowSplitMode) {
+          this.applyGridLayoutClasses(this.renderedCards.length);
+          this.syncFlowSplitModeState(false);
+        }
         const nextH = this.canvasEl.clientHeight;
         if (
           Math.abs(nextH - this.lastCanvasHeight) >= 12 &&
@@ -1857,6 +1876,7 @@ export class FolderBoardView extends ItemView {
     this.updateActionTooltipsOnly();
     this.syncFlowSubfolderGuidesState();
     this.syncFlowCardBordersState();
+    this.syncFlowSplitModeState(false);
     this.syncSidebarCollapseButtonState();
     this.syncPinButtonState();
     this.syncStartupButtonState();
@@ -1887,6 +1907,26 @@ export class FolderBoardView extends ItemView {
       "aria-label",
       enabled ? i18n.flowCardBordersOnAria() : i18n.flowCardBordersOffAria()
     );
+  }
+
+  // [ID 6.5.108] Flow 열 분할 스냅 모드 상태 동기화 (버튼 표시·툴팁 및 즉시 레이아웃 반영)
+  syncFlowSplitModeState(relayout = false): void {
+    const enabled = this.plugin.settings.flowSplitMode;
+    const isFlow = this.plugin.settings.gridCols === "flow";
+    if (this.flowSplitModeBtnEl) {
+      this.flowSplitModeBtnEl.toggleClass("is-hidden", !isFlow);
+      this.flowSplitModeBtnEl.toggleClass("is-active", enabled);
+      const effectiveCols = this.getEffectiveFlowCols(this.getCardGridAvailWidth());
+      this.flowSplitModeBtnEl.setAttr(
+        "aria-label",
+        enabled ? i18n.flowSplitModeOnAria(effectiveCols) : i18n.flowSplitModeOffAria()
+      );
+    }
+    if (relayout && isFlow && this.renderedCards.length > 0) {
+      this.applyGridLayoutClasses(this.renderedCards.length);
+      this.scheduleFlowColResizersSync();
+      this.scheduleAlignAfterResize();
+    }
   }
 
   private renderBreadcrumb(): void {
@@ -1961,6 +2001,29 @@ export class FolderBoardView extends ItemView {
 
   private clampFlowColWidth(width: number): number {
     return Math.max(FLOW_COL_MIN_WIDTH, Math.min(Math.round(width), FLOW_COL_MAX_WIDTH));
+  }
+
+  // [ID 6.5.108] Flow N분할 최대 분할 수(초광폭 6분할 초과 허용, 최소 폭 160px 하한 엄수) 및 유효 열 폭 계산
+  // -> Math.floor로 소수점 픽셀 누적을 잘라내 CSS Multi-Column 우측 끝 열 밀림을 방지함.
+  private getFlowSplitMaxCols(availW: number): number {
+    return Math.max(
+      GRID_MIN_COLS,
+      Math.floor((availW + FLOW_COL_GAP) / (GRID_CARD_MIN_WIDTH + FLOW_COL_GAP))
+    );
+  }
+
+  private getEffectiveFlowCols(availW: number): number {
+    const pref = Math.max(GRID_MIN_COLS, Math.round(this.plugin.settings.flowCols || 4));
+    return Math.max(GRID_MIN_COLS, Math.min(pref, this.getFlowSplitMaxCols(availW)));
+  }
+
+  private getEffectiveFlowColWidth(availW?: number): number {
+    if (!this.plugin.settings.flowSplitMode) {
+      return this.clampFlowColWidth(this.plugin.settings.flowColumnWidth);
+    }
+    const w = availW ?? this.getCardGridAvailWidth();
+    const cols = this.getEffectiveFlowCols(w);
+    return Math.max(GRID_CARD_MIN_WIDTH, Math.floor((w - (cols - 1) * FLOW_COL_GAP) / cols));
   }
 
   // [ID 6.5.64] Vertical/Horizontal 공용 12분할 카드 그리드 계산 · 드래그 리사이즈 · 플로팅 배지
@@ -2126,7 +2189,7 @@ export class FolderBoardView extends ItemView {
     this.canvasEl.toggleClass("is-horizontal-scroll", isHorizontalCanvas);
 
     if (prefLayout === "flow") {
-      const colW = this.clampFlowColWidth(this.plugin.settings.flowColumnWidth);
+      const colW = this.getEffectiveFlowColWidth();
       this.gridEl.style.setProperty("--fb-flow-col-width", `${colW}px`);
       this.gridEl.style.removeProperty("--fb-grid-cols");
       this.gridEl.style.removeProperty("--fb-grid-col-w");
@@ -2776,7 +2839,7 @@ export class FolderBoardView extends ItemView {
     this.colResizersEl.style.removeProperty("height");
     if (this.plugin.settings.gridCols !== "flow" || this.renderedCards.length === 0) return;
 
-    const colW = this.clampFlowColWidth(this.plugin.settings.flowColumnWidth);
+    const colW = this.getEffectiveFlowColWidth();
     const gridRect = this.gridEl.getBoundingClientRect();
     const probes = Array.from(
       this.gridEl.querySelectorAll<HTMLElement>(".fb-row, .fb-card-header, .fb-empty-card")
@@ -2804,7 +2867,7 @@ export class FolderBoardView extends ItemView {
         cls: "fb-col-resizer",
         attr: {
           "data-col-index": String(k),
-          "aria-label": i18n.flowColResizeAria()
+          "aria-label": this.plugin.settings.flowSplitMode ? i18n.colResizeAria() : i18n.flowColResizeAria()
         }
       });
       this.positionFlowColResizer(handle, k, colW);
@@ -2815,14 +2878,73 @@ export class FolderBoardView extends ItemView {
         e.stopPropagation();
 
         const startX = e.clientX;
+        const allHandles = Array.from(this.colResizersEl.querySelectorAll<HTMLElement>(".fb-col-resizer"));
+
+        // [ID 6.5.108] Flow 열 분할 스냅 모드 드래그 -> 최소 폭(160px) 하한만 두고 초광폭 모니터에서 6분할 이상까지 자유 스냅
+        if (this.plugin.settings.flowSplitMode) {
+          const startAvailW = this.getCardGridAvailWidth();
+          const maxCols = this.getFlowSplitMaxCols(startAvailW);
+          const startCols = this.getEffectiveFlowCols(startAvailW);
+          const startColW = this.getEffectiveFlowColWidth(startAvailW);
+          const handleLeft = FLOW_CANVAS_PAD_LEFT + k * startColW + (k - 1) * FLOW_COL_GAP;
+          const visualK = Math.max(
+            1,
+            Math.min(startCols, Math.round((handleLeft - this.canvasEl.scrollLeft) / (startColW + FLOW_COL_GAP)))
+          );
+
+          let latestCols = startCols;
+          handle.addClass("is-dragging");
+          this.canvasEl.addClass("is-col-resizing");
+          document.body.addClass("fb-cursor-col-resize");
+          this.showResizeBadge(i18n.colSplitBadge(latestCols), e.clientX, e.clientY);
+
+          const onMove = (ev: PointerEvent) => {
+            const dx = ev.clientX - startX;
+            const desiredW = Math.max(GRID_CARD_MIN_WIDTH, startColW + dx / visualK);
+            const nextCols = Math.max(
+              GRID_MIN_COLS,
+              Math.min(maxCols, Math.round((startAvailW + FLOW_COL_GAP) / (desiredW + FLOW_COL_GAP)))
+            );
+            if (nextCols !== latestCols) {
+              latestCols = nextCols;
+              this.plugin.settings.flowCols = latestCols;
+              const nextColW = this.getEffectiveFlowColWidth(startAvailW);
+              this.gridEl.style.setProperty("--fb-flow-col-width", `${nextColW}px`);
+              for (const h of allHandles) {
+                const idx = Number(h.dataset.colIndex) || 1;
+                this.positionFlowColResizer(h, idx, nextColW);
+              }
+            }
+            this.showResizeBadge(i18n.colSplitBadge(latestCols), ev.clientX, ev.clientY);
+          };
+
+          const onUp = () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+            handle.removeClass("is-dragging");
+            this.canvasEl.removeClass("is-col-resizing");
+            document.body.removeClass("fb-cursor-col-resize");
+            this.hideResizeBadge();
+
+            this.plugin.settings.flowCols = latestCols;
+            void this.plugin.saveSettings();
+            this.syncFlowSplitModeState(false);
+            this.scheduleFlowColResizersSync();
+          };
+
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", onUp);
+          window.addEventListener("pointercancel", onUp);
+          return;
+        }
+
         const startW = this.clampFlowColWidth(this.plugin.settings.flowColumnWidth);
         let latestW = startW;
 
         handle.addClass("is-dragging");
         this.canvasEl.addClass("is-col-resizing");
         document.body.addClass("fb-cursor-col-resize");
-
-        const allHandles = Array.from(this.colResizersEl.querySelectorAll<HTMLElement>(".fb-col-resizer"));
 
         const onMove = (ev: PointerEvent) => {
           const dx = ev.clientX - startX;
@@ -3657,7 +3779,7 @@ export class FolderBoardView extends ItemView {
           const maxDragLimit = Math.max(maxOneCol * FLOW_MAX_DRAG_COLS, FLOW_MAX_DRAG_ROWS);
           const maxRows = Math.min(cardModel.items.length, maxDragLimit);
           const minRows = Math.min(2, cardModel.items.length);
-          const colPitch = this.clampFlowColWidth(this.plugin.settings.flowColumnWidth) + FLOW_COL_GAP;
+          const colPitch = this.getEffectiveFlowColWidth() + FLOW_COL_GAP;
 
           let isDragging = false;
           let latestRows = startRows;
@@ -4440,7 +4562,7 @@ export class FolderBoardView extends ItemView {
   private getHorizontalColumnMetrics(): { colW: number; gap: number; pitch: number } | null {
     const mode = this.plugin.settings.gridCols;
     if (mode === "flow") {
-      const colW = this.clampFlowColWidth(this.plugin.settings.flowColumnWidth);
+      const colW = this.getEffectiveFlowColWidth();
       return { colW, gap: FLOW_COL_GAP, pitch: colW + FLOW_COL_GAP };
     }
     if (mode === "horizontal") {
@@ -6869,7 +6991,7 @@ export class FolderBoardView extends ItemView {
             const limit = this.getFlowWindowLimit(cardModel);
             const maxOffset = Math.max(0, cardModel.items.length - limit);
             if (maxOffset > 0) {
-              const colW = this.clampFlowColWidth(this.plugin.settings.flowColumnWidth);
+              const colW = this.getEffectiveFlowColWidth();
               const rows = Array.from(cardEl.querySelectorAll<HTMLElement>(".fb-row"));
               let segTop = Infinity;
               let segBottom = -Infinity;

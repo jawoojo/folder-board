@@ -355,7 +355,7 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
   height: 100%;
   min-height: 0;
   column-width: var(--fb-flow-col-width, 270px);
-  column-gap: 24px;
+  column-gap: 12px;
   column-fill: auto;
 }
 .fb-grid.fb-layout-flow.is-empty {
@@ -414,6 +414,7 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
 /* [ID 6.7.15] 아이디어 A — 평소 순수 다단 트리 통일, 호버·포커스·이동 대상 폴더만 은은한 카드로 활성화 */
 /* -> 상시 사각 테두리와 헤더 가로선을 걷어내 직속·폴더 이질감과 열 분할 박스 쪼개짐을 없애고,
    -> 투명 1px border를 예약해 호버/포커스 시 0px 레이아웃 튐으로 깔끔하게 카드 톤이 살아남 */
+/* [ID 6.7.15 / 6.7.36] Flow 카드 다단 분할 연속 표현 -> box-decoration-break: slice로 열 넘어갈 때 앞 바닥·뒷 천장 경계선을 열어 연속감을 유지함 */
 .fb-layout-flow .fb-card {
   display: block;
   height: auto;
@@ -421,8 +422,8 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
   overflow: visible;
   break-inside: auto;
   -webkit-column-break-inside: auto;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
+  -webkit-box-decoration-break: slice;
+  box-decoration-break: slice;
   border-radius: var(--radius-m, 8px);
   transition: background-color 140ms ease, border-color 140ms ease;
 }
