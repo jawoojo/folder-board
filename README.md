@@ -7,6 +7,13 @@ Stop scrolling up and down a narrow sidebar. See your folders and notes at a gla
 
 > **Desktop only** · Obsidian `1.8.7+` · English & Korean
 
+### What's New in 2.0.0
+- **Unified Flow Board**: Merged Horizontal & Vertical modes into a single upgraded Flow board with N-column split snapping (6+ cols on ultrawide), persistent card border toggle, and **lossless automatic migration** of existing folder orders, split counts, and card heights.
+- **Viewport-relative card sizes (`1/3 · 1/2 · 1c · ∞`) & dedicated footer**: Cards adapt cleanly to any monitor or window height without clipping, using a non-obscuring bottom footer with subtle `···` overflow dots.
+- **Height Lock (`L` / 🔒) & ratio drag**: Lock any card's height (even with few files) or drag the bottom handle to resize by relative column ratio (auto-locks on release).
+- **Per-folder sort override**: Switch Modified time ↔ Name sort independently per folder card from its footer.
+- **One-handed wheel scrolling**: Scroll vertically over the focused card; scroll horizontally anywhere else on the board without holding `Shift`.
+
 ![Folder Board — Flow mode overview](https://raw.githubusercontent.com/jawoojo/folder-board/main/assets/flow-mode.png)
 
 ---
@@ -16,11 +23,11 @@ Stop scrolling up and down a narrow sidebar. See your folders and notes at a gla
 Every vault is different—so Folder Board lets you arrange **folder order, card widths, and card heights** freely by dragging.
 
 - **Order folders freely** — No more `01_`, `02_` name prefixes just to sort folders. Drag any folder header (or use `Shift + ←/→`) to place your most important folders right where you want them.
-- **Drag left & right** between columns to set the exact width or column split (`1–6` cols).
-- **Drag up & down** on any card's bottom edge to control how much it shows—pick `S / M / L / ∞` (auto-grow) even on small or empty folders, or batch-resize all cards at once (with `⌘/Ctrl+Z` undo).
-- **3 independent views (`Flow` · `Horizontal` · `Vertical`)** — each mode remembers your custom folder order, widths, and heights separately, keeping your dashboard neat and personal.
+- **Drag left & right** between columns to snap cleanly to N columns (supports 6+ cols on ultrawide, auto-adjusts when Quick Edit opens) or toggle free pixel width anytime.
+- **Drag up & down** on any card's footer to resize by relative column ratio, pick `1/3 · 1/2 · 1c · ∞`, lock card height (`L` / 🔒), override sort per folder, or batch-resize all cards at once (with `⌘/Ctrl+Z` undo).
+- **One-handed horizontal wheel** — Scroll vertically inside the focused card, and scroll across the board horizontally anywhere else with a regular mouse wheel.
 
-| Drag column width & splits | Drag card height or pick `S / M / L / ∞` |
+| Drag column width & splits | Drag card height or pick `1/3 · 1/2 · 1c · ∞` |
 | :---: | :---: |
 | ![Adjust column width by dragging](https://raw.githubusercontent.com/jawoojo/folder-board/main/assets/resize-columns.png) | ![Resize card height or pick presets](https://raw.githubusercontent.com/jawoojo/folder-board/main/assets/resize-rows.png) |
 
