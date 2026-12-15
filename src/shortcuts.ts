@@ -100,8 +100,12 @@ export function getShortcutGroups(): ShortcutGroup[] {
           desc: tr("Vertical/Horizontal: 카드 높이 분할(더블클릭 1/2↔전체)", "Vertical/Horizontal: card height (dbl-click full/half)")
         },
         {
+          keys: ["L"],
+          desc: tr("Flow 카드 높이 강제 고정(자물쇠) 토글", "Toggle Flow card height lock")
+        },
+        {
           keys: [tr("Flow 하단 호버", "Hover Flow Bottom")],
-          desc: tr("소(4) · 중(15) · 대(1열) · ∞(자동 확장) 및 최대 200줄 드래그", "S(4) · M(15) · L(1 col) · ∞(auto-grow) & drag up to 200 rows")
+          desc: tr("1/3 · 1/2 · 1열 · ∞ · 높이 고정 · 폴더별 정렬 · 상대 비율 드래그", "1/3 · 1/2 · 1c · ∞ · height lock · folder sort · ratio drag")
         }
       ]
     }

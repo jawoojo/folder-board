@@ -191,20 +191,39 @@ var i18n = {
   cardRowUnitsMinBadge: (units) => tr(`${i18n.cardRowUnitsLabel(units)} (\uCD5C\uC18C)`, `${i18n.cardRowUnitsLabel(units)} (min)`),
   cardHeightResizeAria: () => tr("\uCE74\uB4DC \uB192\uC774 \uC870\uC808 (\uC0C1\uD558 \uB4DC\uB798\uADF8 \xB7 \uB354\uBE14\uD074\uB9AD \uC804\uCCB4/\uAE30\uBCF8)", "Resize card height (drag up/down \xB7 double-click toggle full)"),
   rootMoveGripAria: () => tr("\uB4DC\uB798\uADF8\uD558\uAC70\uB098 Shift+\u2190/\u2192\uB85C \uC9C1\uC18D \uCE74\uB4DC \uC704\uCE58 \uC774\uB3D9", "Drag or press Shift+\u2190/\u2192 to reorder Direct card"),
-  flowFooterAria: () => tr("\uB4DC\uB798\uADF8\uB85C \uAE38\uC774 \uC870\uC808 \uB610\uB294 \uC18C/\uC911/\uB300/\u221E \uC120\uD0DD", "Drag to resize or pick S / M / L / \u221E"),
-  flowFooterPresetOnlyAria: () => tr("\uCD5C\uB300 \uD45C\uC2DC \uAE38\uC774 \uBBF8\uB9AC \uC9C0\uC815 (\uC18C/\uC911/\uB300/\u221E)", "Pre-set max display length (S / M / L / \u221E)"),
-  flowDragHandleAria: () => tr("\uC704\uC544\uB798 \uB4DC\uB798\uADF8\uB85C \uAE38\uC774 \uC870\uC808", "Drag up/down to resize"),
-  flowPresetSm: () => tr("\uC18C", "S"),
-  flowPresetMd: () => tr("\uC911", "M"),
-  flowPresetLg: () => tr("\uB300", "L"),
+  flowFooterAria: () => tr("1/3 \xB7 1/2 \xB7 1\uC5F4 \xB7 \u221E \uC120\uD0DD \xB7 \uB192\uC774 \uACE0\uC815 \xB7 \uAC1C\uBCC4 \uC815\uB82C \xB7 \uB4DC\uB798\uADF8 \uC870\uC808", "Pick 1/3 \xB7 1/2 \xB7 1 col \xB7 \u221E \xB7 lock \xB7 sort \xB7 drag resize"),
+  flowFooterPresetOnlyAria: () => tr("1/3 \xB7 1/2 \xB7 1\uC5F4 \xB7 \u221E \uC120\uD0DD \xB7 \uB192\uC774 \uACE0\uC815 \xB7 \uAC1C\uBCC4 \uC815\uB82C \xB7 \uB4DC\uB798\uADF8 \uC870\uC808", "Pick 1/3 \xB7 1/2 \xB7 1 col \xB7 \u221E \xB7 lock \xB7 sort \xB7 drag resize"),
+  flowDragHandleAria: () => tr("\uC0C1\uD558\xB7\uC6B0\uCE21 \uB4DC\uB798\uADF8\uB85C \uCE74\uB4DC \uC0C1\uB300 \uB192\uC774(\uC5F4 \uBE44\uC728) \uC870\uC808 (\uC790\uB3D9 \uC7A0\uAE08)", "Drag up/down or right to resize relative height (auto-locks)"),
+  flowDragHandleRatioAria: (ratioLabel, rows) => tr(
+    `\uC218\uB3D9 \uC0C1\uB300 \uB192\uC774: ${ratioLabel} (\uD604\uC7AC ${rows}\uC904) \xB7 \uC0C1\uD558\xB7\uC6B0\uCE21 \uB4DC\uB798\uADF8\uB85C \uC870\uC808`,
+    `Custom height: ${ratioLabel} (${rows} rows) \xB7 drag to resize`
+  ),
+  flowDragHandleRowsAria: (rows) => tr(`\uC218\uB3D9 \uB192\uC774: ${rows}\uC904 \xB7 \uC0C1\uD558\xB7\uC6B0\uCE21 \uB4DC\uB798\uADF8\uB85C \uC0C1\uB300 \uBE44\uC728 \uC870\uC808`, `Custom height: ${rows} rows \xB7 drag to resize`),
+  flowPresetSm: () => "1/3",
+  flowPresetMd: () => "1/2",
+  flowPresetLg: () => tr("1\uC5F4", "1c"),
   flowPresetInf: () => "\u221E",
-  flowPresetSmAria: (n) => tr(`\uC18C (${n}\uAC1C)`, `Small (${n} items)`),
-  flowPresetMdAria: (n) => tr(`\uC911 (\uAE30\uBCF8 ${n}\uAC1C)`, `Medium (default ${n} items)`),
-  flowPresetLgAria: () => tr("\uB300 (1\uC5F4 \uAF49\uCC28\uAC8C)", "Large (fit 1 column)"),
-  flowPresetInfAria: (max) => tr(`\uBB34\uD55C (\uD30C\uC77C \uCD94\uAC00 \uC2DC \uCD5C\uB300 ${max}\uAC1C\uAE4C\uC9C0 \uC790\uB3D9 \uD655\uC7A5)`, `Infinite (auto-grow up to ${max} items)`),
-  flowDragRowsMaxLimit: (rows) => tr(`${rows}\uAC1C \xB7 \uCD5C\uB300`, `${rows} items \xB7 max`),
-  flowDragRowsCols: (rows, cols) => tr(`${rows}\uAC1C (${cols}\uC5F4)`, `${rows} items (${cols} cols)`),
-  flowDragRows: (rows) => tr(`${rows}\uAC1C`, `${rows} items`),
+  flowPresetSmAria: (_n) => tr("1/3\uC5F4 (1\uC5F4\uC5D0 \uCE74\uB4DC 3\uAC1C \uB9DE\uCDA4)", "1/3 col (fit 3 cards per column)"),
+  flowPresetMdAria: (_n) => tr("1/2\uC5F4 (\uAE30\uBCF8 \xB7 1\uC5F4\uC5D0 \uCE74\uB4DC 2\uAC1C \uB9DE\uCDA4)", "1/2 col (default \xB7 fit 2 cards per column)"),
+  flowPresetLgAria: () => tr("1\uC5F4 \uAF49\uCC38 (\uCC3D \uB192\uC774\uC5D0 \uC790\uB3D9 \uB9DE\uCDA4)", "1 full column (auto-fit viewport height)"),
+  flowPresetInfAria: (_max) => tr("\u221E (\uC804\uCCB4 \uC790\uB3D9 \uD655\uC7A5)", "\u221E (auto-grow all)"),
+  flowColRatioUnit: (val) => tr(`${val}\uC5F4`, `${val}c`),
+  flowLockAriaOn: () => tr("\uCE74\uB4DC \uB192\uC774 \uACE0\uC815 \uCF1C\uC9D0 (L \uD0A4 \uD1A0\uAE00 \xB7 \uD30C\uC77C\uC774 \uC801\uC5B4\uB3C4 \uC9C0\uC815 \uB192\uC774 \uC720\uC9C0)", "Height lock ON (L to toggle \xB7 keeps height even with fewer items)"),
+  flowLockAriaOff: () => tr("\uCE74\uB4DC \uB192\uC774 \uACE0\uC815 \uAEBC\uC9D0 (L \uD0A4 \uD1A0\uAE00 \xB7 \uD074\uB9AD\uD574 \uC9C0\uC815 \uB192\uC774\uB85C \uACE0\uC815)", "Height lock OFF (L to toggle \xB7 click to lock card height)"),
+  flowLockBadgeAria: () => tr("\uB192\uC774 \uAC15\uC81C \uACE0\uC815 \uD65C\uC131 (L \uD0A4\uB85C \uD1A0\uAE00)", "Height lock active (press L to toggle)"),
+  flowCardSortOverrideAria: (sortLabel) => tr(
+    `\uC774 \uD3F4\uB354 \uAC1C\uBCC4 \uC815\uB82C: ${sortLabel} (\uD074\uB9AD \uC804\uD658 \xB7 \uC6B0\uD074\uB9AD/Shift+\uD074\uB9AD \uAE30\uBCF8\uAC12 \uBCF5\uADC0)`,
+    `Folder sort override: ${sortLabel} (click to switch \xB7 right-click/Shift+click to reset)`
+  ),
+  flowCardSortDefaultAria: (sortLabel) => tr(
+    `\uC815\uB82C: ${sortLabel} (\uC804\uC5ED \uAE30\uBCF8\uAC12 \xB7 \uD074\uB9AD\uD574 \uC774 \uD3F4\uB354\uB9CC \uAC1C\uBCC4 \uC9C0\uC815)`,
+    `Sort: ${sortLabel} (global default \xB7 click to override for this folder)`
+  ),
+  sortLabelName: () => tr("\uC774\uB984\uC21C", "Name"),
+  sortLabelMtime: () => tr("\uCD5C\uADFC \uC218\uC815\uC21C", "Modified time"),
+  flowDragRowsMaxLimit: (rows) => tr(`${rows}\uC904 \xB7 \uCD5C\uB300`, `${rows} rows \xB7 max`),
+  flowDragRowsCols: (rows, cols) => tr(`${rows}\uC904 (${cols}\uC5F4)`, `${rows} rows (${cols} cols)`),
+  flowDragRows: (rows) => tr(`${rows}\uC904`, `${rows} rows`),
   // Selection, Carry, Clipboard, Drag ghost
   selectedCount: (n) => tr(`${n}\uAC1C \uC120\uD0DD\uB428`, `${n} selected`),
   // Highlight & Bold
@@ -834,8 +853,12 @@ function getShortcutGroups() {
           desc: tr("Vertical/Horizontal: \uCE74\uB4DC \uB192\uC774 \uBD84\uD560(\uB354\uBE14\uD074\uB9AD 1/2\u2194\uC804\uCCB4)", "Vertical/Horizontal: card height (dbl-click full/half)")
         },
         {
+          keys: ["L"],
+          desc: tr("Flow \uCE74\uB4DC \uB192\uC774 \uAC15\uC81C \uACE0\uC815(\uC790\uBB3C\uC1E0) \uD1A0\uAE00", "Toggle Flow card height lock")
+        },
+        {
           keys: [tr("Flow \uD558\uB2E8 \uD638\uBC84", "Hover Flow Bottom")],
-          desc: tr("\uC18C(4) \xB7 \uC911(15) \xB7 \uB300(1\uC5F4) \xB7 \u221E(\uC790\uB3D9 \uD655\uC7A5) \uBC0F \uCD5C\uB300 200\uC904 \uB4DC\uB798\uADF8", "S(4) \xB7 M(15) \xB7 L(1 col) \xB7 \u221E(auto-grow) & drag up to 200 rows")
+          desc: tr("1/3 \xB7 1/2 \xB7 1\uC5F4 \xB7 \u221E \xB7 \uB192\uC774 \uACE0\uC815 \xB7 \uD3F4\uB354\uBCC4 \uC815\uB82C \xB7 \uC0C1\uB300 \uBE44\uC728 \uB4DC\uB798\uADF8", "1/3 \xB7 1/2 \xB7 1c \xB7 \u221E \xB7 height lock \xB7 folder sort \xB7 ratio drag")
         }
       ]
     }
@@ -1642,6 +1665,33 @@ function getFileByPath(app, path) {
 }
 
 // src/types.ts
+function normalizeFlowWindowSizeSpec(raw) {
+  if (raw === void 0 || raw === null) {
+    return { preset: "md", locked: false };
+  }
+  if (raw === "sm" || raw === "md" || raw === "lg" || raw === "inf") {
+    return { preset: raw, locked: false };
+  }
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    return { preset: "custom", rows: Math.max(2, Math.min(200, Math.round(raw))), locked: false };
+  }
+  if (typeof raw === "object") {
+    const preset = raw.preset === "sm" || raw.preset === "md" || raw.preset === "lg" || raw.preset === "inf" || raw.preset === "custom" ? raw.preset : "md";
+    const locked = preset === "inf" ? false : Boolean(raw.locked);
+    const colRatio = typeof raw.colRatio === "number" && Number.isFinite(raw.colRatio) && raw.colRatio > 0 ? Math.max(0.15, Math.min(8, Math.round(raw.colRatio * 1e3) / 1e3)) : void 0;
+    const rows = typeof raw.rows === "number" && Number.isFinite(raw.rows) ? Math.max(2, Math.min(200, Math.round(raw.rows))) : void 0;
+    return {
+      preset,
+      ...colRatio !== void 0 ? { colRatio } : {},
+      ...rows !== void 0 ? { rows } : {},
+      locked
+    };
+  }
+  return { preset: "md", locked: false };
+}
+function areFlowWindowSizeConfigsEqual(a, b) {
+  return a.preset === b.preset && Boolean(a.locked) === Boolean(b.locked) && (a.colRatio ?? void 0) === (b.colRatio ?? void 0) && (a.rows ?? void 0) === (b.rows ?? void 0);
+}
 var ROOT_CARD_ORDER_KEY = "__root__";
 var RECENT_CARD_ORDER_KEY = "__recent__";
 var HIGHLIGHT_COLORS = [
@@ -1664,6 +1714,7 @@ var DEFAULT_SETTINGS = {
   folderOrderByMode: { flow: {}, vertical: {}, horizontal: {} },
   collapsedFlowSections: [],
   flowWindowSizes: {},
+  folderSortModes: {},
   flowColumnWidth: 270,
   flowSplitMode: true,
   flowCols: 4,
@@ -1694,12 +1745,15 @@ var VIEW_TYPE_FOLDER_BOARD = "folder-board-view";
 var DRAG_MIME = "application/x-obsidian-folder-board";
 var CARD_REORDER_MIME = "application/x-obsidian-folder-board-card";
 var CARD_HEADER_KEY = "__card_header__";
-var FLOW_SIZE_SM = 4;
 var FLOW_WINDOW_SIZE = 15;
 var CARD_PAGE_JUMP_STEP = 15;
-var FLOW_MAX_DRAG_COLS = 4;
 var FLOW_MAX_DRAG_ROWS = 200;
 var FLOW_COL_GAP = 12;
+var FLOW_CARD_GAP = 8;
+var FLOW_FOOTER_HEIGHT = 21;
+var FLOW_FOOTER_BASE_MARGIN_TOP = 2;
+var FLOW_MIN_CUSTOM_COL_RATIO = 0.15;
+var FLOW_MAX_CUSTOM_COL_RATIO = 8;
 var FLOW_CANVAS_PAD_LEFT = 14;
 var FLOW_COL_MIN_WIDTH = 180;
 var FLOW_COL_MAX_WIDTH = 560;
@@ -1827,6 +1881,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     this.suppressKeydownUntil = 0;
     this.lastCanvasHeight = 0;
     this.lastCanvasWidth = 0;
+    this.cachedFlowRowH = 27;
+    this.cachedFlowHeaderH = 28;
     // [ID 6.5.32] 뷰 전용 Obsidian Scope -> 옵시디언 글로벌 Cmd+F/A/D 단축키보다 우선해 보드 활성 시 안전하게 가로챔
     this.viewScope = null;
     this.scopeActive = false;
@@ -2774,7 +2830,11 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   // =========================================================
   // 데이터 모델 구성 (1번 카드 = 직속 노트, 나머지 = 하위 폴더)
   // =========================================================
-  getSortedChildren(folder) {
+  // [ID 6.5.110] 폴더별 개별 파일 정렬 키 정규화 (볼트 루트는 __root__ 가상 키 사용)
+  getCardSortKey(folderPath) {
+    return folderPath || ROOT_CARD_ORDER_KEY;
+  }
+  getSortedChildren(folder, inheritedSort) {
     const folders = [];
     const files = [];
     for (const child of folder.children) {
@@ -2792,7 +2852,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         return a.name.localeCompare(b.name, void 0, { numeric: true });
       });
     }
-    if (this.plugin.settings.sortBy === "mtime") {
+    const folderSortKey = this.getCardSortKey(normalizeFolderRef(folder));
+    const effectiveSort = this.plugin.getFolderSortMode(folderSortKey) ?? inheritedSort ?? this.plugin.settings.sortBy;
+    if (effectiveSort === "mtime") {
       files.sort((a, b) => b.stat.mtime - a.stat.mtime);
     } else {
       files.sort((a, b) => a.basename.localeCompare(b.basename, void 0, { numeric: true }));
@@ -2807,16 +2869,18 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     }
     return count;
   }
-  // [ID 6.5.96] 폴더 내 핀 고정(파일·하위폴더) 최상단 배치 + 사용자 지정 고정/드래그 순서 유지
-  collectCardTreeItems(folder, depth, out, includeSubfolders) {
+  // [ID 6.5.96 / 6.5.110] 폴더 내 핀 고정 최상단 배치 + 폴더별 개별 파일 정렬 오버라이드 하위 상속
+  collectCardTreeItems(folder, depth, out, includeSubfolders, inheritedSort) {
     const q = this.searchQuery.trim().toLowerCase();
-    const { folders, files } = this.getSortedChildren(folder);
+    const folderSortKey = this.getCardSortKey(normalizeFolderRef(folder));
+    const cardSort = this.plugin.getFolderSortMode(folderSortKey) ?? inheritedSort ?? this.plugin.settings.sortBy;
+    const { folders, files } = this.getSortedChildren(folder, cardSort);
     const emitFolder = (sub) => {
       const subPath = normalizeFolderRef(sub);
       const expanded = q ? true : this.plugin.isFolderExpanded(subPath);
       const childOut = [];
       if (expanded) {
-        this.collectCardTreeItems(sub, depth + 1, childOut, true);
+        this.collectCardTreeItems(sub, depth + 1, childOut, true, cardSort);
       }
       const nameMatch = !q || sub.name.toLowerCase().includes(q);
       if (!q || nameMatch || childOut.length > 0) {
@@ -3414,7 +3478,14 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     this.canvasEl.toggleClass("is-horizontal-scroll", isHorizontalCanvas);
     if (prefLayout === "flow") {
       const colW2 = this.getEffectiveFlowColWidth();
+      const metrics = this.computeFlowColumnMetrics(false);
       this.gridEl.style.setProperty("--fb-flow-col-width", `${colW2}px`);
+      this.gridEl.style.setProperty("--fb-flow-row-h", `${metrics.rowH}px`);
+      if (cardCount > 0) {
+        this.gridEl.style.setProperty("--fb-flow-h", `${metrics.flowH}px`);
+      } else {
+        this.gridEl.style.removeProperty("--fb-flow-h");
+      }
       this.gridEl.style.removeProperty("--fb-grid-cols");
       this.gridEl.style.removeProperty("--fb-grid-col-w");
       this.gridEl.style.removeProperty("--fb-unit-row-h");
@@ -3422,6 +3493,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       return;
     }
     this.gridEl.style.removeProperty("--fb-flow-col-width");
+    this.gridEl.style.removeProperty("--fb-flow-h");
+    this.gridEl.style.removeProperty("--fb-flow-row-h");
     const availW = this.getCardGridAvailWidth();
     const availH = this.getCardGridAvailHeight();
     const effectiveCols = this.getEffectiveCardGridCols(availW);
@@ -3800,6 +3873,10 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   renderGrid(cards) {
     invalidateNativeIconCache();
     this.hideFlowVertIndicator();
+    if (this.plugin.settings.gridCols === "flow") {
+      this.measureFlowRowHeight();
+      this.measureFlowHeaderHeight();
+    }
     this.gridEl.empty();
     this.applyGridLayoutClasses(cards.length);
     if (cards.length === 0) {
@@ -3815,6 +3892,15 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     this.lastCanvasWidth = this.canvasEl.clientWidth;
     if (isFlowMode) {
       this.lastCanvasHeight = this.canvasEl.clientHeight;
+      const prevRowH = this.cachedFlowRowH;
+      const prevHeaderH = this.cachedFlowHeaderH;
+      const liveRowH = this.measureFlowRowHeight();
+      const liveHeaderH = this.measureFlowHeaderHeight();
+      if (liveRowH !== prevRowH || liveHeaderH !== prevHeaderH) {
+        this.applyGridLayoutClasses(cards.length);
+        cards.forEach((_, idx) => this.updateFlowWindowDOM(idx));
+      }
+      this.reconcileFlowCardColumnBreaks();
     } else {
       this.syncCardRowSpansInPlace();
     }
@@ -3952,6 +4038,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     this.colResizersEl.empty();
     this.colResizersEl.style.removeProperty("height");
     if (this.plugin.settings.gridCols !== "flow" || this.renderedCards.length === 0) return;
+    this.reconcileFlowCardColumnBreaks();
     const colW = this.getEffectiveFlowColWidth();
     const gridRect = this.gridEl.getBoundingClientRect();
     const probes = Array.from(
@@ -4081,54 +4168,275 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       for (const r of Array.from(rows)) {
         const h = r.offsetHeight || r.getBoundingClientRect().height;
         if (h >= 18 && h <= 42) {
-          return Math.max(22, Math.min(38, h));
+          this.cachedFlowRowH = Math.max(22, Math.min(38, h));
+          return this.cachedFlowRowH;
         }
       }
     }
-    return 27;
+    return this.cachedFlowRowH;
   }
-  getFlowMaxOneColumnItems(cardModel) {
-    const canvasInnerH = Math.max(240, (this.canvasEl?.clientHeight || 720) - 20);
-    const gridH = Math.max(this.gridEl?.clientHeight || 0, canvasInnerH);
-    const rowH = this.measureFlowRowHeight();
-    let headerH = 28;
-    if (!cardModel.isRootCard && this.gridEl) {
+  measureFlowHeaderHeight() {
+    if (this.gridEl) {
       const headers = this.gridEl.querySelectorAll(".fb-card-header");
       for (const h of Array.from(headers)) {
         const rectH = h.offsetHeight || h.getBoundingClientRect().height;
         if (rectH >= 20 && rectH <= 48) {
-          headerH = rectH;
-          break;
+          this.cachedFlowHeaderH = Math.ceil(rectH);
+          return this.cachedFlowHeaderH;
         }
       }
     }
-    const chromeH = cardModel.isRootCard ? 26 : Math.ceil(headerH) + 36;
-    const usableH = Math.max(rowH * FLOW_SIZE_SM, gridH - chromeH);
-    return Math.max(FLOW_SIZE_SM, Math.floor(usableH / rowH));
+    return this.cachedFlowHeaderH;
   }
-  getFlowWindowLimit(cardModel) {
-    const key = this.getFlowWindowKey(cardModel);
-    const spec = this.plugin.getFlowWindowSizeSpec(key);
-    const maxOneCol = this.getFlowMaxOneColumnItems(cardModel);
-    const maxDragItems = Math.max(maxOneCol * FLOW_MAX_DRAG_COLS, FLOW_MAX_DRAG_ROWS);
-    if (spec === "sm") return Math.min(cardModel.items.length, FLOW_SIZE_SM);
-    if (spec === "lg") return Math.min(cardModel.items.length, maxOneCol);
-    if (spec === "inf") return Math.min(cardModel.items.length, maxDragItems);
-    if (typeof spec === "number" && Number.isFinite(spec)) {
-      const clamped = Math.max(2, Math.min(Math.round(spec), maxDragItems));
-      return Math.min(cardModel.items.length, clamped);
+  // [ID 6.5.109] 옵시디언 테마 실측 행·헤더 높이 기반 양자화 Flow 열 높이 및 상·하단 크롬 분리 메트릭 계산
+  // -> .fb-layout-flow 높이를 1열 카드 정확 높이(totalChrome + N*rowH)로 양자화해 1/3·1/2·1열·다열 하단선 정렬과 고아 푸터 방어를 달성함.
+  computeFlowColumnMetrics(isRootUnmoved = false) {
+    const rowH = this.measureFlowRowHeight();
+    const headerH = isRootUnmoved ? 0 : this.measureFlowHeaderHeight();
+    const topChrome = isRootUnmoved ? 5 : headerH + 6;
+    const bottomChrome = FLOW_FOOTER_BASE_MARGIN_TOP + FLOW_FOOTER_HEIGHT + 7;
+    const totalChrome = topChrome + bottomChrome;
+    const availH = Math.max(200, (this.canvasEl?.clientHeight || 720) - 26);
+    const fullColRows = Math.max(6, Math.floor((availH - totalChrome) / rowH));
+    const flowH = totalChrome + fullColRows * rowH;
+    const firstColRows = Math.max(1, Math.floor((flowH - topChrome) / rowH));
+    const midColRows = Math.max(1, Math.floor(flowH / rowH));
+    const lastColRows = Math.max(1, Math.floor((flowH - bottomChrome) / rowH));
+    return { rowH, topChrome, bottomChrome, totalChrome, flowH, fullColRows, firstColRows, midColRows, lastColRows };
+  }
+  // [ID 6.5.109] 푸터만 단독으로 다음 열 꼭대기에 삐져나가는 고아 푸터(orphan footer) 행 수 자동 회피
+  avoidOrphanFooterRows(rows, metrics, preferDown = false) {
+    const clamped = Math.max(2, Math.min(FLOW_MAX_DRAG_ROWS, Math.round(rows)));
+    if (clamped <= metrics.fullColRows) return clamped;
+    if (clamped <= metrics.firstColRows) {
+      return preferDown ? Math.min(FLOW_MAX_DRAG_ROWS, metrics.firstColRows + 1) : metrics.fullColRows;
     }
-    return Math.min(cardModel.items.length, FLOW_WINDOW_SIZE);
+    let rem = clamped - metrics.firstColRows;
+    let fullExtra = 0;
+    while (rem > metrics.midColRows) {
+      rem -= metrics.midColRows;
+      fullExtra += 1;
+    }
+    if (rem > metrics.lastColRows) {
+      const fitInCurrentCol = metrics.firstColRows + fullExtra * metrics.midColRows + metrics.lastColRows;
+      const startNextColWithRow = metrics.firstColRows + (fullExtra + 1) * metrics.midColRows + 1;
+      return preferDown ? Math.min(FLOW_MAX_DRAG_ROWS, startNextColWithRow) : fitInCurrentCol;
+    }
+    return clamped;
+  }
+  colRatioToRows(colRatio, metrics) {
+    const ratio = Math.max(FLOW_MIN_CUSTOM_COL_RATIO, Math.min(FLOW_MAX_CUSTOM_COL_RATIO, colRatio));
+    if (ratio <= 1) {
+      if (ratio >= 0.985) return metrics.fullColRows;
+      const targetH = metrics.flowH * ratio;
+      const rows = Math.round((targetH - metrics.totalChrome) / metrics.rowH);
+      return Math.max(2, Math.min(metrics.fullColRows, rows));
+    }
+    const fullCols = Math.floor(ratio);
+    const frac = ratio - fullCols;
+    if (frac < 0.02) {
+      const exactMulti = metrics.firstColRows + Math.max(0, fullCols - 2) * metrics.midColRows + metrics.lastColRows;
+      return Math.max(2, Math.min(FLOW_MAX_DRAG_ROWS, exactMulti));
+    }
+    const baseRows = metrics.firstColRows + Math.max(0, fullCols - 1) * metrics.midColRows;
+    const partialH = metrics.flowH * frac;
+    const partialRows = Math.max(
+      1,
+      Math.min(metrics.lastColRows, Math.round((partialH - metrics.bottomChrome) / metrics.rowH))
+    );
+    return this.avoidOrphanFooterRows(baseRows + partialRows, metrics, false);
+  }
+  rowsToColRatio(rows, metrics) {
+    const safeRows = this.avoidOrphanFooterRows(rows, metrics, false);
+    if (safeRows <= metrics.fullColRows) {
+      if (safeRows === metrics.fullColRows) return 1;
+      const raw = (safeRows * metrics.rowH + metrics.totalChrome) / metrics.flowH;
+      return Math.max(FLOW_MIN_CUSTOM_COL_RATIO, Math.min(0.98, Math.round(raw * 1e3) / 1e3));
+    }
+    let rem = safeRows - metrics.firstColRows;
+    let colIdx = 1;
+    while (rem > metrics.lastColRows) {
+      rem -= metrics.midColRows;
+      colIdx += 1;
+    }
+    if (rem >= metrics.lastColRows) {
+      return Math.min(FLOW_MAX_CUSTOM_COL_RATIO, colIdx + 1);
+    }
+    const frac = Math.max(
+      0.05,
+      Math.min(0.98, (rem * metrics.rowH + metrics.bottomChrome) / metrics.flowH)
+    );
+    return Math.min(FLOW_MAX_CUSTOM_COL_RATIO, Math.round((colIdx + frac) * 1e3) / 1e3);
+  }
+  // [ID 6.5.109] 2열·3열 정수 다열 마감 카드의 마지막 열 잔여 여백을 푸터 상단에 보정해 1열 바닥선과 일직선 정렬
+  computeMultiColFooterPadPx(renderedRows, metrics) {
+    if (!Number.isFinite(renderedRows) || renderedRows <= metrics.fullColRows) return 0;
+    let rem = renderedRows - metrics.firstColRows;
+    while (rem > metrics.lastColRows) {
+      rem -= metrics.midColRows;
+    }
+    if (rem !== metrics.lastColRows) return 0;
+    const actualColH = rem * metrics.rowH + (metrics.bottomChrome - 2);
+    const targetColH = metrics.flowH - 2;
+    return Math.max(0, targetColH - actualColH);
+  }
+  formatColRatio(ratio) {
+    const rounded = Math.round(ratio * 10) / 10;
+    const numStr = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+    return i18n.flowColRatioUnit(numStr);
+  }
+  // [ID 6.5.109] Chromium CSS Multi-Column 드래그 리사이즈 중 뒤쪽 열 fragment 캐시 겹침 방지 (린트 안전 클래스 토글)
+  forceCleanFlowReflow() {
+    if (!this.gridEl || !this.canvasEl) return;
+    const savedScrollLeft = this.canvasEl.scrollLeft;
+    this.gridEl.addClass("is-reflow-reset");
+    void this.gridEl.offsetHeight;
+    this.gridEl.removeClass("is-reflow-reset");
+    void this.gridEl.offsetHeight;
+    this.canvasEl.scrollLeft = savedScrollLeft;
+  }
+  // [ID 6.5.112] Flow 열 경계 빈 뚜껑·외로운 헤더 차단 -> 헤더 + 최소 1줄 이상 들어갈 때만 앞 열에 이어 붙이고, 부족하면 다음 열 꼭대기로 넘김
+  reconcileFlowCardColumnBreaks() {
+    if (!this.gridEl || this.plugin.settings.gridCols !== "flow") return;
+    const cardEls = Array.from(this.gridEl.querySelectorAll(".fb-card"));
+    if (cardEls.length <= 1) return;
+    for (const el of cardEls) {
+      el.removeClass("is-flow-col-break");
+    }
+    for (let i = 1; i < cardEls.length; i++) {
+      const cardEl = cardEls[i];
+      const cardRects = Array.from(cardEl.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
+      if (cardRects.length === 0) continue;
+      const firstCardRect = cardRects[0];
+      const headerEl = cardEl.querySelector(".fb-card-header");
+      const headerRects = headerEl ? Array.from(headerEl.getClientRects()).filter((r) => r.width > 0 && r.height > 0) : [];
+      const headerRect = headerRects[0] ?? null;
+      let shouldBreak = false;
+      if (headerRect && headerRect.left - firstCardRect.left > 20) {
+        shouldBreak = true;
+      }
+      if (!shouldBreak && !cardEl.hasClass("is-section-collapsed")) {
+        const firstRowEl = cardEl.querySelector(
+          ".fb-card-body .fb-row, .fb-card-body .fb-empty-card, .fb-card-body .fb-spacer-row"
+        );
+        if (firstRowEl) {
+          const rowRect = firstRowEl.getBoundingClientRect();
+          if (rowRect.width > 0 && rowRect.height > 0) {
+            const anchorLeft = headerRect ? headerRect.left : firstCardRect.left;
+            if (rowRect.left - anchorLeft > 20) {
+              shouldBreak = true;
+            }
+          }
+        }
+      }
+      if (shouldBreak) {
+        cardEl.addClass("is-flow-col-break");
+      }
+    }
+  }
+  getFlowWindowLimitForConfig(cfg, metrics) {
+    switch (cfg.preset) {
+      case "sm": {
+        const slotH = (metrics.flowH - FLOW_CARD_GAP * 2) / 3;
+        return Math.max(2, Math.floor((slotH - metrics.totalChrome) / metrics.rowH));
+      }
+      case "md": {
+        const slotH = (metrics.flowH - FLOW_CARD_GAP) / 2;
+        return Math.max(3, Math.floor((slotH - metrics.totalChrome) / metrics.rowH));
+      }
+      case "lg":
+        return metrics.fullColRows;
+      case "custom":
+        if (typeof cfg.colRatio === "number" && Number.isFinite(cfg.colRatio) && cfg.colRatio > 0) {
+          return this.colRatioToRows(cfg.colRatio, metrics);
+        }
+        return this.avoidOrphanFooterRows(cfg.rows ?? FLOW_WINDOW_SIZE, metrics, false);
+      case "inf":
+        return Number.POSITIVE_INFINITY;
+    }
+  }
+  // [ID 6.5.109] Flow 카드의 설정된 표시 행 한도 반환 (inf는 Infinity · 파일 수 클램핑은 호출부에서 처리해 잠금 스페이서 지원)
+  getFlowWindowLimit(cardModel, cardIdx) {
+    const key = this.getFlowWindowKey(cardModel);
+    const cfg = this.plugin.getFlowWindowConfig(key);
+    const isRootUnmoved = cardModel.isRootCard && (cardIdx === void 0 ? this.renderedCards[0] === cardModel : cardIdx === 0);
+    const metrics = this.computeFlowColumnMetrics(isRootUnmoved);
+    return this.getFlowWindowLimitForConfig(cfg, metrics);
   }
   getFlowWindowOffset(cardModel) {
     const limit = this.getFlowWindowLimit(cardModel);
-    const maxOffset = Math.max(0, cardModel.items.length - limit);
+    const maxOffset = Number.isFinite(limit) ? Math.max(0, cardModel.items.length - limit) : 0;
     const saved = this.flowScrollOffsets.get(this.getFlowWindowKey(cardModel)) || 0;
     const clamped = Math.max(0, Math.min(saved, maxOffset));
     if (clamped !== saved) {
       this.flowScrollOffsets.set(this.getFlowWindowKey(cardModel), clamped);
     }
     return clamped;
+  }
+  appendFlowLockSpacers(listEl, renderedRowCount, limit, locked) {
+    if (!locked || !Number.isFinite(limit)) return;
+    const effectiveRendered = Math.max(1, renderedRowCount);
+    const padRows = Math.max(0, limit - effectiveRendered);
+    if (padRows <= 0) return;
+    const frag = createFragment();
+    for (let i = 0; i < padRows; i++) {
+      frag.createDiv({ cls: "fb-spacer-row" });
+    }
+    listEl.appendChild(frag);
+  }
+  syncCardLockBadge(cardEl, cardIdx, locked) {
+    cardEl.toggleClass("is-height-locked", locked);
+    const metaEl = cardEl.querySelector(".fb-card-header .fb-card-meta");
+    if (!metaEl) return;
+    const existing = metaEl.querySelector(".fb-card-lock-badge");
+    if (locked) {
+      if (!existing) {
+        const badge = createSpan({
+          cls: "fb-card-lock-badge",
+          attr: { "aria-label": i18n.flowLockBadgeAria() }
+        });
+        (0, import_obsidian7.setIcon)(badge, "lock");
+        badge.addEventListener("click", (e) => {
+          e.stopPropagation();
+          void this.toggleFlowCardHeightLock(cardIdx);
+        });
+        metaEl.prepend(badge);
+      }
+    } else if (existing) {
+      existing.remove();
+    }
+  }
+  // [ID 6.5.111] Flow 카드 높이 강제 고정(자물쇠) 토글 (푸터 버튼 · 헤더 배지 · L 단축키 공용)
+  async toggleFlowCardHeightLock(cardIdx) {
+    if (this.plugin.settings.gridCols !== "flow") return;
+    const cardModel = this.renderedCards[cardIdx];
+    if (!cardModel || cardModel.isCollapsedSection) return;
+    const winKey = this.getFlowWindowKey(cardModel);
+    const cur = this.plugin.getFlowWindowConfig(winKey);
+    const nextLocked = !cur.locked;
+    const nextPreset = nextLocked && cur.preset === "inf" ? "lg" : cur.preset;
+    await this.plugin.setFlowWindowConfig(winKey, {
+      preset: nextPreset,
+      colRatio: cur.colRatio,
+      rows: cur.rows,
+      locked: nextLocked
+    });
+    this.patchCardInPlace(cardIdx);
+    this.scrollFocusedIntoView();
+  }
+  // [ID 6.5.110] 폴더별 개별 정렬(최신순↔이름순) 전환 및 기본값 복귀 (Shift+클릭·우클릭)
+  async toggleCardSortMode(cardIdx, resetToDefault) {
+    const cardModel = this.renderedCards[cardIdx];
+    if (!cardModel || cardModel.isRecentCard) return;
+    const sortKey = this.getCardSortKey(cardModel.folderPath);
+    if (resetToDefault) {
+      await this.plugin.setFolderSortMode(sortKey, null);
+    } else {
+      const curSort = this.plugin.resolveFolderSortMode(sortKey);
+      const nextSort = curSort === "mtime" ? "name" : "mtime";
+      await this.plugin.setFolderSortMode(sortKey, nextSort);
+    }
+    this.patchCardInPlace(cardIdx);
   }
   // [ID 6.5.59] 카드 헤더 카운트 간소화 -> 범위(1–15/41) 대신 폴더 전체 파일 수 숫자 1개만 표시해 제목 잘림과 시각적 잡음을 제거함
   formatFlowCountLabel(cardModel, _isScrollableWindow) {
@@ -4137,8 +4445,12 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   updateFlowWindowDOM(cardIdx) {
     const cardModel = this.renderedCards[cardIdx];
     if (!cardModel || this.plugin.settings.gridCols !== "flow" || cardModel.isCollapsedSection) return;
-    const limit = this.getFlowWindowLimit(cardModel);
-    const isScrollable = cardModel.items.length > limit;
+    const winKey = this.getFlowWindowKey(cardModel);
+    const sizeCfg = this.plugin.getFlowWindowConfig(winKey);
+    const isRootUnmoved = cardModel.isRootCard && cardIdx === 0;
+    const metrics = this.computeFlowColumnMetrics(isRootUnmoved);
+    const limit = this.getFlowWindowLimitForConfig(sizeCfg, metrics);
+    const isScrollable = Number.isFinite(limit) && cardModel.items.length > limit;
     const cardEl = this.gridEl.querySelector(`.fb-card[data-card-index="${cardIdx}"]`);
     if (!cardEl) return;
     const listEl = cardEl.querySelector(".fb-card-body");
@@ -4148,10 +4460,13 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     const offset = isScrollable ? this.getFlowWindowOffset(cardModel) : 0;
     const endIdx = isScrollable ? Math.min(cardModel.items.length, offset + limit) : cardModel.items.length;
     const isCarrying = this.carryPaths.length > 0;
+    const hasMore = isScrollable && endIdx < cardModel.items.length;
+    cardEl.setAttribute("data-has-more", hasMore ? "true" : "false");
     const prevStart = listEl.dataset.winStart !== void 0 ? Number(listEl.dataset.winStart) : NaN;
     const prevEnd = listEl.dataset.winEnd !== void 0 ? Number(listEl.dataset.winEnd) : NaN;
     const delta = offset - prevStart;
-    const sameSpan = Number.isFinite(prevStart) && Number.isFinite(prevEnd) && endIdx - offset === prevEnd - prevStart && listEl.children.length === prevEnd - prevStart;
+    const hasSpacers = listEl.querySelector(".fb-spacer-row") !== null;
+    const sameSpan = !hasSpacers && cardModel.items.length > 0 && Number.isFinite(prevStart) && Number.isFinite(prevEnd) && endIdx - offset === prevEnd - prevStart && listEl.children.length === prevEnd - prevStart;
     if (sameSpan && delta > 0 && delta <= 4) {
       for (let i = 0; i < delta; i++) {
         listEl.firstElementChild?.remove();
@@ -4167,7 +4482,12 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       listEl.prepend(...Array.from(fragHost.children));
     } else {
       listEl.empty();
-      this.renderCardRows(listEl, cardModel, cardIdx, isCarrying, offset, endIdx);
+      if (cardModel.items.length === 0) {
+        listEl.createDiv({ cls: "fb-empty-card", text: i18n.emptyCard() });
+      } else {
+        this.renderCardRows(listEl, cardModel, cardIdx, isCarrying, offset, endIdx);
+      }
+      this.appendFlowLockSpacers(listEl, endIdx - offset, limit, Boolean(sizeCfg.locked));
     }
     listEl.dataset.winStart = String(offset);
     listEl.dataset.winEnd = String(endIdx);
@@ -4176,7 +4496,13 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       countEl.setText(this.formatFlowCountLabel(cardModel, isScrollable));
     }
     const footerEl = cardEl.querySelector(".fb-flow-scroll-footer");
-    footerEl?.toggleClass("is-unscrolled", !isScrollable);
+    if (footerEl) {
+      footerEl.toggleClass("is-unscrolled", !isScrollable);
+      const renderedRowsForPad = sizeCfg.locked && Number.isFinite(limit) ? limit : Math.max(1, Math.min(cardModel.items.length, limit));
+      const padPx = this.computeMultiColFooterPadPx(renderedRowsForPad, metrics);
+      if (padPx > 0) footerEl.style.setProperty("--fb-footer-extra-gap", `${padPx}px`);
+      else footerEl.style.removeProperty("--fb-footer-extra-gap");
+    }
     if (isScrollable) {
       this.showFlowVertIndicator(cardIdx, true);
     } else if (this.flowVertActiveCardIdx === cardIdx) {
@@ -4214,9 +4540,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       this.hideFlowVertIndicator();
       return;
     }
-    const limit = this.getFlowWindowLimit(cardModel);
+    const limit = this.getFlowWindowLimit(cardModel, cardIdx);
     const total = cardModel.items.length;
-    if (total <= limit) {
+    if (!Number.isFinite(limit) || total <= limit) {
       if (this.flowVertActiveCardIdx === cardIdx) this.hideFlowVertIndicator();
       return;
     }
@@ -4305,8 +4631,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     if (this.plugin.settings.gridCols !== "flow") return;
     const cardModel = this.renderedCards[cardIdx];
     if (!cardModel || cardModel.isCollapsedSection) return;
-    const limit = this.getFlowWindowLimit(cardModel);
-    if (cardModel.items.length <= limit) return;
+    const limit = this.getFlowWindowLimit(cardModel, cardIdx);
+    if (!Number.isFinite(limit) || cardModel.items.length <= limit) return;
     const key = this.getFlowWindowKey(cardModel);
     const curOffset = this.getFlowWindowOffset(cardModel);
     let nextOffset = curOffset;
@@ -4326,18 +4652,21 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     const isFocusedCard = !isCarrying && cardIdx === this.focusedCardIndex;
     const isCarryCard = isCarrying && cardIdx === this.carryCardIndex && this.carryTargetFolderPath === cardModel.folderPath;
     const winKey = this.getFlowWindowKey(cardModel);
-    const isResizableFlowCard = isFlowMode && !cardModel.isCollapsedSection && cardModel.items.length > FLOW_SIZE_SM;
-    const windowLimit = isResizableFlowCard ? this.getFlowWindowLimit(cardModel) : cardModel.items.length;
-    const isScrollableWindow = isResizableFlowCard && cardModel.items.length > windowLimit;
+    const flowSizeCfg = isFlowMode ? this.plugin.getFlowWindowConfig(winKey) : { preset: "md", locked: false };
+    const windowLimit = isFlowMode && !cardModel.isCollapsedSection ? this.getFlowWindowLimit(cardModel, cardIdx) : cardModel.items.length;
+    const isScrollableWindow = isFlowMode && !cardModel.isCollapsedSection && Number.isFinite(windowLimit) && cardModel.items.length > windowLimit;
+    const initOffset = isScrollableWindow ? this.getFlowWindowOffset(cardModel) : 0;
+    const hasMoreInitially = isScrollableWindow && initOffset + windowLimit < cardModel.items.length;
     const cardKey = this.getCardOrderKey(cardModel);
     const cardEl = parentEl.createDiv({
-      cls: "fb-card" + (cardModel.isRootCard ? " is-root-card" : "") + (cardModel.isRecentCard ? " is-recent-card" : "") + (cardModel.isRootCard && cardIdx > 0 ? " is-root-moved" : "") + (cardModel.isCollapsedSection ? " is-section-collapsed" : "") + (isFocusedCard ? " is-focused-card" : "") + (isCarryCard ? " is-carry-target" : ""),
+      cls: "fb-card" + (cardModel.isRootCard ? " is-root-card" : "") + (cardModel.isRecentCard ? " is-recent-card" : "") + (cardModel.isRootCard && cardIdx > 0 ? " is-root-moved" : "") + (cardModel.isCollapsedSection ? " is-section-collapsed" : "") + (isFlowMode && flowSizeCfg.locked ? " is-height-locked" : "") + (isFocusedCard ? " is-focused-card" : "") + (isCarryCard ? " is-carry-target" : ""),
       attr: {
         // [ID 6.5.79] 최근 파일 카드는 가상 카드이므로 data-drop-folder를 부여하지 않아 드래그 드롭을 원천 차단함
         ...!cardModel.isRecentCard ? { "data-drop-folder": cardModel.folderPath } : {},
         "data-order-key": cardKey,
         "data-card-index": String(cardIdx),
-        ...isScrollableWindow ? { "data-windowed": "true" } : {}
+        ...isScrollableWindow ? { "data-windowed": "true" } : {},
+        ...isFlowMode ? { "data-has-more": hasMoreInitially ? "true" : "false" } : {}
       }
     });
     if (!isFlowMode) {
@@ -4575,6 +4904,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         this.scrollFocusedIntoView();
       });
     }
+    if (isFlowMode) {
+      this.syncCardLockBadge(cardEl, cardIdx, Boolean(flowSizeCfg.locked));
+    }
     this.renderCardBodyAndFooter(cardEl, cardModel, cardIdx, isCarrying, isFlowMode);
     if (!isFlowMode) {
       const resizeBottom = cardEl.createDiv({
@@ -4644,15 +4976,16 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       });
     }
   }
-  // [ID 6.5.54] 카드 본문·하단 리사이즈 바 독립 렌더링 (헤더/→ 화살표 DOM 보존용)
-  // -> 폴더 접기/펼치기·크기 변경 시 카드 헤더를 파괴하지 않고 본문만 부분 교체해 Baseline 테마 아이콘 깜박임과 끊김을 원천 제거함.
+  // [ID 6.5.54 / 6.5.109] 카드 본문·전용 하단 푸터(1/3·1/2·1열·∞ + 자물쇠 고정 + 폴더별 정렬 + 상대 비율 드래그) 렌더링
+  // -> 전용 21px 푸터 공간으로 마지막 파일명 가림을 제거하고, 평소엔 숨은 항목이 있을 때만 은은한 ··· 점 3개를 표시함.
   renderCardBodyAndFooter(cardEl, cardModel, cardIdx, isCarrying, isFlowMode) {
     if (cardModel.isCollapsedSection) return null;
     const winKey = this.getFlowWindowKey(cardModel);
-    const canDragFlowResize = isFlowMode && cardModel.items.length > FLOW_SIZE_SM;
-    const windowLimit = canDragFlowResize ? this.getFlowWindowLimit(cardModel) : cardModel.items.length;
-    const isScrollableWindow = canDragFlowResize && cardModel.items.length > windowLimit;
-    const activeSizeSpec = isFlowMode ? this.plugin.getFlowWindowSizeSpec(winKey) : "md";
+    const sizeCfg = isFlowMode ? this.plugin.getFlowWindowConfig(winKey) : { preset: "md", locked: false };
+    const isRootUnmoved = cardModel.isRootCard && cardIdx === 0;
+    const metrics = isFlowMode ? this.computeFlowColumnMetrics(isRootUnmoved) : null;
+    const windowLimit = isFlowMode && metrics ? this.getFlowWindowLimitForConfig(sizeCfg, metrics) : cardModel.items.length;
+    const isScrollableWindow = isFlowMode && Number.isFinite(windowLimit) && cardModel.items.length > windowLimit;
     const listEl = cardEl.createDiv({ cls: "fb-card-body nav-files-container" });
     listEl.addEventListener("click", (e) => {
       if (e.target?.closest(".fb-row")) return;
@@ -4670,127 +5003,183 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       const folder = getFolderByPath(this.app, cardModel.folderPath);
       if (folder) this.openContextMenu(e, folder);
     });
+    const startIdx = isScrollableWindow ? this.getFlowWindowOffset(cardModel) : 0;
+    const endIdx = isScrollableWindow ? Math.min(cardModel.items.length, startIdx + windowLimit) : cardModel.items.length;
     if (cardModel.items.length === 0) {
       listEl.createDiv({ cls: "fb-empty-card", text: i18n.emptyCard() });
     } else {
-      const startIdx = isScrollableWindow ? this.getFlowWindowOffset(cardModel) : 0;
-      const endIdx = isScrollableWindow ? Math.min(cardModel.items.length, startIdx + windowLimit) : cardModel.items.length;
       this.renderCardRows(listEl, cardModel, cardIdx, isCarrying, startIdx, endIdx);
       listEl.dataset.winStart = String(startIdx);
       listEl.dataset.winEnd = String(endIdx);
     }
     if (isFlowMode) {
+      this.appendFlowLockSpacers(listEl, endIdx - startIdx, windowLimit, Boolean(sizeCfg.locked));
+      const hasMore = isScrollableWindow && endIdx < cardModel.items.length;
+      cardEl.setAttribute("data-has-more", hasMore ? "true" : "false");
+    }
+    if (isFlowMode && metrics) {
       const footer = cardEl.createDiv({
-        cls: "fb-flow-scroll-footer" + (isScrollableWindow ? "" : " is-unscrolled") + (canDragFlowResize ? "" : " is-preset-only"),
-        attr: { "aria-label": canDragFlowResize ? i18n.flowFooterAria() : i18n.flowFooterPresetOnlyAria() }
+        cls: "fb-flow-scroll-footer" + (isScrollableWindow ? "" : " is-unscrolled"),
+        attr: { "aria-label": i18n.flowFooterAria() }
       });
-      const sizeBar = footer.createDiv({ cls: "fb-flow-size-bar" });
-      if (canDragFlowResize) {
-        const dragHandle = sizeBar.createSpan({
-          cls: "fb-flow-drag-handle",
-          attr: { "aria-label": i18n.flowDragHandleAria() }
-        });
-        (0, import_obsidian7.setIcon)(dragHandle, "chevrons-up-down");
-        sizeBar.createSpan({ cls: "fb-flow-size-sep" });
+      const renderedRowsForPad = sizeCfg.locked && Number.isFinite(windowLimit) ? windowLimit : Math.max(1, Math.min(cardModel.items.length, windowLimit));
+      const initialFooterPad = this.computeMultiColFooterPadPx(renderedRowsForPad, metrics);
+      if (initialFooterPad > 0) {
+        footer.style.setProperty("--fb-footer-extra-gap", `${initialFooterPad}px`);
       }
-      const maxOneColForPresets = this.getFlowMaxOneColumnItems(cardModel);
-      const maxInfLimit = Math.max(maxOneColForPresets * FLOW_MAX_DRAG_COLS, FLOW_MAX_DRAG_ROWS);
+      const moreDots = footer.createSpan({ cls: "fb-more-dots", attr: { "aria-hidden": "true" } });
+      moreDots.createSpan();
+      moreDots.createSpan();
+      moreDots.createSpan();
+      const presetGroup = footer.createDiv({ cls: "fb-flow-preset-group" });
       const sizePresets = [
-        { spec: "sm", label: i18n.flowPresetSm(), aria: i18n.flowPresetSmAria(FLOW_SIZE_SM) },
-        { spec: "md", label: i18n.flowPresetMd(), aria: i18n.flowPresetMdAria(FLOW_WINDOW_SIZE) },
-        { spec: "lg", label: i18n.flowPresetLg(), aria: i18n.flowPresetLgAria() },
-        { spec: "inf", label: i18n.flowPresetInf(), aria: i18n.flowPresetInfAria(maxInfLimit) }
+        { preset: "sm", label: i18n.flowPresetSm(), aria: i18n.flowPresetSmAria() },
+        { preset: "md", label: i18n.flowPresetMd(), aria: i18n.flowPresetMdAria() },
+        { preset: "lg", label: i18n.flowPresetLg(), aria: i18n.flowPresetLgAria() },
+        { preset: "inf", label: i18n.flowPresetInf(), aria: i18n.flowPresetInfAria() }
       ];
-      let suppressNextClick = false;
-      for (const preset of sizePresets) {
-        const isActive = activeSizeSpec === preset.spec || typeof activeSizeSpec === "number" && (preset.spec === "sm" && activeSizeSpec === FLOW_SIZE_SM || preset.spec === "md" && activeSizeSpec === FLOW_WINDOW_SIZE);
-        const btn = sizeBar.createEl("button", {
+      for (const item of sizePresets) {
+        const isActive = sizeCfg.preset === item.preset;
+        const btn = presetGroup.createEl("button", {
           cls: "fb-flow-size-btn" + (isActive ? " is-active" : ""),
-          text: preset.label,
-          attr: { type: "button", "aria-label": preset.aria }
+          text: item.label,
+          attr: { type: "button", "aria-label": item.aria }
         });
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
-          if (suppressNextClick) {
-            suppressNextClick = false;
-            return;
-          }
-          void this.plugin.setFlowWindowSizeSpec(winKey, preset.spec);
+          const locked = item.preset === "inf" ? false : Boolean(sizeCfg.locked);
+          void this.plugin.setFlowWindowConfig(winKey, { preset: item.preset, locked });
           this.patchCardInPlace(cardIdx);
           this.scrollFocusedIntoView();
         });
       }
-      if (canDragFlowResize) {
-        const dragBadge = footer.createSpan({ cls: "fb-flow-drag-badge" });
-        footer.addEventListener("pointerdown", (e) => {
-          if (e.button !== 0) return;
+      const lockBtn = presetGroup.createEl("button", {
+        cls: "fb-flow-size-btn fb-flow-lock-btn" + (sizeCfg.locked ? " is-active" : ""),
+        attr: {
+          type: "button",
+          "aria-label": sizeCfg.locked ? i18n.flowLockAriaOn() : i18n.flowLockAriaOff()
+        }
+      });
+      (0, import_obsidian7.setIcon)(lockBtn, sizeCfg.locked ? "lock" : "unlock");
+      lockBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        void this.toggleFlowCardHeightLock(cardIdx);
+      });
+      const rightGroup = footer.createDiv({ cls: "fb-flow-footer-right" });
+      if (!cardModel.isRecentCard) {
+        const sortKey = this.getCardSortKey(cardModel.folderPath);
+        const hasSortOverride = this.plugin.getFolderSortMode(sortKey) !== null;
+        const effectiveSort = this.plugin.resolveFolderSortMode(sortKey);
+        const sortLabel = effectiveSort === "mtime" ? i18n.sortLabelMtime() : i18n.sortLabelName();
+        const sortBtn = rightGroup.createEl("button", {
+          cls: "fb-flow-size-btn fb-flow-sort-btn" + (hasSortOverride ? " is-active" : ""),
+          attr: {
+            type: "button",
+            "aria-label": hasSortOverride ? i18n.flowCardSortOverrideAria(sortLabel) : i18n.flowCardSortDefaultAria(sortLabel)
+          }
+        });
+        (0, import_obsidian7.setIcon)(
+          sortBtn,
+          effectiveSort === "mtime" ? "clock" : this.pickAvailableIcon(["arrow-down-az", "arrow-down-a-z", "arrow-up-down"], "arrow-up-down")
+        );
+        sortBtn.addEventListener("click", (e) => {
           e.stopPropagation();
-          const startX = e.clientX;
-          const startY = e.clientY;
-          const startRows = Math.min(cardModel.items.length, this.getFlowWindowLimit(cardModel));
-          const rowH = this.measureFlowRowHeight();
-          const maxOneCol = this.getFlowMaxOneColumnItems(cardModel);
-          const maxDragLimit = Math.max(maxOneCol * FLOW_MAX_DRAG_COLS, FLOW_MAX_DRAG_ROWS);
-          const maxRows = Math.min(cardModel.items.length, maxDragLimit);
-          const minRows = Math.min(2, cardModel.items.length);
-          const colPitch = this.getEffectiveFlowColWidth() + FLOW_COL_GAP;
-          let isDragging = false;
-          let latestRows = startRows;
-          const onMove = (ev) => {
-            const dx = ev.clientX - startX;
-            const dy = ev.clientY - startY;
-            if (!isDragging && Math.hypot(dx, dy) >= 4) {
-              isDragging = true;
-              footer.addClass("is-resizing");
-              document.body.addClass("fb-cursor-ns-resize");
-            }
-            if (!isDragging) return;
-            const effectiveDx = Math.abs(dx) < 28 ? 0 : dx > 0 ? dx - 28 : dx + 28;
-            const deltaRows = Math.round(dy / rowH + effectiveDx / colPitch * maxOneCol);
-            const nextRows = Math.max(minRows, Math.min(maxRows, startRows + deltaRows));
-            if (nextRows >= maxDragLimit && cardModel.items.length > maxDragLimit) {
-              dragBadge.setText(i18n.flowDragRowsMaxLimit(nextRows));
-            } else if (nextRows > maxOneCol) {
-              const cols = Math.ceil(nextRows / maxOneCol);
-              dragBadge.setText(i18n.flowDragRowsCols(nextRows, cols));
-            } else {
-              dragBadge.setText(i18n.flowDragRows(nextRows));
-            }
-            if (nextRows !== latestRows) {
-              latestRows = nextRows;
-              this.plugin.settings.flowWindowSizes[winKey] = nextRows;
-              this.updateFlowWindowDOM(cardIdx);
-            }
-          };
-          const onUp = () => {
-            window.removeEventListener("pointermove", onMove);
-            window.removeEventListener("pointerup", onUp);
-            window.removeEventListener("pointercancel", onUp);
-            if (!isDragging) return;
-            suppressNextClick = true;
-            window.setTimeout(() => {
-              suppressNextClick = false;
-            }, 0);
-            footer.removeClass("is-resizing");
-            document.body.removeClass("fb-cursor-ns-resize");
-            let finalSpec = latestRows;
-            if (latestRows === FLOW_SIZE_SM) {
-              finalSpec = "sm";
-            } else if (latestRows === FLOW_WINDOW_SIZE || latestRows === cardModel.items.length && cardModel.items.length <= FLOW_WINDOW_SIZE) {
-              finalSpec = "md";
-            } else if (latestRows === maxOneCol && cardModel.items.length > FLOW_WINDOW_SIZE) {
-              finalSpec = "lg";
-            } else if (latestRows >= maxDragLimit && cardModel.items.length >= maxDragLimit) {
-              finalSpec = "inf";
-            }
-            void this.plugin.setFlowWindowSizeSpec(winKey, finalSpec);
-            this.patchCardInPlace(cardIdx);
-          };
-          window.addEventListener("pointermove", onMove);
-          window.addEventListener("pointerup", onUp);
-          window.addEventListener("pointercancel", onUp);
+          void this.toggleCardSortMode(cardIdx, e.shiftKey);
+        });
+        sortBtn.addEventListener("contextmenu", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          void this.toggleCardSortMode(cardIdx, true);
         });
       }
+      const dragHandle = rightGroup.createEl("button", {
+        cls: "fb-flow-height-drag",
+        attr: { type: "button" }
+      });
+      const renderDragLabel = (labelText) => {
+        dragHandle.empty();
+        const iconSpan = dragHandle.createSpan({ cls: "fb-flow-drag-icon" });
+        (0, import_obsidian7.setIcon)(iconSpan, "chevrons-up-down");
+        if (labelText) {
+          dragHandle.createSpan({ cls: "fb-flow-drag-label", text: labelText });
+        }
+      };
+      if (sizeCfg.preset === "custom") {
+        if (typeof sizeCfg.colRatio === "number" && Number.isFinite(sizeCfg.colRatio)) {
+          const ratioStr = this.formatColRatio(sizeCfg.colRatio);
+          renderDragLabel(ratioStr);
+          dragHandle.setAttr("aria-label", i18n.flowDragHandleRatioAria(ratioStr, windowLimit));
+        } else {
+          const fallbackRows = sizeCfg.rows ?? FLOW_WINDOW_SIZE;
+          renderDragLabel(i18n.flowDragRows(fallbackRows));
+          dragHandle.setAttr("aria-label", i18n.flowDragHandleRowsAria(fallbackRows));
+        }
+      } else {
+        renderDragLabel(void 0);
+        dragHandle.setAttr("aria-label", i18n.flowDragHandleAria());
+      }
+      dragHandle.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const liveMetrics = this.computeFlowColumnMetrics(isRootUnmoved);
+        const rawInit = Number.isFinite(windowLimit) ? windowLimit : Math.max(4, Math.min(40, cardModel.items.length || 4));
+        const initialRows = this.avoidOrphanFooterRows(rawInit, liveMetrics, false);
+        const colPitch = this.getEffectiveFlowColWidth() + FLOW_COL_GAP;
+        let currentRows = initialRows;
+        let currentRatio = this.rowsToColRatio(currentRows, liveMetrics);
+        let didDrag = false;
+        cardEl.addClass("is-height-dragging");
+        footer.addClass("is-resizing");
+        document.body.addClass("fb-cursor-ns-resize");
+        const onMove = (ev) => {
+          const dx = ev.clientX - startX;
+          const dy = ev.clientY - startY;
+          if (!didDrag && Math.hypot(dx, dy) >= 3) {
+            didDrag = true;
+          }
+          if (!didDrag) return;
+          const effectiveDx = Math.abs(dx) < 28 ? 0 : dx > 0 ? dx - 28 : dx + 28;
+          const deltaRows = Math.round(dy / liveMetrics.rowH + effectiveDx / colPitch * liveMetrics.fullColRows);
+          const rawNext = Math.max(2, Math.min(FLOW_MAX_DRAG_ROWS, initialRows + deltaRows));
+          const nextRows = this.avoidOrphanFooterRows(rawNext, liveMetrics, rawNext > currentRows);
+          if (nextRows === currentRows) return;
+          currentRows = nextRows;
+          currentRatio = this.rowsToColRatio(currentRows, liveMetrics);
+          this.plugin.settings.flowWindowSizes[winKey] = {
+            preset: "custom",
+            colRatio: currentRatio,
+            rows: currentRows,
+            locked: true
+          };
+          this.updateFlowWindowDOM(cardIdx);
+          renderDragLabel(`${this.formatColRatio(currentRatio)}(${currentRows})`);
+          this.forceCleanFlowReflow();
+          this.reconcileFlowCardColumnBreaks();
+        };
+        const onUp = () => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onUp);
+          cardEl.removeClass("is-height-dragging");
+          footer.removeClass("is-resizing");
+          document.body.removeClass("fb-cursor-ns-resize");
+          if (!didDrag) return;
+          void this.plugin.setFlowWindowConfig(winKey, {
+            preset: "custom",
+            colRatio: currentRatio,
+            rows: currentRows,
+            locked: true
+          });
+          this.patchCardInPlace(cardIdx);
+          this.scheduleFlowColResizersSync();
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+      });
     }
     return listEl;
   }
@@ -6748,11 +7137,14 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         applyNativeDecoration(this.app, cardModel.folderPath, hdrIcon, hdrTitle, "folder", !isCollapsed);
       }
     }
-    const isResizable = isFlowMode && !isCollapsed && cardModel.items.length > FLOW_SIZE_SM;
-    const limit = isResizable ? this.getFlowWindowLimit(cardModel) : cardModel.items.length;
-    const isScrollable = isResizable && cardModel.items.length > limit;
+    const flowCfg = isFlowMode ? this.plugin.getFlowWindowConfig(this.getFlowWindowKey(cardModel)) : null;
+    const limit = isFlowMode && !isCollapsed ? this.getFlowWindowLimit(cardModel, cardIdx) : cardModel.items.length;
+    const isScrollable = isFlowMode && !isCollapsed && Number.isFinite(limit) && cardModel.items.length > limit;
     if (isScrollable) cardEl.setAttribute("data-windowed", "true");
     else cardEl.removeAttribute("data-windowed");
+    if (isFlowMode) {
+      this.syncCardLockBadge(cardEl, cardIdx, Boolean(flowCfg?.locked));
+    }
     const countEl = cardEl.querySelector(".fb-count");
     if (countEl) {
       countEl.setText(this.formatFlowCountLabel(cardModel, isScrollable));
@@ -6785,7 +7177,10 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     if (!options.skipSync) {
       this.syncFocusAndSelectionDOM();
       this.renderSelectionBar();
-      if (isFlowMode) this.scheduleFlowColResizersSync();
+      if (isFlowMode) {
+        this.reconcileFlowCardColumnBreaks();
+        this.scheduleFlowColResizersSync();
+      }
     }
   }
   toggleFlowSectionInPlace(cardIdx, folderPath) {
@@ -7018,13 +7413,13 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       const flowOptions = [
         {
           spec: "sm",
-          title: i18n.flowPresetSmAria(FLOW_SIZE_SM),
+          title: i18n.flowPresetSmAria(),
           shortLabel: i18n.flowPresetSm(),
           icon: this.pickAvailableIcon(["minimize-2", "chevrons-down-up"])
         },
         {
           spec: "md",
-          title: i18n.flowPresetMdAria(FLOW_WINDOW_SIZE),
+          title: i18n.flowPresetMdAria(),
           shortLabel: i18n.flowPresetMd(),
           icon: this.pickAvailableIcon(["equal", "minus", "list"])
         },
@@ -7043,8 +7438,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       ];
       for (const opt of flowOptions) {
         const isAllMatch = hasCards && cards.every((c) => {
-          const spec = this.plugin.getFlowWindowSizeSpec(this.getFlowWindowKey(c));
-          return spec === opt.spec || typeof spec === "number" && (opt.spec === "sm" && spec === FLOW_SIZE_SM || opt.spec === "md" && spec === FLOW_WINDOW_SIZE);
+          const cfg = this.plugin.getFlowWindowConfig(this.getFlowWindowKey(c));
+          return cfg.preset === opt.spec;
         });
         menu.addItem(
           (item) => item.setTitle(opt.title).setIcon(opt.icon).setChecked(isAllMatch).setDisabled(!hasCards).onClick(() => {
@@ -7083,11 +7478,17 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     const batchUpdates = [];
     for (const card of cards) {
       const key = this.getFlowWindowKey(card);
-      const effectiveCur = this.plugin.getFlowWindowSizeSpec(key);
-      if (effectiveCur !== spec) {
-        changedUndoEntries.push({ key, prevSpec: this.plugin.settings.flowWindowSizes[key] });
+      const curCfg = this.plugin.getFlowWindowConfig(key);
+      const nextCfg = {
+        preset: spec,
+        locked: spec === "inf" ? false : Boolean(curCfg.locked)
+      };
+      if (!areFlowWindowSizeConfigsEqual(curCfg, nextCfg)) {
+        const rawPrev = this.plugin.settings.flowWindowSizes[key];
+        const prevSnapshot = rawPrev && typeof rawPrev === "object" ? { ...rawPrev } : rawPrev;
+        changedUndoEntries.push({ key, prevSpec: prevSnapshot });
       }
-      batchUpdates.push({ key, spec });
+      batchUpdates.push({ key, spec: nextCfg });
     }
     if (changedUndoEntries.length > 0) {
       this.pushUndoEntry({ kind: "flow-size", entries: changedUndoEntries });
@@ -7386,8 +7787,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
           const cardIdx = Number(cardEl.dataset.cardIndex);
           const cardModel = this.renderedCards[cardIdx];
           if (cardModel && !cardModel.isCollapsedSection) {
-            const limit = this.getFlowWindowLimit(cardModel);
-            const maxOffset = Math.max(0, cardModel.items.length - limit);
+            const limit = this.getFlowWindowLimit(cardModel, cardIdx);
+            const maxOffset = Number.isFinite(limit) ? Math.max(0, cardModel.items.length - limit) : 0;
             if (maxOffset > 0) {
               const colW = this.getEffectiveFlowColWidth();
               const rows = Array.from(cardEl.querySelectorAll(".fb-row"));
@@ -8177,6 +8578,14 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         e.preventDefault();
         e.stopPropagation();
         void this.togglePinForTargets();
+      }
+      return;
+    }
+    if (!meta && !e.shiftKey && !e.altKey && code === "KeyL") {
+      if (this.plugin.settings.gridCols === "flow" && this.renderedCards[this.focusedCardIndex]) {
+        e.preventDefault();
+        e.stopPropagation();
+        void this.toggleFlowCardHeightLock(this.focusedCardIndex);
       }
       return;
     }
@@ -9297,6 +9706,17 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
     if (!this.settings.flowWindowSizes || typeof this.settings.flowWindowSizes !== "object") {
       this.settings.flowWindowSizes = {};
     }
+    if (!this.settings.folderSortModes || typeof this.settings.folderSortModes !== "object") {
+      this.settings.folderSortModes = {};
+    } else {
+      const cleanSortModes = {};
+      for (const [k, v] of Object.entries(this.settings.folderSortModes)) {
+        if (v === "name" || v === "mtime") {
+          cleanSortModes[k] = v;
+        }
+      }
+      this.settings.folderSortModes = cleanSortModes;
+    }
     if (Array.isArray(this.settings.expandedFlowWindows) && this.settings.expandedFlowWindows.length > 0) {
       for (const k of this.settings.expandedFlowWindows) {
         if (!(k in this.settings.flowWindowSizes)) {
@@ -9624,6 +10044,25 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
         this.settings.flowWindowSizes = nextFlowSizes;
         changed = true;
       }
+      let folderSortChanged = false;
+      const nextFolderSortModes = {};
+      for (const [k, v] of Object.entries(this.settings.folderSortModes)) {
+        if (VIRTUAL_CARD_KEYS.has(k)) {
+          nextFolderSortModes[k] = v;
+          continue;
+        }
+        const remapped = this.remapPathPrefix(k, cleanOld, cleanNew);
+        if (remapped !== null) {
+          nextFolderSortModes[remapped] = v;
+          folderSortChanged = true;
+        } else {
+          nextFolderSortModes[k] = v;
+        }
+      }
+      if (folderSortChanged) {
+        this.settings.folderSortModes = nextFolderSortModes;
+        changed = true;
+      }
       for (const cardMode of ["vertical", "horizontal"]) {
         const prevBucket = this.settings.cardRowUnitsByMode[cardMode];
         let bucketChanged = false;
@@ -9766,6 +10205,12 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
         changed = true;
       }
     }
+    for (const k of Object.keys(this.settings.folderSortModes)) {
+      if (!VIRTUAL_CARD_KEYS.has(k) && shouldRemove(k)) {
+        delete this.settings.folderSortModes[k];
+        changed = true;
+      }
+    }
     for (const cardMode of ["vertical", "horizontal"]) {
       const bucket = this.settings.cardRowUnitsByMode[cardMode];
       for (const k of Object.keys(bucket)) {
@@ -9842,6 +10287,7 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
     for (const k of this.expandedSet) addFolderCandidate(k);
     for (const k of this.collapsedFlowSet) addFolderCandidate(k);
     for (const k of Object.keys(this.settings.flowWindowSizes)) addFolderCandidate(k);
+    for (const k of Object.keys(this.settings.folderSortModes)) addFolderCandidate(k);
     for (const cardMode of ["vertical", "horizontal"]) {
       for (const k of Object.keys(this.settings.cardRowUnitsByMode[cardMode])) {
         addFolderCandidate(k);
@@ -10008,29 +10454,52 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
     }
     await this.saveSettings();
   }
-  // [ID 6.6.8] 여러줄 모드(flow) 폴더별 표시 길이(소·중·대 또는 드래그 지정 행 수) 영속 관리
+  // [ID 6.6.8 / 6.6.29] Flow 모드 폴더별 상대 높이(1/3·1/2·1열·∞·수동 colRatio) 및 높이 강제 고정(locked) 영속 관리
   getFlowWindowSizeSpec(key) {
     return this.settings.flowWindowSizes[key] ?? "md";
   }
-  async setFlowWindowSizeSpec(key, spec) {
-    if (spec === "md") {
+  getFlowWindowConfig(key) {
+    return normalizeFlowWindowSizeSpec(this.settings.flowWindowSizes[key]);
+  }
+  packFlowWindowConfig(cfg) {
+    const norm = normalizeFlowWindowSizeSpec(cfg);
+    if (norm.preset === "md" && !norm.locked) return void 0;
+    if (!norm.locked && (norm.preset === "sm" || norm.preset === "lg" || norm.preset === "inf")) {
+      return norm.preset;
+    }
+    return {
+      preset: norm.preset,
+      ...norm.colRatio !== void 0 ? { colRatio: norm.colRatio } : {},
+      ...norm.rows !== void 0 ? { rows: norm.rows } : {},
+      ...norm.locked ? { locked: true } : {}
+    };
+  }
+  async setFlowWindowConfig(key, cfg) {
+    const packed = this.packFlowWindowConfig(cfg);
+    if (packed === void 0) {
       delete this.settings.flowWindowSizes[key];
     } else {
-      this.settings.flowWindowSizes[key] = spec;
+      this.settings.flowWindowSizes[key] = packed;
     }
     await this.saveSettings();
   }
-  // [ID 6.6.22] Flow 카드 크기 일괄 변경 및 Cmd+Z 원복용 배치 저장 (단일 saveSettings 호출)
+  async setFlowWindowSizeSpec(key, spec) {
+    await this.setFlowWindowConfig(key, normalizeFlowWindowSizeSpec(spec));
+  }
+  // [ID 6.6.22 / 6.6.29] Flow 카드 크기 일괄 변경 및 Cmd+Z 원복용 배치 저장 (객체 스펙·잠금 포함 단일 saveSettings 호출)
   async setFlowWindowSizeSpecsBatch(entries) {
     let changed = false;
     for (const { key, spec } of entries) {
-      if (spec === void 0 || spec === "md") {
+      const prevNorm = normalizeFlowWindowSizeSpec(this.settings.flowWindowSizes[key]);
+      const nextNorm = normalizeFlowWindowSizeSpec(spec);
+      const packed = spec === void 0 ? void 0 : this.packFlowWindowConfig(nextNorm);
+      if (packed === void 0) {
         if (key in this.settings.flowWindowSizes) {
           delete this.settings.flowWindowSizes[key];
           changed = true;
         }
-      } else if (this.settings.flowWindowSizes[key] !== spec) {
-        this.settings.flowWindowSizes[key] = spec;
+      } else if (!areFlowWindowSizeConfigsEqual(prevNorm, nextNorm) || !(key in this.settings.flowWindowSizes)) {
+        this.settings.flowWindowSizes[key] = packed;
         changed = true;
       }
     }
@@ -10038,10 +10507,27 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
       await this.saveSettings();
     }
   }
+  // [ID 6.6.29] 1/3·1/2·1열·수동 colRatio 모두 창 높이에 비례하므로 Flow 모드에서 창 높이 변화 시 항상 재계산 대상
   hasAnyDynamicFlowWindow() {
-    return Object.values(this.settings.flowWindowSizes).some(
-      (v) => v === "lg" || v === "inf" || typeof v === "number"
-    );
+    return true;
+  }
+  // [ID 6.6.30] 폴더별 개별 파일 정렬 오버라이드(최신순↔이름순) 영속 관리
+  getFolderSortMode(key) {
+    const v = this.settings.folderSortModes[key];
+    return v === "name" || v === "mtime" ? v : null;
+  }
+  resolveFolderSortMode(key) {
+    return this.getFolderSortMode(key) ?? this.settings.sortBy;
+  }
+  async setFolderSortMode(key, mode) {
+    if (mode === null) {
+      if (!(key in this.settings.folderSortModes)) return;
+      delete this.settings.folderSortModes[key];
+    } else {
+      if (this.settings.folderSortModes[key] === mode) return;
+      this.settings.folderSortModes[key] = mode;
+    }
+    await this.saveSettings();
   }
   // [ID 6.6.10] Vertical/Horizontal 모드별 독립 12분할 카드 높이(3=1/4 .. 12=전체) 영속 관리
   getCardRowUnits(mode, key) {
@@ -10081,6 +10567,7 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
     this.collapsedFlowSet.clear();
     this.settings.cardRowUnitsByMode = { vertical: {}, horizontal: {} };
     this.settings.flowWindowSizes = {};
+    this.settings.folderSortModes = {};
     await this.saveSettings();
   }
   async resetAllFolderOrders() {

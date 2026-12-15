@@ -27,11 +27,15 @@ import {
   HIGHLIGHT_COLORS,
   RECENT_CARD_ORDER_KEY,
   ROOT_CARD_ORDER_KEY,
+  areFlowWindowSizeConfigsEqual,
+  normalizeFlowWindowSizeSpec,
+  type FlowWindowSizeConfig,
   type FlowWindowSizeSpec,
   type FolderBoardSettings,
   type HighlightColor,
   type LanguageMode,
-  type LayoutColumns
+  type LayoutColumns,
+  type SortMode
 } from "./types";
 
 // [ID 6.6.26] 경로 영속성 디바운스 및 14일 유예 Mark-and-Sweep GC 상수
@@ -1052,6 +1056,17 @@ export default class FolderBoardPlugin extends Plugin {
     if (!this.settings.flowWindowSizes || typeof this.settings.flowWindowSizes !== "object") {
       this.settings.flowWindowSizes = {};
     }
+    if (!this.settings.folderSortModes || typeof this.settings.folderSortModes !== "object") {
+      this.settings.folderSortModes = {};
+    } else {
+      const cleanSortModes: Record<string, SortMode> = {};
+      for (const [k, v] of Object.entries(this.settings.folderSortModes)) {
+        if (v === "name" || v === "mtime") {
+          cleanSortModes[k] = v;
+        }
+      }
+      this.settings.folderSortModes = cleanSortModes;
+    }
     // 구버전 expandedFlowWindows 설정을 소/중/대 규격("lg")으로 자동 마이그레이션
     if (Array.isArray(this.settings.expandedFlowWindows) && this.settings.expandedFlowWindows.length > 0) {
       for (const k of this.settings.expandedFlowWindows) {
@@ -1422,6 +1437,26 @@ export default class FolderBoardPlugin extends Plugin {
         changed = true;
       }
 
+      let folderSortChanged = false;
+      const nextFolderSortModes: Record<string, SortMode> = {};
+      for (const [k, v] of Object.entries(this.settings.folderSortModes)) {
+        if (VIRTUAL_CARD_KEYS.has(k)) {
+          nextFolderSortModes[k] = v;
+          continue;
+        }
+        const remapped = this.remapPathPrefix(k, cleanOld, cleanNew);
+        if (remapped !== null) {
+          nextFolderSortModes[remapped] = v;
+          folderSortChanged = true;
+        } else {
+          nextFolderSortModes[k] = v;
+        }
+      }
+      if (folderSortChanged) {
+        this.settings.folderSortModes = nextFolderSortModes;
+        changed = true;
+      }
+
       for (const cardMode of ["vertical", "horizontal"] as const) {
         const prevBucket = this.settings.cardRowUnitsByMode[cardMode];
         let bucketChanged = false;
@@ -1585,6 +1620,13 @@ export default class FolderBoardPlugin extends Plugin {
       }
     }
 
+    for (const k of Object.keys(this.settings.folderSortModes)) {
+      if (!VIRTUAL_CARD_KEYS.has(k) && shouldRemove(k)) {
+        delete this.settings.folderSortModes[k];
+        changed = true;
+      }
+    }
+
     for (const cardMode of ["vertical", "horizontal"] as const) {
       const bucket = this.settings.cardRowUnitsByMode[cardMode];
       for (const k of Object.keys(bucket)) {
@@ -1671,6 +1713,7 @@ export default class FolderBoardPlugin extends Plugin {
     for (const k of this.expandedSet) addFolderCandidate(k);
     for (const k of this.collapsedFlowSet) addFolderCandidate(k);
     for (const k of Object.keys(this.settings.flowWindowSizes)) addFolderCandidate(k);
+    for (const k of Object.keys(this.settings.folderSortModes)) addFolderCandidate(k);
     for (const cardMode of ["vertical", "horizontal"] as const) {
       for (const k of Object.keys(this.settings.cardRowUnitsByMode[cardMode])) {
         addFolderCandidate(k);
@@ -1867,33 +1910,59 @@ export default class FolderBoardPlugin extends Plugin {
     await this.saveSettings();
   }
 
-  // [ID 6.6.8] 여러줄 모드(flow) 폴더별 표시 길이(소·중·대 또는 드래그 지정 행 수) 영속 관리
+  // [ID 6.6.8 / 6.6.29] Flow 모드 폴더별 상대 높이(1/3·1/2·1열·∞·수동 colRatio) 및 높이 강제 고정(locked) 영속 관리
   getFlowWindowSizeSpec(key: string): FlowWindowSizeSpec {
     return this.settings.flowWindowSizes[key] ?? "md";
   }
 
-  async setFlowWindowSizeSpec(key: string, spec: FlowWindowSizeSpec): Promise<void> {
-    if (spec === "md") {
+  getFlowWindowConfig(key: string): FlowWindowSizeConfig {
+    return normalizeFlowWindowSizeSpec(this.settings.flowWindowSizes[key]);
+  }
+
+  private packFlowWindowConfig(cfg: FlowWindowSizeConfig): FlowWindowSizeSpec | undefined {
+    const norm = normalizeFlowWindowSizeSpec(cfg);
+    if (norm.preset === "md" && !norm.locked) return undefined;
+    if (!norm.locked && (norm.preset === "sm" || norm.preset === "lg" || norm.preset === "inf")) {
+      return norm.preset;
+    }
+    return {
+      preset: norm.preset,
+      ...(norm.colRatio !== undefined ? { colRatio: norm.colRatio } : {}),
+      ...(norm.rows !== undefined ? { rows: norm.rows } : {}),
+      ...(norm.locked ? { locked: true } : {})
+    };
+  }
+
+  async setFlowWindowConfig(key: string, cfg: FlowWindowSizeConfig): Promise<void> {
+    const packed = this.packFlowWindowConfig(cfg);
+    if (packed === undefined) {
       delete this.settings.flowWindowSizes[key];
     } else {
-      this.settings.flowWindowSizes[key] = spec;
+      this.settings.flowWindowSizes[key] = packed;
     }
     await this.saveSettings();
   }
 
-  // [ID 6.6.22] Flow 카드 크기 일괄 변경 및 Cmd+Z 원복용 배치 저장 (단일 saveSettings 호출)
+  async setFlowWindowSizeSpec(key: string, spec: FlowWindowSizeSpec): Promise<void> {
+    await this.setFlowWindowConfig(key, normalizeFlowWindowSizeSpec(spec));
+  }
+
+  // [ID 6.6.22 / 6.6.29] Flow 카드 크기 일괄 변경 및 Cmd+Z 원복용 배치 저장 (객체 스펙·잠금 포함 단일 saveSettings 호출)
   async setFlowWindowSizeSpecsBatch(
     entries: Array<{ key: string; spec: FlowWindowSizeSpec | undefined }>
   ): Promise<void> {
     let changed = false;
     for (const { key, spec } of entries) {
-      if (spec === undefined || spec === "md") {
+      const prevNorm = normalizeFlowWindowSizeSpec(this.settings.flowWindowSizes[key]);
+      const nextNorm = normalizeFlowWindowSizeSpec(spec);
+      const packed = spec === undefined ? undefined : this.packFlowWindowConfig(nextNorm);
+      if (packed === undefined) {
         if (key in this.settings.flowWindowSizes) {
           delete this.settings.flowWindowSizes[key];
           changed = true;
         }
-      } else if (this.settings.flowWindowSizes[key] !== spec) {
-        this.settings.flowWindowSizes[key] = spec;
+      } else if (!areFlowWindowSizeConfigsEqual(prevNorm, nextNorm) || !(key in this.settings.flowWindowSizes)) {
+        this.settings.flowWindowSizes[key] = packed;
         changed = true;
       }
     }
@@ -1902,10 +1971,30 @@ export default class FolderBoardPlugin extends Plugin {
     }
   }
 
+  // [ID 6.6.29] 1/3·1/2·1열·수동 colRatio 모두 창 높이에 비례하므로 Flow 모드에서 창 높이 변화 시 항상 재계산 대상
   hasAnyDynamicFlowWindow(): boolean {
-    return Object.values(this.settings.flowWindowSizes).some(
-      (v) => v === "lg" || v === "inf" || typeof v === "number"
-    );
+    return true;
+  }
+
+  // [ID 6.6.30] 폴더별 개별 파일 정렬 오버라이드(최신순↔이름순) 영속 관리
+  getFolderSortMode(key: string): SortMode | null {
+    const v = this.settings.folderSortModes[key];
+    return v === "name" || v === "mtime" ? v : null;
+  }
+
+  resolveFolderSortMode(key: string): SortMode {
+    return this.getFolderSortMode(key) ?? this.settings.sortBy;
+  }
+
+  async setFolderSortMode(key: string, mode: SortMode | null): Promise<void> {
+    if (mode === null) {
+      if (!(key in this.settings.folderSortModes)) return;
+      delete this.settings.folderSortModes[key];
+    } else {
+      if (this.settings.folderSortModes[key] === mode) return;
+      this.settings.folderSortModes[key] = mode;
+    }
+    await this.saveSettings();
   }
 
   // [ID 6.6.10] Vertical/Horizontal 모드별 독립 12분할 카드 높이(3=1/4 .. 12=전체) 영속 관리
@@ -1952,6 +2041,7 @@ export default class FolderBoardPlugin extends Plugin {
     this.collapsedFlowSet.clear();
     this.settings.cardRowUnitsByMode = { vertical: {}, horizontal: {} };
     this.settings.flowWindowSizes = {};
+    this.settings.folderSortModes = {};
     await this.saveSettings();
   }
 

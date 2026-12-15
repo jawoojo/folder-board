@@ -199,23 +199,48 @@ export const i18n = {
   rootMoveGripAria: () =>
     tr("드래그하거나 Shift+←/→로 직속 카드 위치 이동", "Drag or press Shift+←/→ to reorder Direct card"),
   flowFooterAria: () =>
-    tr("드래그로 길이 조절 또는 소/중/대/∞ 선택", "Drag to resize or pick S / M / L / ∞"),
+    tr("1/3 · 1/2 · 1열 · ∞ 선택 · 높이 고정 · 개별 정렬 · 드래그 조절", "Pick 1/3 · 1/2 · 1 col · ∞ · lock · sort · drag resize"),
   flowFooterPresetOnlyAria: () =>
-    tr("최대 표시 길이 미리 지정 (소/중/대/∞)", "Pre-set max display length (S / M / L / ∞)"),
-  flowDragHandleAria: () => tr("위아래 드래그로 길이 조절", "Drag up/down to resize"),
-  flowPresetSm: () => tr("소", "S"),
-  flowPresetMd: () => tr("중", "M"),
-  flowPresetLg: () => tr("대", "L"),
+    tr("1/3 · 1/2 · 1열 · ∞ 선택 · 높이 고정 · 개별 정렬 · 드래그 조절", "Pick 1/3 · 1/2 · 1 col · ∞ · lock · sort · drag resize"),
+  flowDragHandleAria: () =>
+    tr("상하·우측 드래그로 카드 상대 높이(열 비율) 조절 (자동 잠금)", "Drag up/down or right to resize relative height (auto-locks)"),
+  flowDragHandleRatioAria: (ratioLabel: string, rows: number) =>
+    tr(
+      `수동 상대 높이: ${ratioLabel} (현재 ${rows}줄) · 상하·우측 드래그로 조절`,
+      `Custom height: ${ratioLabel} (${rows} rows) · drag to resize`
+    ),
+  flowDragHandleRowsAria: (rows: number) =>
+    tr(`수동 높이: ${rows}줄 · 상하·우측 드래그로 상대 비율 조절`, `Custom height: ${rows} rows · drag to resize`),
+  flowPresetSm: () => "1/3",
+  flowPresetMd: () => "1/2",
+  flowPresetLg: () => tr("1열", "1c"),
   flowPresetInf: () => "∞",
-  flowPresetSmAria: (n: number) => tr(`소 (${n}개)`, `Small (${n} items)`),
-  flowPresetMdAria: (n: number) => tr(`중 (기본 ${n}개)`, `Medium (default ${n} items)`),
-  flowPresetLgAria: () => tr("대 (1열 꽉차게)", "Large (fit 1 column)"),
-  flowPresetInfAria: (max: number) =>
-    tr(`무한 (파일 추가 시 최대 ${max}개까지 자동 확장)`, `Infinite (auto-grow up to ${max} items)`),
-  flowDragRowsMaxLimit: (rows: number) => tr(`${rows}개 · 최대`, `${rows} items · max`),
+  flowPresetSmAria: (_n?: number) => tr("1/3열 (1열에 카드 3개 맞춤)", "1/3 col (fit 3 cards per column)"),
+  flowPresetMdAria: (_n?: number) => tr("1/2열 (기본 · 1열에 카드 2개 맞춤)", "1/2 col (default · fit 2 cards per column)"),
+  flowPresetLgAria: () => tr("1열 꽉참 (창 높이에 자동 맞춤)", "1 full column (auto-fit viewport height)"),
+  flowPresetInfAria: (_max?: number) => tr("∞ (전체 자동 확장)", "∞ (auto-grow all)"),
+  flowColRatioUnit: (val: string) => tr(`${val}열`, `${val}c`),
+  flowLockAriaOn: () =>
+    tr("카드 높이 고정 켜짐 (L 키 토글 · 파일이 적어도 지정 높이 유지)", "Height lock ON (L to toggle · keeps height even with fewer items)"),
+  flowLockAriaOff: () =>
+    tr("카드 높이 고정 꺼짐 (L 키 토글 · 클릭해 지정 높이로 고정)", "Height lock OFF (L to toggle · click to lock card height)"),
+  flowLockBadgeAria: () => tr("높이 강제 고정 활성 (L 키로 토글)", "Height lock active (press L to toggle)"),
+  flowCardSortOverrideAria: (sortLabel: string) =>
+    tr(
+      `이 폴더 개별 정렬: ${sortLabel} (클릭 전환 · 우클릭/Shift+클릭 기본값 복귀)`,
+      `Folder sort override: ${sortLabel} (click to switch · right-click/Shift+click to reset)`
+    ),
+  flowCardSortDefaultAria: (sortLabel: string) =>
+    tr(
+      `정렬: ${sortLabel} (전역 기본값 · 클릭해 이 폴더만 개별 지정)`,
+      `Sort: ${sortLabel} (global default · click to override for this folder)`
+    ),
+  sortLabelName: () => tr("이름순", "Name"),
+  sortLabelMtime: () => tr("최근 수정순", "Modified time"),
+  flowDragRowsMaxLimit: (rows: number) => tr(`${rows}줄 · 최대`, `${rows} rows · max`),
   flowDragRowsCols: (rows: number, cols: number) =>
-    tr(`${rows}개 (${cols}열)`, `${rows} items (${cols} cols)`),
-  flowDragRows: (rows: number) => tr(`${rows}개`, `${rows} items`),
+    tr(`${rows}줄 (${cols}열)`, `${rows} rows (${cols} cols)`),
+  flowDragRows: (rows: number) => tr(`${rows}줄`, `${rows} rows`),
 
   // Selection, Carry, Clipboard, Drag ghost
   selectedCount: (n: number) => tr(`${n}개 선택됨`, `${n} selected`),

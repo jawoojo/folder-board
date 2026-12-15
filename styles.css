@@ -346,13 +346,12 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
   grid-row: span var(--fb-card-row-span, 6);
 }
 
-/* [ID 6.7.9] 여러줄 모드(연속 다단 트리 탐색기 + 고정 구분선 제거 + 드래그 가변 열 폭) */
-/* -> width와 column-width를 동일 CSS 변수(--fb-flow-col-width)로 묶어 다단 드래그 시 픽셀 단위로 매끄럽게 너비가 조절됨 */
+/* [ID 6.7.9 / 6.7.37] Flow 모드(연속 다단 트리 + 양자화 열 높이 --fb-flow-h + 드래그 가변/분할 열 폭) */
 .fb-grid.fb-layout-flow {
   display: block;
   align-self: flex-start;
   width: var(--fb-flow-col-width, 270px);
-  height: 100%;
+  height: var(--fb-flow-h, 100%);
   min-height: 0;
   column-width: var(--fb-flow-col-width, 270px);
   column-gap: 12px;
@@ -360,8 +359,12 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
 }
 .fb-grid.fb-layout-flow.is-empty {
   width: 100%;
+  height: 100%;
   column-width: auto;
   display: flex;
+}
+.fb-shell .fb-grid.is-reflow-reset {
+  display: none;
 }
 
 /* [ID 6.7.11] 여러줄 모드 호버 전용 다단 너비 조절 바 (평소 투명 · 호버/드래그 시 노출) */
@@ -568,6 +571,15 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
 .fb-layout-flow .fb-card.is-section-collapsed {
   padding-bottom: 3px;
 }
+.fb-layout-flow .fb-card.is-section-collapsed .fb-card-header {
+  break-after: auto;
+  -webkit-column-break-after: auto;
+}
+/* [ID 6.7.38] 앞 열 바닥에 빈 뚜껑이나 헤더만 덩그러니 남는 카드 -> 다음 열 꼭대기로 깔끔하게 넘김 */
+.fb-layout-flow .fb-card.is-flow-col-break {
+  break-before: column;
+  -webkit-column-break-before: column;
+}
 
 /* [ID 6.7.33] 옵시디언 코어 .collapse-icon.is-collapsed svg(-90deg)와의 이중 회전(-180deg = ^) 방지
    -> 부모 span 회전은 제거하고 svg에만 단일 rotate(-90deg = >)를 적용해 네이티브 탐색기와 꺽쇠 방향을 일치시킴. */
@@ -618,6 +630,9 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
   padding: 0;
   max-height: none;
   overflow: visible;
+}
+.fb-layout-flow .fb-card.is-root-card.is-root-moved .fb-card-body.nav-files-container {
+  padding: 2px 2px 1px 4px;
 }
 
 /* [ID 6.7.32] 네이티브 탐색기 스타일 폴더 접기·펼치기 높이 슬라이드 래퍼 및 Flow 본문 슬라이드 클리핑 */
@@ -687,35 +702,75 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
   text-align: left;
 }
 
-/* [ID 6.7.10] Flow 하단 0px 무간섭 호버 존(다음 열 밀림 방지) + 열을 넘나드는 초슬림 세로 스크롤 인디케이터 */
+/* [ID 6.7.10 / 6.7.37] Flow 전용 하단 21px 푸터(파일명 무가림) + 숨은 항목 점 3개(···) + 자물쇠·정렬·상대 비율 드래그 */
+.fb-spacer-row {
+  height: var(--fb-flow-row-h, 27px);
+  pointer-events: none;
+  break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+}
+
+.fb-card-lock-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  color: var(--text-faint);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 100ms ease;
+}
+.fb-card-lock-badge:hover {
+  color: var(--text-normal);
+}
+.fb-card-lock-badge svg {
+  width: 11px;
+  height: 11px;
+}
+
 .fb-flow-scroll-footer {
   position: relative;
-  height: 0;
-  padding: 0;
-  overflow: visible;
-  cursor: ns-resize;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  height: 21px;
+  margin-top: calc(2px + var(--fb-footer-extra-gap, 0px));
+  padding: 0 2px;
+  break-inside: avoid;
+  -webkit-column-break-inside: avoid;
   break-before: avoid;
   -webkit-column-break-before: avoid;
 }
-.fb-flow-scroll-footer::before {
-  content: "";
+
+.fb-more-dots {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: -5px;
-  height: 16px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 140ms ease;
 }
-/* [ID 6.7.26] 0~4개 소형·빈 Flow 카드는 드래그 불가하므로 커서를 기본으로 두고 하단 경계 호버 존을 얇게 제한해 클릭 간섭 방지 */
-.fb-flow-scroll-footer.is-preset-only {
-  cursor: default;
+.fb-more-dots > span {
+  width: 3px;
+  height: 3px;
+  border-radius: 99px;
+  background-color: var(--text-faint);
 }
-.fb-flow-scroll-footer.is-preset-only::before {
-  top: -2px;
-  height: 12px;
+.fb-card[data-has-more="true"] .fb-more-dots {
+  opacity: 0.85;
 }
-.fb-flow-scroll-footer.is-preset-only .fb-flow-size-bar {
-  padding: 1px 2px;
+.fb-flow-scroll-footer:hover .fb-more-dots,
+.fb-flow-scroll-footer:focus-within .fb-more-dots,
+.fb-card.is-height-dragging .fb-more-dots {
+  opacity: 0;
 }
+
 .fb-flow-vscroll-indicator {
   position: absolute;
   top: 0;
@@ -740,107 +795,80 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
   background-color: color-mix(in srgb, var(--text-normal) 56%, transparent);
 }
 
-.fb-flow-size-bar {
-  position: absolute;
-  left: 50%;
-  bottom: -2px;
-  transform: translateX(-50%) scale(0.95);
-  transform-origin: bottom center;
+.fb-flow-preset-group,
+.fb-flow-footer-right {
   display: inline-flex;
   align-items: center;
   gap: 1px;
-  padding: 1px 2px 1px 4px;
-  border-radius: 99px;
-  border: 1px solid var(--background-modifier-border-hover);
-  background-color: var(--background-primary);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  min-width: 0;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 130ms ease, transform 130ms ease;
-  z-index: 6;
+  transition: opacity 120ms ease;
 }
-.fb-flow-drag-handle {
+.fb-flow-scroll-footer:hover .fb-flow-preset-group,
+.fb-flow-scroll-footer:hover .fb-flow-footer-right,
+.fb-flow-scroll-footer:focus-within .fb-flow-preset-group,
+.fb-flow-scroll-footer:focus-within .fb-flow-footer-right,
+.fb-card.is-height-dragging .fb-flow-scroll-footer .fb-flow-preset-group,
+.fb-card.is-height-dragging .fb-flow-scroll-footer .fb-flow-footer-right {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.fb-shell .fb-flow-scroll-footer button.fb-flow-size-btn,
+.fb-shell .fb-flow-scroll-footer button.fb-flow-height-drag {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 15px;
-  height: 16px;
-  color: var(--text-faint);
-  cursor: ns-resize;
-  flex-shrink: 0;
-  transition: color 100ms ease;
-}
-.fb-flow-drag-handle:hover {
-  color: var(--text-normal);
-}
-.fb-flow-drag-handle svg {
-  width: 11px;
-  height: 11px;
-}
-.fb-flow-size-sep {
-  width: 1px;
-  height: 10px;
-  margin: 0 2px;
-  background-color: var(--divider-color, var(--background-modifier-border));
-  flex-shrink: 0;
-}
-.fb-shell .fb-flow-size-bar button.fb-flow-size-btn {
-  height: 16px;
-  min-width: 22px;
-  padding: 0 6px;
+  gap: 2px;
+  height: 18px;
+  min-width: 0;
+  padding: 0 4px;
   border: none;
-  border-radius: 99px;
+  border-radius: 4px;
   background: transparent;
   box-shadow: none;
-  color: var(--text-muted);
+  color: var(--text-faint);
   font-size: 10.5px;
   font-weight: 500;
   line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: background-color 100ms ease, color 100ms ease;
 }
-.fb-shell .fb-flow-size-bar button.fb-flow-size-btn:hover {
+.fb-shell .fb-flow-scroll-footer button.fb-flow-size-btn:hover,
+.fb-shell .fb-flow-scroll-footer button.fb-flow-height-drag:hover {
   background-color: var(--background-modifier-hover);
   color: var(--text-normal);
 }
-.fb-shell .fb-flow-size-bar button.fb-flow-size-btn.is-active {
-  background-color: color-mix(in srgb, var(--text-normal) 14%, transparent);
+.fb-shell .fb-flow-scroll-footer button.fb-flow-size-btn.is-active {
+  background-color: color-mix(in srgb, var(--text-normal) 13%, transparent);
   color: var(--text-normal);
   font-weight: 600;
 }
-
-.fb-flow-scroll-footer:hover:not(.is-resizing) .fb-flow-size-bar,
-.fb-flow-size-bar:focus-within {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateX(-50%) scale(1);
+.fb-shell .fb-flow-scroll-footer button.fb-flow-lock-btn svg,
+.fb-shell .fb-flow-scroll-footer button.fb-flow-sort-btn svg,
+.fb-flow-drag-icon svg {
+  width: 11px;
+  height: 11px;
+  display: block;
 }
-
-.fb-flow-drag-badge {
-  position: absolute;
-  left: 50%;
-  bottom: -2px;
-  transform: translateX(-50%);
-  display: none;
-  padding: 2px 8px;
-  border-radius: 99px;
+.fb-flow-drag-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.fb-shell .fb-flow-scroll-footer button.fb-flow-height-drag {
+  cursor: ns-resize;
+}
+.fb-card.is-height-dragging .fb-flow-scroll-footer button.fb-flow-height-drag {
   background-color: var(--interactive-accent);
   color: var(--text-on-accent, #fff);
-  font-size: 10.5px;
   font-weight: 600;
-  line-height: 1.2;
-  white-space: nowrap;
-  pointer-events: none;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
-  z-index: 6;
 }
-.fb-flow-scroll-footer.is-resizing .fb-flow-drag-badge {
-  display: inline-block;
-}
-.fb-shell .fb-flow-scroll-footer.is-resizing .fb-flow-size-bar,
-.fb-shell .fb-flow-scroll-footer.is-resizing:hover .fb-flow-size-bar {
-  opacity: 0;
-  pointer-events: none;
+.fb-flow-drag-label {
+  font-variant-numeric: tabular-nums;
 }
 
 /* ==========================================================================

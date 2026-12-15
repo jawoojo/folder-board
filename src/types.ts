@@ -6,7 +6,63 @@ export type OpenBehavior = "same-tab" | "new-tab";
 export type LayoutColumns = "flow" | "vertical" | "horizontal";
 export type VerticalEdgeBehavior = "adaptive" | "loop";
 export type LanguageMode = "auto" | "en" | "ko";
-export type FlowWindowSizeSpec = "sm" | "md" | "lg" | "inf" | number;
+export type FlowCardPreset = "sm" | "md" | "lg" | "inf" | "custom";
+// [ID 6.1.19] Flow 카드 상대 비율(1/3·1/2·1열·∞·수동 colRatio) 및 높이 강제 고정(locked) 설정 객체
+// -> 기존 문자열("sm"|"md"|"lg"|"inf")·숫자(행 수) 저장 포맷과 100% 하위 호환되도록 유니온 타입을 유지함.
+export interface FlowWindowSizeConfig {
+  preset: FlowCardPreset;
+  colRatio?: number;
+  rows?: number;
+  locked?: boolean;
+}
+export type FlowWindowSizeSpec = "sm" | "md" | "lg" | "inf" | number | FlowWindowSizeConfig;
+
+export function normalizeFlowWindowSizeSpec(raw: FlowWindowSizeSpec | undefined): FlowWindowSizeConfig {
+  if (raw === undefined || raw === null) {
+    return { preset: "md", locked: false };
+  }
+  if (raw === "sm" || raw === "md" || raw === "lg" || raw === "inf") {
+    return { preset: raw, locked: false };
+  }
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    return { preset: "custom", rows: Math.max(2, Math.min(200, Math.round(raw))), locked: false };
+  }
+  if (typeof raw === "object") {
+    const preset: FlowCardPreset =
+      raw.preset === "sm" ||
+      raw.preset === "md" ||
+      raw.preset === "lg" ||
+      raw.preset === "inf" ||
+      raw.preset === "custom"
+        ? raw.preset
+        : "md";
+    const locked = preset === "inf" ? false : Boolean(raw.locked);
+    const colRatio =
+      typeof raw.colRatio === "number" && Number.isFinite(raw.colRatio) && raw.colRatio > 0
+        ? Math.max(0.15, Math.min(8.0, Math.round(raw.colRatio * 1000) / 1000))
+        : undefined;
+    const rows =
+      typeof raw.rows === "number" && Number.isFinite(raw.rows)
+        ? Math.max(2, Math.min(200, Math.round(raw.rows)))
+        : undefined;
+    return {
+      preset,
+      ...(colRatio !== undefined ? { colRatio } : {}),
+      ...(rows !== undefined ? { rows } : {}),
+      locked
+    };
+  }
+  return { preset: "md", locked: false };
+}
+
+export function areFlowWindowSizeConfigsEqual(a: FlowWindowSizeConfig, b: FlowWindowSizeConfig): boolean {
+  return (
+    a.preset === b.preset &&
+    Boolean(a.locked) === Boolean(b.locked) &&
+    (a.colRatio ?? undefined) === (b.colRatio ?? undefined) &&
+    (a.rows ?? undefined) === (b.rows ?? undefined)
+  );
+}
 export type StartupPageMode = "none" | "folder-board" | "note" | "command";
 // [ID 6.1.16] 가상 카드(직속 파일·최근 수정 파일) 정렬·크기·접힘 공용 키 -> 고아 경로 정리(GC) 대상에서 항상 보호함.
 export const ROOT_CARD_ORDER_KEY = "__root__";
@@ -36,8 +92,10 @@ export interface FolderBoardSettings {
   folderOrder?: Record<string, string[]>;
   // [ID 6.1.4] Flow 모드에서 접어둔 폴더 섹션 경로 목록
   collapsedFlowSections: string[];
-  // [ID 6.1.5] Flow 모드 폴더별 표시 길이(소·중·대 또는 드래그 행 수) · 다단 폭 · 우측 분할 편집창 비율 영속화
+  // [ID 6.1.5] Flow 모드 폴더별 상대 높이(1/3·1/2·1열·∞·수동 비율+잠금) · 다단 폭 · 우측 분할 편집창 비율 영속화
   flowWindowSizes: Record<string, FlowWindowSizeSpec>;
+  // [ID 6.1.20] 폴더별 개별 파일 정렬 오버라이드 (미지정 시 전역 sortBy 따름)
+  folderSortModes: Record<string, SortMode>;
   expandedFlowWindows?: string[];
   flowColumnWidth: number;
   // [ID 6.1.18] Flow 열 분할 스냅 모드 토글(기본 켜짐) 및 희망 분할 수(기본 4분할 · 초광폭 6분할 초과 허용)
@@ -90,6 +148,7 @@ export const DEFAULT_SETTINGS: FolderBoardSettings = {
   folderOrderByMode: { flow: {}, vertical: {}, horizontal: {} },
   collapsedFlowSections: [],
   flowWindowSizes: {},
+  folderSortModes: {},
   flowColumnWidth: 270,
   flowSplitMode: true,
   flowCols: 4,
