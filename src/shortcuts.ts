@@ -93,18 +93,18 @@ export function getShortcutGroups(): ShortcutGroup[] {
         { keys: [tr("헤더 드래그", "Drag Header")], desc: tr("카드 순서 마우스 드래그 변경", "Drag header to reorder cards") },
         {
           keys: [tr("열 사이 드래그", "Drag Col Gap")],
-          desc: tr("Flow: 다단 너비 조절 · Vertical/Horizontal: 1~6열 분할", "Flow: column width · Vertical/Horizontal: 1–6 cols")
+          desc: tr("열 분할 수(N분할 · 6분할 초과 지원) 또는 자유 너비 조절", "Adjust column split count (supports 6+ cols) or free width")
         },
         {
-          keys: [tr("카드 하단 드래그", "Drag Card Bottom")],
-          desc: tr("Vertical/Horizontal: 카드 높이 분할(더블클릭 1/2↔전체)", "Vertical/Horizontal: card height (dbl-click full/half)")
+          keys: [tr("마우스 휠", "Mouse Wheel")],
+          desc: tr("포커스 카드: 내부 세로 스크롤 / 그 외 보드 전체: 가로 스크롤", "Focused card: vertical scroll / elsewhere: horizontal board scroll")
         },
         {
           keys: ["L"],
-          desc: tr("Flow 카드 높이 강제 고정(자물쇠) 토글", "Toggle Flow card height lock")
+          desc: tr("카드 높이 강제 고정(자물쇠) 토글", "Toggle card height lock")
         },
         {
-          keys: [tr("Flow 하단 호버", "Hover Flow Bottom")],
+          keys: [tr("카드 하단 호버", "Hover Card Bottom")],
           desc: tr("1/3 · 1/2 · 1열 · ∞ · 높이 고정 · 폴더별 정렬 · 상대 비율 드래그", "1/3 · 1/2 · 1c · ∞ · height lock · folder sort · ratio drag")
         }
       ]

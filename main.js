@@ -846,18 +846,18 @@ function getShortcutGroups() {
         { keys: [tr("\uD5E4\uB354 \uB4DC\uB798\uADF8", "Drag Header")], desc: tr("\uCE74\uB4DC \uC21C\uC11C \uB9C8\uC6B0\uC2A4 \uB4DC\uB798\uADF8 \uBCC0\uACBD", "Drag header to reorder cards") },
         {
           keys: [tr("\uC5F4 \uC0AC\uC774 \uB4DC\uB798\uADF8", "Drag Col Gap")],
-          desc: tr("Flow: \uB2E4\uB2E8 \uB108\uBE44 \uC870\uC808 \xB7 Vertical/Horizontal: 1~6\uC5F4 \uBD84\uD560", "Flow: column width \xB7 Vertical/Horizontal: 1\u20136 cols")
+          desc: tr("\uC5F4 \uBD84\uD560 \uC218(N\uBD84\uD560 \xB7 6\uBD84\uD560 \uCD08\uACFC \uC9C0\uC6D0) \uB610\uB294 \uC790\uC720 \uB108\uBE44 \uC870\uC808", "Adjust column split count (supports 6+ cols) or free width")
         },
         {
-          keys: [tr("\uCE74\uB4DC \uD558\uB2E8 \uB4DC\uB798\uADF8", "Drag Card Bottom")],
-          desc: tr("Vertical/Horizontal: \uCE74\uB4DC \uB192\uC774 \uBD84\uD560(\uB354\uBE14\uD074\uB9AD 1/2\u2194\uC804\uCCB4)", "Vertical/Horizontal: card height (dbl-click full/half)")
+          keys: [tr("\uB9C8\uC6B0\uC2A4 \uD720", "Mouse Wheel")],
+          desc: tr("\uD3EC\uCEE4\uC2A4 \uCE74\uB4DC: \uB0B4\uBD80 \uC138\uB85C \uC2A4\uD06C\uB864 / \uADF8 \uC678 \uBCF4\uB4DC \uC804\uCCB4: \uAC00\uB85C \uC2A4\uD06C\uB864", "Focused card: vertical scroll / elsewhere: horizontal board scroll")
         },
         {
           keys: ["L"],
-          desc: tr("Flow \uCE74\uB4DC \uB192\uC774 \uAC15\uC81C \uACE0\uC815(\uC790\uBB3C\uC1E0) \uD1A0\uAE00", "Toggle Flow card height lock")
+          desc: tr("\uCE74\uB4DC \uB192\uC774 \uAC15\uC81C \uACE0\uC815(\uC790\uBB3C\uC1E0) \uD1A0\uAE00", "Toggle card height lock")
         },
         {
-          keys: [tr("Flow \uD558\uB2E8 \uD638\uBC84", "Hover Flow Bottom")],
+          keys: [tr("\uCE74\uB4DC \uD558\uB2E8 \uD638\uBC84", "Hover Card Bottom")],
           desc: tr("1/3 \xB7 1/2 \xB7 1\uC5F4 \xB7 \u221E \xB7 \uB192\uC774 \uACE0\uC815 \xB7 \uD3F4\uB354\uBCC4 \uC815\uB82C \xB7 \uC0C1\uB300 \uBE44\uC728 \uB4DC\uB798\uADF8", "1/3 \xB7 1/2 \xB7 1c \xB7 \u221E \xB7 height lock \xB7 folder sort \xB7 ratio drag")
         }
       ]
@@ -969,13 +969,6 @@ var FolderBoardSettingTab = class extends import_obsidian5.PluginSettingTab {
         this.plugin.settings.openCommandAlias = value;
         this.plugin.syncCommandNames();
         await this.plugin.saveSettings();
-      })
-    );
-    new import_obsidian5.Setting(containerEl).setName(i18n.settingLayoutName()).setDesc(i18n.settingLayoutDesc()).addDropdown(
-      (dd) => dd.addOption("flow", i18n.settingLayoutFlow()).addOption("horizontal", i18n.settingLayoutHorizontal()).addOption("vertical", i18n.settingLayoutVertical()).setValue(this.plugin.settings.gridCols).onChange(async (value) => {
-        this.plugin.settings.gridCols = value;
-        await this.plugin.saveSettings();
-        this.plugin.refreshOpenViews();
       })
     );
     new import_obsidian5.Setting(containerEl).setName(i18n.settingSortName()).addDropdown(
@@ -1705,13 +1698,12 @@ var HIGHLIGHT_COLORS = [
 ];
 var DEFAULT_SETTINGS = {
   languageMode: "auto",
-  gridCols: "flow",
   // [ID 6.1.13] 신규 설치 첫인상 최적화 -> 최근 수정순 · 탭 자동 고정 · 좌측 패널 자동 접기를 기본 활성화함
   sortBy: "mtime",
   openBehavior: "same-tab",
   verticalEdgeBehavior: "adaptive",
   expandedFolders: [],
-  folderOrderByMode: { flow: {}, vertical: {}, horizontal: {} },
+  folderOrderByMode: { flow: {} },
   collapsedFlowSections: [],
   flowWindowSizes: {},
   folderSortModes: {},
@@ -1720,9 +1712,6 @@ var DEFAULT_SETTINGS = {
   flowCols: 4,
   quickLookSplitRatio: 0.4,
   openCommandAlias: "",
-  verticalCols: 3,
-  horizontalCols: 3,
-  cardRowUnitsByMode: { vertical: {}, horizontal: {} },
   autoPinTab: true,
   autoCollapseLeftSidebar: true,
   showReturnButtonInNoteHeader: true,
@@ -1757,15 +1746,9 @@ var FLOW_MAX_CUSTOM_COL_RATIO = 8;
 var FLOW_CANVAS_PAD_LEFT = 14;
 var FLOW_COL_MIN_WIDTH = 180;
 var FLOW_COL_MAX_WIDTH = 560;
-var GRID_GAP = 10;
 var GRID_CANVAS_PAD_X = 28;
-var GRID_CANVAS_PAD_Y = 24;
 var GRID_MIN_COLS = 1;
-var GRID_MAX_COLS = 6;
 var GRID_CARD_MIN_WIDTH = 160;
-var GRID_CARD_MIN_HEIGHT = 150;
-var GRID_ROW_UNITS_TOTAL = 12;
-var GRID_ROW_SNAP_UNITS = [3, 4, 6, 8, 9, 12];
 var QL_SPLIT_MIN_RATIO = 0.18;
 var QL_SPLIT_MAX_RATIO = 0.75;
 var DELETE_BATCH_CONCURRENCY = 5;
@@ -1774,7 +1757,6 @@ var SLIDE_COLLAPSE_DURATION_MS = 175;
 var SLIDE_FALLBACK_DURATION_MS = 125;
 var SLIDE_MAX_ROWS = 60;
 var SLIDE_MAX_FLOW_HEIGHT_PX = 1e3;
-var SLIDE_MAX_VISUAL_HEIGHT_PX = 480;
 var QUICK_EDIT_FOCUS_GUARD_MS = 1200;
 var QUICK_EDIT_FOCUS_GUARD_MAX_RECLAIMS = 6;
 function getWorkspaceLeafId(leaf) {
@@ -1857,7 +1839,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     // [ID 6.5.36] viewScope와 window capture 간 중복 실행 방지용 이벤트 추적기
     // -> e.defaultPrevented 대신 WeakSet을 사용해 옵시디언 기본 핫키(Cmd+D 등)가 preventDefault()를 걸어도 보드 동작이 정상 실행되게 함.
     this.handledKeyEvents = /* @__PURE__ */ new WeakSet();
-    this.layoutBtns = [];
     this.vaultRefs = [];
     this.resizeObserver = null;
     this.flowResizerRaf = null;
@@ -2087,12 +2068,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     this.backBtnEl?.setAttr("aria-label", i18n.parentFolderAria());
     if (this.searchInputEl) this.searchInputEl.placeholder = i18n.searchPlaceholder();
     this.clearSearchEl?.setAttr("aria-label", i18n.clearSearchAria());
-    for (const { value, el } of this.layoutBtns) {
-      el.setAttr(
-        "aria-label",
-        value === "flow" ? i18n.layoutFlowAria() : value === "vertical" ? i18n.layoutVerticalAria() : i18n.layoutHorizontalAria()
-      );
-    }
     this.folderSortBtnEl?.setAttr("aria-label", i18n.folderSortAria());
     this.batchCardSizeBtnEl?.setAttr("aria-label", i18n.batchCardSizeAria());
     this.qlBtnEl?.setAttr("aria-label", i18n.quickEditAria());
@@ -2479,27 +2454,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       this.clearSearchEl.addClass("is-hidden");
       this.renderGridAndHeader();
     });
-    const colGroup = controls.createDiv({ cls: "fb-segmented" });
-    const layoutOptions = [
-      { value: "flow", label: "", aria: i18n.layoutFlowAria(), icon: "list-tree" },
-      { value: "horizontal", label: "", aria: i18n.layoutHorizontalAria(), icon: "columns" },
-      { value: "vertical", label: "", aria: i18n.layoutVerticalAria(), icon: "layout-grid" }
-    ];
-    this.layoutBtns = layoutOptions.map((opt) => {
-      const btn = colGroup.createEl("button", {
-        cls: "clickable-icon fb-seg-btn",
-        text: opt.label,
-        attr: { "aria-label": opt.aria }
-      });
-      if (opt.icon) (0, import_obsidian7.setIcon)(btn, opt.icon);
-      btn.addEventListener("click", () => {
-        this.plugin.settings.gridCols = opt.value;
-        void this.plugin.saveSettings().then(() => {
-          this.renderGridAndHeader();
-        });
-      });
-      return { value: opt.value, el: btn };
-    });
     this.sortBtnEl = controls.createEl("button", { cls: "clickable-icon fb-tool-btn" });
     this.sortBtnEl.addEventListener("click", () => {
       this.plugin.settings.sortBy = this.plugin.settings.sortBy === "name" ? "mtime" : "name";
@@ -2616,72 +2570,43 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     this.canvasEl.addEventListener(
       "scroll",
       () => {
-        const scrollCls = this.canvasEl.hasClass("is-horizontal-scroll") ? "is-hscrolling" : "is-vscrolling";
-        this.canvasEl.addClass(scrollCls);
+        this.canvasEl.addClass("is-hscrolling");
         if (this.hScrollFadeTimer !== null) window.clearTimeout(this.hScrollFadeTimer);
         this.hScrollFadeTimer = window.setTimeout(() => {
           this.hScrollFadeTimer = null;
           this.canvasEl?.removeClass("is-hscrolling");
-          this.canvasEl?.removeClass("is-vscrolling");
         }, 800);
       },
       { passive: true }
     );
     this.resizeObserver = new ResizeObserver(() => {
       if (this.renderedCards.length === 0) return;
-      const mode = this.plugin.settings.gridCols;
       const nextW = this.canvasEl.clientWidth;
       const widthChanged = Math.abs(nextW - this.lastCanvasWidth) >= 8;
       if (widthChanged) {
         this.lastCanvasWidth = nextW;
       }
-      if (mode === "vertical" || mode === "horizontal") {
+      if (this.plugin.settings.flowSplitMode) {
         this.applyGridLayoutClasses(this.renderedCards.length);
-        this.syncCardRowSpansInPlace();
-        this.scheduleFlowColResizersSync();
-        if (mode === "horizontal" && widthChanged) {
-          this.scheduleAlignAfterResize();
-        }
-      } else if (mode === "flow") {
-        if (this.plugin.settings.flowSplitMode) {
-          this.applyGridLayoutClasses(this.renderedCards.length);
-          this.syncFlowSplitModeState(false);
-        }
-        const nextH = this.canvasEl.clientHeight;
-        if (Math.abs(nextH - this.lastCanvasHeight) >= 12 && this.plugin.hasAnyDynamicFlowWindow()) {
-          this.lastCanvasHeight = nextH;
-          this.renderGridAndHeader();
-          if (widthChanged) this.scheduleAlignAfterResize();
-          return;
-        }
+        this.syncFlowSplitModeState(false);
+      }
+      const nextH = this.canvasEl.clientHeight;
+      if (Math.abs(nextH - this.lastCanvasHeight) >= 10) {
         this.lastCanvasHeight = nextH;
-        this.scheduleFlowColResizersSync();
-        if (widthChanged) {
-          this.scheduleAlignAfterResize();
-        }
+        this.renderGridAndHeader();
+        if (widthChanged) this.scheduleAlignAfterResize();
+        return;
+      }
+      this.lastCanvasHeight = nextH;
+      this.scheduleFlowColResizersSync();
+      if (widthChanged) {
+        this.scheduleAlignAfterResize();
       }
     });
     this.resizeObserver.observe(this.canvasEl);
     this.canvasEl.addEventListener(
       "wheel",
       (e) => {
-        const mode = this.plugin.settings.gridCols;
-        if (mode === "vertical") {
-          if (e.shiftKey) {
-            const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-            if (delta !== 0) {
-              this.canvasEl.scrollTop += delta;
-              e.preventDefault();
-            }
-            return;
-          }
-          if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 0) {
-            this.canvasEl.scrollTop += e.deltaX;
-            e.preventDefault();
-          }
-          return;
-        }
-        if (mode !== "horizontal" && mode !== "flow") return;
         const snapMode = this.isQuickEditSnapActive();
         if (e.shiftKey) {
           const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
@@ -2697,11 +2622,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
           return;
         }
         const target = e.target;
-        if (mode === "horizontal") {
-          const cardBody = target?.closest(".fb-card-body");
-          if (cardBody && cardBody.scrollHeight > cardBody.clientHeight + 1) return;
-        }
-        if (mode === "flow" && target?.closest('.fb-card[data-windowed="true"]')) return;
+        const hitFocusedWindowed = target?.closest('.fb-card.is-focused-card[data-windowed="true"]');
+        if (hitFocusedWindowed) return;
         if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
           if (snapMode) this.stepHorizontalColumnByWheel(e.deltaY);
           else this.canvasEl.scrollLeft += e.deltaY;
@@ -2842,7 +2764,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       else if (child instanceof import_obsidian7.TFile) files.push(child);
     }
     folders.sort((a, b) => a.name.localeCompare(b.name, void 0, { numeric: true }));
-    const customOrder = this.plugin.getFolderOrder(this.plugin.settings.gridCols, normalizeFolderRef(folder));
+    const customOrder = this.plugin.getFolderOrder(normalizeFolderRef(folder));
     if (customOrder.length > 0) {
       const rank = new Map(customOrder.map((p, idx) => [p, idx]));
       folders.sort((a, b) => {
@@ -2981,7 +2903,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     const q = this.searchQuery.trim().toLowerCase();
     const cards = [];
     const { folders: childFolders, files: directFiles } = this.getSortedChildren(currentFolder);
-    const isFlowMode = this.plugin.settings.gridCols === "flow";
     const directItems = [];
     this.collectCardTreeItems(currentFolder, 0, directItems, false);
     if (!q || directItems.length > 0) {
@@ -2994,7 +2915,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       });
     }
     if (currentFolder.isRoot() && this.plugin.settings.showRecentFilesCard) {
-      const isRecentCollapsed = isFlowMode && !q && this.plugin.isFlowSectionCollapsed(RECENT_CARD_ORDER_KEY);
+      const isRecentCollapsed = !q && this.plugin.isFlowSectionCollapsed(RECENT_CARD_ORDER_KEY);
       const recentItems = isRecentCollapsed ? [] : this.collectRecentFileItems(q);
       const recentTotal = isRecentCollapsed ? Math.min(this.app.vault.getFiles().length, Math.max(1, Math.min(50, this.plugin.settings.recentFilesCount || 15))) : recentItems.length;
       if (!q || recentItems.length > 0) {
@@ -3011,7 +2932,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     }
     for (const sub of childFolders) {
       const subPath = normalizeFolderRef(sub);
-      const isCollapsedSection = isFlowMode && !q && this.plugin.isFlowSectionCollapsed(subPath);
+      const isCollapsedSection = !q && this.plugin.isFlowSectionCollapsed(subPath);
       const items = [];
       if (!isCollapsedSection) {
         this.collectCardTreeItems(sub, 0, items, true);
@@ -3027,7 +2948,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         isCollapsedSection
       });
     }
-    const customOrder = this.plugin.getFolderOrder(this.plugin.settings.gridCols, normalizeFolderRef(currentFolder));
+    const customOrder = this.plugin.getFolderOrder(normalizeFolderRef(currentFolder));
     if (customOrder.includes(ROOT_CARD_ORDER_KEY) || customOrder.includes(RECENT_CARD_ORDER_KEY)) {
       const rank = new Map(customOrder.map((k, idx) => [k, idx]));
       const fallbackRank = new Map(cards.map((c, idx) => [this.getCardOrderKey(c), idx]));
@@ -3197,9 +3118,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   updateToolbarStates() {
     const s = this.plugin.settings;
     this.backBtnEl.disabled = !this.currentFolderPath;
-    this.layoutBtns.forEach(({ value, el }) => {
-      el.toggleClass("is-active", s.gridCols === value);
-    });
     const nextSortIcon = s.sortBy === "name" ? "arrow-up-down" : "clock";
     if (this.renderedSortIcon !== nextSortIcon) {
       this.renderedSortIcon = nextSortIcon;
@@ -3230,13 +3148,11 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       enabled ? i18n.flowSubfolderGuidesOnAria() : i18n.flowSubfolderGuidesOffAria()
     );
   }
-  // [ID 6.5.107] Flow 카드 상시 테두리·배경 상태 동기화 (Flow 모드에서만 버튼 노출)
+  // [ID 6.5.107] Flow 카드 상시 테두리·배경 상태 동기화
   syncFlowCardBordersState() {
     const enabled = this.plugin.settings.showFlowCardBorders;
     this.shellEl?.toggleClass("has-flow-card-borders", enabled);
     if (!this.flowCardBordersBtnEl) return;
-    const isFlow = this.plugin.settings.gridCols === "flow";
-    this.flowCardBordersBtnEl.toggleClass("is-hidden", !isFlow);
     this.flowCardBordersBtnEl.toggleClass("is-active", enabled);
     this.flowCardBordersBtnEl.setAttr(
       "aria-label",
@@ -3246,9 +3162,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   // [ID 6.5.108] Flow 열 분할 스냅 모드 상태 동기화 (버튼 표시·툴팁 및 즉시 레이아웃 반영)
   syncFlowSplitModeState(relayout = false) {
     const enabled = this.plugin.settings.flowSplitMode;
-    const isFlow = this.plugin.settings.gridCols === "flow";
     if (this.flowSplitModeBtnEl) {
-      this.flowSplitModeBtnEl.toggleClass("is-hidden", !isFlow);
       this.flowSplitModeBtnEl.toggleClass("is-active", enabled);
       const effectiveCols = this.getEffectiveFlowCols(this.getCardGridAvailWidth());
       this.flowSplitModeBtnEl.setAttr(
@@ -3256,7 +3170,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         enabled ? i18n.flowSplitModeOnAria(effectiveCols) : i18n.flowSplitModeOffAria()
       );
     }
-    if (relayout && isFlow && this.renderedCards.length > 0) {
+    if (relayout && this.renderedCards.length > 0) {
       this.applyGridLayoutClasses(this.renderedCards.length);
       this.scheduleFlowColResizersSync();
       this.scheduleAlignAfterResize();
@@ -3345,68 +3259,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     const cols = this.getEffectiveFlowCols(w);
     return Math.max(GRID_CARD_MIN_WIDTH, Math.floor((w - (cols - 1) * FLOW_COL_GAP) / cols));
   }
-  // [ID 6.5.64] Vertical/Horizontal 공용 12분할 카드 그리드 계산 · 드래그 리사이즈 · 플로팅 배지
-  // -> 가로 폭은 1~6열 분할(최소 160px), 세로 높이는 12단위 화면 분수(1/4~전체, 최소 150px)로 통일하고
-  // -> Vertical과 Horizontal은 넘쳤을 때 스크롤 방향(세로 vs 가로)만 다르게 동작하도록 일원화함.
-  getCardGridColsSetting() {
-    const raw = this.plugin.settings.gridCols === "horizontal" ? this.plugin.settings.horizontalCols : this.plugin.settings.verticalCols;
-    return Math.max(GRID_MIN_COLS, Math.min(GRID_MAX_COLS, Math.round(raw || 3)));
-  }
-  setCardGridColsSetting(cols) {
-    const clamped = Math.max(GRID_MIN_COLS, Math.min(GRID_MAX_COLS, Math.round(cols)));
-    if (this.plugin.settings.gridCols === "horizontal") {
-      this.plugin.settings.horizontalCols = clamped;
-    } else {
-      this.plugin.settings.verticalCols = clamped;
-    }
-  }
   getCardGridAvailWidth() {
     return Math.max(GRID_CARD_MIN_WIDTH, (this.canvasEl?.clientWidth || 960) - GRID_CANVAS_PAD_X);
-  }
-  getCardGridAvailHeight() {
-    return Math.max(320, (this.canvasEl?.clientHeight || 680) - GRID_CANVAS_PAD_Y);
-  }
-  getCardGridMaxCols(availW) {
-    return Math.min(
-      GRID_MAX_COLS,
-      Math.max(GRID_MIN_COLS, Math.floor((availW + GRID_GAP) / (GRID_CARD_MIN_WIDTH + GRID_GAP)))
-    );
-  }
-  getEffectiveCardGridCols(availW) {
-    const pref = this.getCardGridColsSetting();
-    return Math.max(GRID_MIN_COLS, Math.min(pref, this.getCardGridMaxCols(availW)));
-  }
-  computeUnitRowHeight(availH) {
-    return Math.max(12, (availH - (GRID_ROW_UNITS_TOTAL - 1) * GRID_GAP) / GRID_ROW_UNITS_TOTAL);
-  }
-  getCardHeightForUnits(units, unitRowH) {
-    return units * unitRowH + (units - 1) * GRID_GAP;
-  }
-  getAllowedCardRowUnits(availH) {
-    const unitRowH = this.computeUnitRowHeight(availH);
-    const allowed = GRID_ROW_SNAP_UNITS.filter(
-      (u) => this.getCardHeightForUnits(u, unitRowH) >= GRID_CARD_MIN_HEIGHT
-    );
-    return allowed.length > 0 ? [...allowed] : [GRID_ROW_UNITS_TOTAL];
-  }
-  getActiveCardGridMode() {
-    return this.plugin.settings.gridCols === "horizontal" ? "horizontal" : "vertical";
-  }
-  resolveCardRowUnits(cardKey, cardCount) {
-    const availH = this.getCardGridAvailHeight();
-    const allowed = this.getAllowedCardRowUnits(availH);
-    const saved = this.plugin.getCardRowUnits(this.getActiveCardGridMode(), cardKey);
-    if (saved !== null) {
-      const match2 = allowed.find((u) => u >= saved);
-      return match2 ?? allowed[allowed.length - 1];
-    }
-    const effectiveCols = this.getEffectiveCardGridCols(this.getCardGridAvailWidth());
-    const target = cardCount <= effectiveCols ? GRID_ROW_UNITS_TOTAL : 6;
-    const match = allowed.find((u) => u >= target);
-    return match ?? allowed[allowed.length - 1];
-  }
-  formatCardRowUnitsLabel(units) {
-    return i18n.cardRowUnitsLabel(units);
   }
   showResizeBadge(text, clientX, clientY) {
     if (!this.resizeBadgeEl) {
@@ -3422,92 +3276,18 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       this.resizeBadgeEl = null;
     }
   }
-  // [ID 6.5.88] Vertical(화면 단위 열 우선 순차 배치) · Horizontal(열 우선 순차 배치) 카드 좌표/높이 인플레이스 동기화
-  // -> 후순위 작은 카드가 빈틈으로 새치기하는 순서 역전을 막고, 남는 공간이 부족하면 아래를 비운 뒤 다음 열(N열 초과 시 다음 화면 1열)로 진행함.
-  syncCardRowSpansInPlace(override) {
-    const mode = this.plugin.settings.gridCols;
-    if (mode === "flow") return;
-    const cardCount = this.renderedCards.length;
-    const cardEls = Array.from(this.gridEl.querySelectorAll(".fb-card"));
-    if (mode === "horizontal") {
-      for (const cardEl of cardEls) {
-        const cardKey = cardEl.dataset.orderKey;
-        if (!cardKey) continue;
-        const units = override && override.cardKey === cardKey ? override.units : this.resolveCardRowUnits(cardKey, cardCount);
-        cardEl.style.setProperty("--fb-card-row-span", String(units));
-        cardEl.style.removeProperty("--fb-card-col-start");
-        cardEl.style.removeProperty("--fb-card-row-start");
-      }
-      return;
-    }
-    const effectiveCols = this.getEffectiveCardGridCols(this.getCardGridAvailWidth());
-    let bandIndex = 0;
-    let colIndex = 0;
-    let usedInCol = 0;
-    for (const cardEl of cardEls) {
-      const cardKey = cardEl.dataset.orderKey;
-      if (!cardKey) continue;
-      const units = override && override.cardKey === cardKey ? override.units : this.resolveCardRowUnits(cardKey, cardCount);
-      if (usedInCol > 0 && usedInCol + units > GRID_ROW_UNITS_TOTAL) {
-        colIndex++;
-        usedInCol = 0;
-        if (colIndex >= effectiveCols) {
-          colIndex = 0;
-          bandIndex++;
-        }
-      }
-      const colStart = colIndex + 1;
-      const rowStart = bandIndex * GRID_ROW_UNITS_TOTAL + usedInCol + 1;
-      cardEl.style.setProperty("--fb-card-col-start", String(colStart));
-      cardEl.style.setProperty("--fb-card-row-start", String(rowStart));
-      cardEl.style.setProperty("--fb-card-row-span", String(units));
-      usedInCol += units;
-      if (usedInCol >= GRID_ROW_UNITS_TOTAL) {
-        colIndex++;
-        usedInCol = 0;
-        if (colIndex >= effectiveCols) {
-          colIndex = 0;
-          bandIndex++;
-        }
-      }
-    }
-  }
   applyGridLayoutClasses(cardCount) {
-    const prefLayout = this.plugin.settings.gridCols;
-    const isHorizontalCanvas = prefLayout === "horizontal" || prefLayout === "flow";
-    this.canvasEl.toggleClass("is-horizontal-scroll", isHorizontalCanvas);
-    if (prefLayout === "flow") {
-      const colW2 = this.getEffectiveFlowColWidth();
-      const metrics = this.computeFlowColumnMetrics(false);
-      this.gridEl.style.setProperty("--fb-flow-col-width", `${colW2}px`);
-      this.gridEl.style.setProperty("--fb-flow-row-h", `${metrics.rowH}px`);
-      if (cardCount > 0) {
-        this.gridEl.style.setProperty("--fb-flow-h", `${metrics.flowH}px`);
-      } else {
-        this.gridEl.style.removeProperty("--fb-flow-h");
-      }
-      this.gridEl.style.removeProperty("--fb-grid-cols");
-      this.gridEl.style.removeProperty("--fb-grid-col-w");
-      this.gridEl.style.removeProperty("--fb-unit-row-h");
-      this.gridEl.className = cardCount === 0 ? "fb-grid fb-layout-flow is-empty" : "fb-grid fb-layout-flow";
-      return;
-    }
-    this.gridEl.style.removeProperty("--fb-flow-col-width");
-    this.gridEl.style.removeProperty("--fb-flow-h");
-    this.gridEl.style.removeProperty("--fb-flow-row-h");
-    const availW = this.getCardGridAvailWidth();
-    const availH = this.getCardGridAvailHeight();
-    const effectiveCols = this.getEffectiveCardGridCols(availW);
-    const unitRowH = this.computeUnitRowHeight(availH);
-    const colW = Math.max(GRID_CARD_MIN_WIDTH, (availW - (effectiveCols - 1) * GRID_GAP) / effectiveCols);
-    this.gridEl.style.setProperty("--fb-grid-cols", String(effectiveCols));
-    this.gridEl.style.setProperty("--fb-grid-col-w", `${colW.toFixed(2)}px`);
-    this.gridEl.style.setProperty("--fb-unit-row-h", `${unitRowH.toFixed(3)}px`);
-    if (prefLayout === "horizontal") {
-      this.gridEl.className = "fb-grid fb-layout-horizontal";
+    this.canvasEl.addClass("is-horizontal-scroll");
+    const colW = this.getEffectiveFlowColWidth();
+    const metrics = this.computeFlowColumnMetrics(false);
+    this.gridEl.style.setProperty("--fb-flow-col-width", `${colW}px`);
+    this.gridEl.style.setProperty("--fb-flow-row-h", `${metrics.rowH}px`);
+    if (cardCount > 0) {
+      this.gridEl.style.setProperty("--fb-flow-h", `${metrics.flowH}px`);
     } else {
-      this.gridEl.className = "fb-grid fb-layout-vertical";
+      this.gridEl.style.removeProperty("--fb-flow-h");
     }
+    this.gridEl.className = cardCount === 0 ? "fb-grid fb-layout-flow is-empty" : "fb-grid fb-layout-flow";
   }
   openContextMenu(e, target, allowPin = false) {
     e.preventDefault();
@@ -3873,10 +3653,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   renderGrid(cards) {
     invalidateNativeIconCache();
     this.hideFlowVertIndicator();
-    if (this.plugin.settings.gridCols === "flow") {
-      this.measureFlowRowHeight();
-      this.measureFlowHeaderHeight();
-    }
+    this.measureFlowRowHeight();
+    this.measureFlowHeaderHeight();
     this.gridEl.empty();
     this.applyGridLayoutClasses(cards.length);
     if (cards.length === 0) {
@@ -3885,149 +3663,31 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       return;
     }
     const isCarrying = this.carryPaths.length > 0;
-    const isFlowMode = this.plugin.settings.gridCols === "flow";
     cards.forEach((cardModel, cardIdx) => {
-      this.renderCardElement(this.gridEl, cardModel, cardIdx, isCarrying, isFlowMode);
+      this.renderCardElement(this.gridEl, cardModel, cardIdx, isCarrying);
     });
     this.lastCanvasWidth = this.canvasEl.clientWidth;
-    if (isFlowMode) {
-      this.lastCanvasHeight = this.canvasEl.clientHeight;
-      const prevRowH = this.cachedFlowRowH;
-      const prevHeaderH = this.cachedFlowHeaderH;
-      const liveRowH = this.measureFlowRowHeight();
-      const liveHeaderH = this.measureFlowHeaderHeight();
-      if (liveRowH !== prevRowH || liveHeaderH !== prevHeaderH) {
-        this.applyGridLayoutClasses(cards.length);
-        cards.forEach((_, idx) => this.updateFlowWindowDOM(idx));
-      }
-      this.reconcileFlowCardColumnBreaks();
-    } else {
-      this.syncCardRowSpansInPlace();
+    this.lastCanvasHeight = this.canvasEl.clientHeight;
+    const prevRowH = this.cachedFlowRowH;
+    const prevHeaderH = this.cachedFlowHeaderH;
+    const liveRowH = this.measureFlowRowHeight();
+    const liveHeaderH = this.measureFlowHeaderHeight();
+    if (liveRowH !== prevRowH || liveHeaderH !== prevHeaderH) {
+      this.applyGridLayoutClasses(cards.length);
+      cards.forEach((_, idx) => this.updateFlowWindowDOM(idx));
     }
+    this.reconcileFlowCardColumnBreaks();
     this.scheduleFlowColResizersSync();
   }
-  // [ID 6.5.46] Flow 다단 너비 조절 바 + Vertical/Horizontal 열 분할 드래그 바 통합 동기화
-  // -> 열 사이 여백에만 투명 히트존을 배치해 카드 스크롤바와 겹치지 않고,
-  // -> Flow는 픽셀 단위 폭, Vertical/Horizontal은 1~6열 분할 스냅 + 플로팅 배지로 직관 조절함.
+  // [ID 6.5.46] Flow 다단 너비·분할 조절 바 동기화
   scheduleFlowColResizersSync() {
     if (this.flowResizerRaf !== null) {
       window.cancelAnimationFrame(this.flowResizerRaf);
     }
     this.flowResizerRaf = window.requestAnimationFrame(() => {
       this.flowResizerRaf = null;
-      if (this.plugin.settings.gridCols === "flow") {
-        this.syncFlowColResizers();
-      } else {
-        this.syncCardGridColResizers();
-      }
+      this.syncFlowColResizers();
     });
-  }
-  positionCardGridColResizer(handleEl, colIndex, colWidth) {
-    const gapCenter = FLOW_CANVAS_PAD_LEFT + colIndex * colWidth + (colIndex - 1) * GRID_GAP + GRID_GAP / 2;
-    handleEl.style.left = `${Math.round(gapCenter - 7)}px`;
-  }
-  syncCardGridColResizers() {
-    if (!this.colResizersEl) return;
-    this.colResizersEl.empty();
-    const mode = this.plugin.settings.gridCols;
-    if (mode !== "vertical" && mode !== "horizontal" || this.renderedCards.length === 0) return;
-    const availW = this.getCardGridAvailWidth();
-    const effectiveCols = this.getEffectiveCardGridCols(availW);
-    const colW = Math.max(GRID_CARD_MIN_WIDTH, (availW - (effectiveCols - 1) * GRID_GAP) / effectiveCols);
-    const gridRect = this.gridEl.getBoundingClientRect();
-    let numCols = effectiveCols;
-    if (mode === "horizontal") {
-      let maxRight = gridRect.left + colW;
-      this.gridEl.querySelectorAll(".fb-card").forEach((el) => {
-        const r = el.getBoundingClientRect();
-        if (r.width > 0 && r.right > maxRight) maxRight = r.right;
-      });
-      const totalSpan = Math.max(colW, maxRight - gridRect.left);
-      numCols = Math.max(1, Math.round((totalSpan + GRID_GAP) / (colW + GRID_GAP)));
-    } else {
-      numCols = Math.max(1, Math.min(effectiveCols, this.renderedCards.length));
-    }
-    const targetH = Math.max(this.canvasEl.clientHeight, this.gridEl.scrollHeight + GRID_CANVAS_PAD_Y);
-    this.colResizersEl.style.height = `${Math.round(targetH)}px`;
-    if (mode === "horizontal") {
-      const pitch = colW + GRID_GAP;
-      for (let colIdx = 0; colIdx < numCols; colIdx++) {
-        const anchor = this.colResizersEl.createDiv({ cls: "fb-col-snap-anchor" });
-        anchor.style.left = `${Math.round(FLOW_CANVAS_PAD_LEFT + colIdx * pitch)}px`;
-      }
-    }
-    for (let k = 1; k <= numCols; k++) {
-      const handle = this.colResizersEl.createDiv({
-        cls: "fb-col-resizer",
-        attr: {
-          "data-col-index": String(k),
-          "aria-label": i18n.colResizeAria()
-        }
-      });
-      this.positionCardGridColResizer(handle, k, colW);
-      handle.addEventListener("pointerdown", (e) => {
-        if (e.button !== 0) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const startX = e.clientX;
-        const startAvailW = this.getCardGridAvailWidth();
-        const maxCols = this.getCardGridMaxCols(startAvailW);
-        const startCols = this.getEffectiveCardGridCols(startAvailW);
-        const startColW = Math.max(
-          GRID_CARD_MIN_WIDTH,
-          (startAvailW - (startCols - 1) * GRID_GAP) / startCols
-        );
-        const handleLeft = FLOW_CANVAS_PAD_LEFT + k * startColW + (k - 1) * GRID_GAP;
-        const visualK = Math.max(
-          1,
-          Math.min(3, Math.round((handleLeft - this.canvasEl.scrollLeft) / (startColW + GRID_GAP)))
-        );
-        let latestCols = startCols;
-        handle.addClass("is-dragging");
-        this.canvasEl.addClass("is-col-resizing");
-        document.body.addClass("fb-cursor-col-resize");
-        this.showResizeBadge(i18n.colSplitBadge(latestCols), e.clientX, e.clientY);
-        const allHandles = Array.from(this.colResizersEl.querySelectorAll(".fb-col-resizer"));
-        const onMove = (ev) => {
-          const dx = ev.clientX - startX;
-          const desiredW = Math.max(GRID_CARD_MIN_WIDTH, startColW + dx / visualK);
-          const nextCols = Math.max(
-            GRID_MIN_COLS,
-            Math.min(maxCols, Math.round((startAvailW + GRID_GAP) / (desiredW + GRID_GAP)))
-          );
-          if (nextCols !== latestCols) {
-            latestCols = nextCols;
-            this.setCardGridColsSetting(latestCols);
-            this.applyGridLayoutClasses(this.renderedCards.length);
-            this.syncCardRowSpansInPlace();
-            const nextColW = Math.max(
-              GRID_CARD_MIN_WIDTH,
-              (startAvailW - (latestCols - 1) * GRID_GAP) / latestCols
-            );
-            for (const h of allHandles) {
-              const idx = Number(h.dataset.colIndex) || 1;
-              this.positionCardGridColResizer(h, idx, nextColW);
-            }
-          }
-          this.showResizeBadge(i18n.colSplitBadge(latestCols), ev.clientX, ev.clientY);
-        };
-        const onUp = () => {
-          window.removeEventListener("pointermove", onMove);
-          window.removeEventListener("pointerup", onUp);
-          window.removeEventListener("pointercancel", onUp);
-          handle.removeClass("is-dragging");
-          this.canvasEl.removeClass("is-col-resizing");
-          document.body.removeClass("fb-cursor-col-resize");
-          this.hideResizeBadge();
-          this.setCardGridColsSetting(latestCols);
-          void this.plugin.saveSettings();
-          this.scheduleFlowColResizersSync();
-        };
-        window.addEventListener("pointermove", onMove);
-        window.addEventListener("pointerup", onUp);
-        window.addEventListener("pointercancel", onUp);
-      });
-    }
   }
   positionFlowColResizer(handleEl, colIndex, colWidth) {
     const gapCenter = FLOW_CANVAS_PAD_LEFT + colIndex * colWidth + (colIndex - 1) * FLOW_COL_GAP + FLOW_COL_GAP / 2;
@@ -4037,7 +3697,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     if (!this.colResizersEl) return;
     this.colResizersEl.empty();
     this.colResizersEl.style.removeProperty("height");
-    if (this.plugin.settings.gridCols !== "flow" || this.renderedCards.length === 0) return;
+    if (this.renderedCards.length === 0) return;
     this.reconcileFlowCardColumnBreaks();
     const colW = this.getEffectiveFlowColWidth();
     const gridRect = this.gridEl.getBoundingClientRect();
@@ -4297,7 +3957,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   }
   // [ID 6.5.112] Flow 열 경계 빈 뚜껑·외로운 헤더 차단 -> 헤더 + 최소 1줄 이상 들어갈 때만 앞 열에 이어 붙이고, 부족하면 다음 열 꼭대기로 넘김
   reconcileFlowCardColumnBreaks() {
-    if (!this.gridEl || this.plugin.settings.gridCols !== "flow") return;
+    if (!this.gridEl) return;
     const cardEls = Array.from(this.gridEl.querySelectorAll(".fb-card"));
     if (cardEls.length <= 1) return;
     for (const el of cardEls) {
@@ -4408,7 +4068,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   }
   // [ID 6.5.111] Flow 카드 높이 강제 고정(자물쇠) 토글 (푸터 버튼 · 헤더 배지 · L 단축키 공용)
   async toggleFlowCardHeightLock(cardIdx) {
-    if (this.plugin.settings.gridCols !== "flow") return;
     const cardModel = this.renderedCards[cardIdx];
     if (!cardModel || cardModel.isCollapsedSection) return;
     const winKey = this.getFlowWindowKey(cardModel);
@@ -4444,7 +4103,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   }
   updateFlowWindowDOM(cardIdx) {
     const cardModel = this.renderedCards[cardIdx];
-    if (!cardModel || this.plugin.settings.gridCols !== "flow" || cardModel.isCollapsedSection) return;
+    if (!cardModel || cardModel.isCollapsedSection) return;
     const winKey = this.getFlowWindowKey(cardModel);
     const sizeCfg = this.plugin.getFlowWindowConfig(winKey);
     const isRootUnmoved = cardModel.isRootCard && cardIdx === 0;
@@ -4534,7 +4193,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     this.flowVertIndicatorEl?.removeClass("is-active");
   }
   showFlowVertIndicator(cardIdx, isActiveScroll) {
-    if (!this.flowVertIndicatorEl || this.plugin.settings.gridCols !== "flow") return;
+    if (!this.flowVertIndicatorEl) return;
     const cardModel = this.renderedCards[cardIdx];
     if (!cardModel || cardModel.isCollapsedSection) {
       this.hideFlowVertIndicator();
@@ -4628,7 +4287,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     }
   }
   ensureFlowWindowIncludes(cardIdx, itemIndex) {
-    if (this.plugin.settings.gridCols !== "flow") return;
     const cardModel = this.renderedCards[cardIdx];
     if (!cardModel || cardModel.isCollapsedSection) return;
     const limit = this.getFlowWindowLimit(cardModel, cardIdx);
@@ -4648,82 +4306,77 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       this.updateFlowWindowDOM(cardIdx);
     }
   }
-  renderCardElement(parentEl, cardModel, cardIdx, isCarrying, isFlowMode) {
+  renderCardElement(parentEl, cardModel, cardIdx, isCarrying) {
     const isFocusedCard = !isCarrying && cardIdx === this.focusedCardIndex;
     const isCarryCard = isCarrying && cardIdx === this.carryCardIndex && this.carryTargetFolderPath === cardModel.folderPath;
     const winKey = this.getFlowWindowKey(cardModel);
-    const flowSizeCfg = isFlowMode ? this.plugin.getFlowWindowConfig(winKey) : { preset: "md", locked: false };
-    const windowLimit = isFlowMode && !cardModel.isCollapsedSection ? this.getFlowWindowLimit(cardModel, cardIdx) : cardModel.items.length;
-    const isScrollableWindow = isFlowMode && !cardModel.isCollapsedSection && Number.isFinite(windowLimit) && cardModel.items.length > windowLimit;
+    const flowSizeCfg = this.plugin.getFlowWindowConfig(winKey);
+    const windowLimit = !cardModel.isCollapsedSection ? this.getFlowWindowLimit(cardModel, cardIdx) : cardModel.items.length;
+    const isScrollableWindow = !cardModel.isCollapsedSection && Number.isFinite(windowLimit) && cardModel.items.length > windowLimit;
     const initOffset = isScrollableWindow ? this.getFlowWindowOffset(cardModel) : 0;
     const hasMoreInitially = isScrollableWindow && initOffset + windowLimit < cardModel.items.length;
     const cardKey = this.getCardOrderKey(cardModel);
     const cardEl = parentEl.createDiv({
-      cls: "fb-card" + (cardModel.isRootCard ? " is-root-card" : "") + (cardModel.isRecentCard ? " is-recent-card" : "") + (cardModel.isRootCard && cardIdx > 0 ? " is-root-moved" : "") + (cardModel.isCollapsedSection ? " is-section-collapsed" : "") + (isFlowMode && flowSizeCfg.locked ? " is-height-locked" : "") + (isFocusedCard ? " is-focused-card" : "") + (isCarryCard ? " is-carry-target" : ""),
+      cls: "fb-card" + (cardModel.isRootCard ? " is-root-card" : "") + (cardModel.isRecentCard ? " is-recent-card" : "") + (cardModel.isRootCard && cardIdx > 0 ? " is-root-moved" : "") + (cardModel.isCollapsedSection ? " is-section-collapsed" : "") + (flowSizeCfg.locked ? " is-height-locked" : "") + (isFocusedCard ? " is-focused-card" : "") + (isCarryCard ? " is-carry-target" : ""),
       attr: {
         // [ID 6.5.79] 최근 파일 카드는 가상 카드이므로 data-drop-folder를 부여하지 않아 드래그 드롭을 원천 차단함
         ...!cardModel.isRecentCard ? { "data-drop-folder": cardModel.folderPath } : {},
         "data-order-key": cardKey,
         "data-card-index": String(cardIdx),
         ...isScrollableWindow ? { "data-windowed": "true" } : {},
-        ...isFlowMode ? { "data-has-more": hasMoreInitially ? "true" : "false" } : {}
+        "data-has-more": hasMoreInitially ? "true" : "false"
       }
     });
-    if (!isFlowMode) {
-      const units = this.resolveCardRowUnits(cardKey, this.renderedCards.length);
-      cardEl.style.setProperty("--fb-card-row-span", String(units));
-    }
-    if (isFlowMode) {
-      cardEl.addEventListener(
-        "wheel",
-        (e) => {
-          if (e.shiftKey) return;
-          if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-          const liveModel = this.renderedCards[cardIdx];
-          if (!liveModel || liveModel.isCollapsedSection) return;
-          const curLimit = this.getFlowWindowLimit(liveModel);
-          if (liveModel.items.length <= curLimit) return;
-          e.preventDefault();
-          e.stopPropagation();
-          const stepPx = Math.max(18, this.measureFlowRowHeight());
-          const curOffset = this.getFlowWindowOffset(liveModel);
-          const maxOffset = Math.max(0, liveModel.items.length - curLimit);
-          let accum = (this.flowWheelAccum.get(winKey) || 0) + e.deltaY;
-          if (curOffset <= 0 && accum < 0 || curOffset >= maxOffset && accum > 0) {
-            accum = 0;
-          }
-          const rowSteps = Math.trunc(accum / stepPx);
-          if (rowSteps === 0) {
-            this.flowWheelAccum.set(winKey, accum);
-            this.showFlowVertIndicator(cardIdx, true);
-            return;
-          }
-          const nextOffset = Math.max(0, Math.min(curOffset + rowSteps, maxOffset));
-          const remainder = nextOffset === 0 || nextOffset === maxOffset ? 0 : accum - rowSteps * stepPx;
-          this.flowWheelAccum.set(winKey, remainder);
-          if (nextOffset !== curOffset) {
-            this.flowScrollOffsets.set(winKey, nextOffset);
-            this.scheduleFlowWheelCommit(cardIdx);
-          }
-          this.showFlowVertIndicator(cardIdx, true);
-        },
-        { passive: false }
-      );
-      cardEl.addEventListener("pointerenter", () => {
+    cardEl.addEventListener(
+      "wheel",
+      (e) => {
+        if (e.shiftKey) return;
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+        if (cardIdx !== this.focusedCardIndex) return;
         const liveModel = this.renderedCards[cardIdx];
         if (!liveModel || liveModel.isCollapsedSection) return;
-        if (liveModel.items.length > this.getFlowWindowLimit(liveModel)) {
-          this.showFlowVertIndicator(cardIdx, false);
+        const curLimit = this.getFlowWindowLimit(liveModel, cardIdx);
+        if (liveModel.items.length <= curLimit) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const stepPx = Math.max(18, this.measureFlowRowHeight());
+        const curOffset = this.getFlowWindowOffset(liveModel);
+        const maxOffset = Math.max(0, liveModel.items.length - curLimit);
+        let accum = (this.flowWheelAccum.get(winKey) || 0) + e.deltaY;
+        if (curOffset <= 0 && accum < 0 || curOffset >= maxOffset && accum > 0) {
+          accum = 0;
         }
-      });
-      cardEl.addEventListener("pointerleave", () => {
-        if (this.flowVertActiveCardIdx === cardIdx && this.flowVertFadeTimer === null) {
-          this.hideFlowVertIndicator();
+        const rowSteps = Math.trunc(accum / stepPx);
+        if (rowSteps === 0) {
+          this.flowWheelAccum.set(winKey, accum);
+          this.showFlowVertIndicator(cardIdx, true);
+          return;
         }
-      });
-    }
+        const nextOffset = Math.max(0, Math.min(curOffset + rowSteps, maxOffset));
+        const remainder = nextOffset === 0 || nextOffset === maxOffset ? 0 : accum - rowSteps * stepPx;
+        this.flowWheelAccum.set(winKey, remainder);
+        if (nextOffset !== curOffset) {
+          this.flowScrollOffsets.set(winKey, nextOffset);
+          this.scheduleFlowWheelCommit(cardIdx);
+        }
+        this.showFlowVertIndicator(cardIdx, true);
+      },
+      { passive: false }
+    );
+    cardEl.addEventListener("pointerenter", () => {
+      const liveModel = this.renderedCards[cardIdx];
+      if (!liveModel || liveModel.isCollapsedSection) return;
+      if (liveModel.items.length > this.getFlowWindowLimit(liveModel, cardIdx)) {
+        this.showFlowVertIndicator(cardIdx, false);
+      }
+    });
+    cardEl.addEventListener("pointerleave", () => {
+      if (this.flowVertActiveCardIdx === cardIdx && this.flowVertFadeTimer === null) {
+        this.hideFlowVertIndicator();
+      }
+    });
     if (cardModel.isRootCard) {
-      if (isFlowMode && cardIdx === 0) {
+      if (cardIdx === 0) {
         const hoverZone = cardEl.createDiv({ cls: "fb-root-hover-zone" });
         const hoverGrip = hoverZone.createDiv({
           cls: "fb-root-hover-grip",
@@ -4737,7 +4390,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
           "dragstart",
           (e) => this.handleCardDragStart(e, ROOT_CARD_ORDER_KEY, cardModel.title)
         );
-      } else if (isFlowMode) {
+      } else {
         const isHeaderFocused = isFocusedCard && this.focusedItemKey === CARD_HEADER_KEY;
         const rootHeader = cardEl.createDiv({
           cls: "fb-card-header is-root-moved-header" + (isHeaderFocused ? " is-header-focused" : ""),
@@ -4765,35 +4418,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
           this.renderSelectionBar();
           this.scrollFocusedIntoView();
         });
-      } else {
-        const isHeaderFocused = isFocusedCard && this.focusedItemKey === CARD_HEADER_KEY;
-        const rootHeader = cardEl.createDiv({
-          cls: "fb-card-header" + (isHeaderFocused ? " is-header-focused" : ""),
-          attr: { draggable: "true" }
-        });
-        const titleWrap = rootHeader.createDiv({ cls: "fb-card-title-wrap" });
-        const iconEl = titleWrap.createSpan({ cls: "fb-native-icon" });
-        (0, import_obsidian7.setIcon)(iconEl, "inbox");
-        titleWrap.createSpan({ cls: "fb-card-title", text: cardModel.title });
-        titleWrap.createSpan({ cls: "fb-root-pill", text: i18n.directPill() });
-        const metaEl = rootHeader.createDiv({ cls: "fb-card-meta" });
-        metaEl.createSpan({
-          cls: "fb-count",
-          text: this.formatFlowCountLabel(cardModel, isScrollableWindow)
-        });
-        rootHeader.addEventListener(
-          "dragstart",
-          (e) => this.handleCardDragStart(e, ROOT_CARD_ORDER_KEY, cardModel.title)
-        );
-        rootHeader.addEventListener("click", () => {
-          this.selectedPaths.clear();
-          this.selectionAnchorIndex = null;
-          this.focusedCardIndex = cardIdx;
-          this.focusedItemKey = CARD_HEADER_KEY;
-          this.syncFocusAndSelectionDOM();
-          this.renderSelectionBar();
-          this.scrollFocusedIntoView();
-        });
       }
     } else if (cardModel.isRecentCard) {
       const isHeaderFocused = isFocusedCard && this.focusedItemKey === CARD_HEADER_KEY;
@@ -4801,24 +4425,20 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         cls: "fb-card-header" + (isHeaderFocused ? " is-header-focused" : "")
       });
       const titleWrap = headerEl.createDiv({ cls: "fb-card-title-wrap" });
-      if (isFlowMode) {
-        const sectionCaret = titleWrap.createSpan({
-          cls: "tree-item-icon collapse-icon fb-section-caret" + (cardModel.isCollapsedSection ? " is-collapsed" : "")
-        });
-        (0, import_obsidian7.setIcon)(sectionCaret, "chevron-down");
-        sectionCaret.addEventListener("click", (e) => {
-          e.stopPropagation();
-          this.focusedCardIndex = cardIdx;
-          this.focusedItemKey = CARD_HEADER_KEY;
-          this.toggleFlowSectionInPlace(cardIdx, RECENT_CARD_ORDER_KEY);
-        });
-      }
+      const sectionCaret = titleWrap.createSpan({
+        cls: "tree-item-icon collapse-icon fb-section-caret" + (cardModel.isCollapsedSection ? " is-collapsed" : "")
+      });
+      (0, import_obsidian7.setIcon)(sectionCaret, "chevron-down");
+      sectionCaret.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.focusedCardIndex = cardIdx;
+        this.focusedItemKey = CARD_HEADER_KEY;
+        this.toggleFlowSectionInPlace(cardIdx, RECENT_CARD_ORDER_KEY);
+      });
       const iconEl = titleWrap.createSpan({ cls: "fb-native-icon" });
       (0, import_obsidian7.setIcon)(iconEl, this.pickAvailableIcon(["clock", "history"]));
       titleWrap.createSpan({ cls: "fb-card-title", text: cardModel.title });
-      if (isFlowMode) {
-        headerEl.createDiv({ cls: "fb-section-rule" });
-      }
+      headerEl.createDiv({ cls: "fb-section-rule" });
       const metaEl = headerEl.createDiv({ cls: "fb-card-meta" });
       metaEl.createSpan({
         cls: "fb-count",
@@ -4834,13 +4454,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         this.selectionAnchorIndex = null;
         this.focusedCardIndex = cardIdx;
         this.focusedItemKey = CARD_HEADER_KEY;
-        if (isFlowMode) {
-          this.toggleFlowSectionInPlace(cardIdx, RECENT_CARD_ORDER_KEY);
-          return;
-        }
-        this.syncFocusAndSelectionDOM();
-        this.renderSelectionBar();
-        this.scrollFocusedIntoView();
+        this.toggleFlowSectionInPlace(cardIdx, RECENT_CARD_ORDER_KEY);
       });
     } else {
       const isHeaderFocused = isFocusedCard && this.focusedItemKey === CARD_HEADER_KEY;
@@ -4848,25 +4462,21 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         cls: "fb-card-header" + (isHeaderFocused ? " is-header-focused" : "")
       });
       const titleWrap = headerEl.createDiv({ cls: "fb-card-title-wrap" });
-      if (isFlowMode) {
-        const sectionCaret = titleWrap.createSpan({
-          cls: "tree-item-icon collapse-icon fb-section-caret" + (cardModel.isCollapsedSection ? " is-collapsed" : "")
-        });
-        (0, import_obsidian7.setIcon)(sectionCaret, "chevron-down");
-        sectionCaret.addEventListener("click", (e) => {
-          e.stopPropagation();
-          this.focusedCardIndex = cardIdx;
-          this.focusedItemKey = CARD_HEADER_KEY;
-          this.toggleFlowSectionInPlace(cardIdx, cardModel.folderPath);
-        });
-      }
+      const sectionCaret = titleWrap.createSpan({
+        cls: "tree-item-icon collapse-icon fb-section-caret" + (cardModel.isCollapsedSection ? " is-collapsed" : "")
+      });
+      (0, import_obsidian7.setIcon)(sectionCaret, "chevron-down");
+      sectionCaret.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.focusedCardIndex = cardIdx;
+        this.focusedItemKey = CARD_HEADER_KEY;
+        this.toggleFlowSectionInPlace(cardIdx, cardModel.folderPath);
+      });
       const iconEl = titleWrap.createSpan({ cls: "fb-native-icon" });
       const nameEl = titleWrap.createSpan({ cls: "fb-card-title", text: cardModel.title });
       this.applyItemTextStyle(nameEl, cardModel.folderPath);
       applyNativeDecoration(this.app, cardModel.folderPath, iconEl, nameEl, "folder", !cardModel.isCollapsedSection);
-      if (isFlowMode) {
-        headerEl.createDiv({ cls: "fb-section-rule" });
-      }
+      headerEl.createDiv({ cls: "fb-section-rule" });
       const metaEl = headerEl.createDiv({ cls: "fb-card-meta" });
       metaEl.createSpan({
         cls: "fb-count",
@@ -4895,97 +4505,22 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         this.selectionAnchorIndex = null;
         this.focusedCardIndex = cardIdx;
         this.focusedItemKey = CARD_HEADER_KEY;
-        if (isFlowMode) {
-          this.toggleFlowSectionInPlace(cardIdx, cardModel.folderPath);
-          return;
-        }
-        this.syncFocusAndSelectionDOM();
-        this.renderSelectionBar();
-        this.scrollFocusedIntoView();
+        this.toggleFlowSectionInPlace(cardIdx, cardModel.folderPath);
       });
     }
-    if (isFlowMode) {
-      this.syncCardLockBadge(cardEl, cardIdx, Boolean(flowSizeCfg.locked));
-    }
-    this.renderCardBodyAndFooter(cardEl, cardModel, cardIdx, isCarrying, isFlowMode);
-    if (!isFlowMode) {
-      const resizeBottom = cardEl.createDiv({
-        cls: "fb-card-resize-bottom",
-        attr: { "aria-label": i18n.cardHeightResizeAria() }
-      });
-      resizeBottom.addEventListener("dblclick", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const curUnits = this.resolveCardRowUnits(cardKey, this.renderedCards.length);
-        const nextUnits = curUnits >= GRID_ROW_UNITS_TOTAL ? 6 : GRID_ROW_UNITS_TOTAL;
-        const allowed = this.getAllowedCardRowUnits(this.getCardGridAvailHeight());
-        const clamped = allowed.find((u) => u >= nextUnits) ?? allowed[allowed.length - 1];
-        this.syncCardRowSpansInPlace({ cardKey, units: clamped });
-        void this.plugin.setCardRowUnits(this.getActiveCardGridMode(), cardKey, clamped);
-        this.scheduleFlowColResizersSync();
-      });
-      resizeBottom.addEventListener("pointerdown", (e) => {
-        if (e.button !== 0) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const startY = e.clientY;
-        const startH = cardEl.getBoundingClientRect().height;
-        const availH = this.getCardGridAvailHeight();
-        const unitRowH = this.computeUnitRowHeight(availH);
-        const allowed = this.getAllowedCardRowUnits(availH);
-        let latestUnits = this.resolveCardRowUnits(cardKey, this.renderedCards.length);
-        resizeBottom.addClass("is-dragging");
-        cardEl.addClass("is-resizing");
-        document.body.addClass("fb-cursor-row-resize");
-        this.showResizeBadge(this.formatCardRowUnitsLabel(latestUnits), e.clientX, e.clientY);
-        const onMove = (ev) => {
-          const dy = ev.clientY - startY;
-          const desiredH = Math.max(GRID_CARD_MIN_HEIGHT, startH + dy);
-          let bestUnit = allowed[0];
-          let bestDist = Infinity;
-          for (const u of allowed) {
-            const h = this.getCardHeightForUnits(u, unitRowH);
-            const dist = Math.abs(h - desiredH);
-            if (dist < bestDist) {
-              bestDist = dist;
-              bestUnit = u;
-            }
-          }
-          if (bestUnit !== latestUnits) {
-            latestUnits = bestUnit;
-            this.syncCardRowSpansInPlace({ cardKey, units: latestUnits });
-          }
-          const isAtMin = latestUnits === allowed[0] && startH + dy < GRID_CARD_MIN_HEIGHT;
-          const label = isAtMin ? i18n.cardRowUnitsMinBadge(latestUnits) : this.formatCardRowUnitsLabel(latestUnits);
-          this.showResizeBadge(label, ev.clientX, ev.clientY);
-        };
-        const onUp = () => {
-          window.removeEventListener("pointermove", onMove);
-          window.removeEventListener("pointerup", onUp);
-          window.removeEventListener("pointercancel", onUp);
-          resizeBottom.removeClass("is-dragging");
-          cardEl.removeClass("is-resizing");
-          document.body.removeClass("fb-cursor-row-resize");
-          this.hideResizeBadge();
-          void this.plugin.setCardRowUnits(this.getActiveCardGridMode(), cardKey, latestUnits);
-          this.scheduleFlowColResizersSync();
-        };
-        window.addEventListener("pointermove", onMove);
-        window.addEventListener("pointerup", onUp);
-        window.addEventListener("pointercancel", onUp);
-      });
-    }
+    this.syncCardLockBadge(cardEl, cardIdx, Boolean(flowSizeCfg.locked));
+    this.renderCardBodyAndFooter(cardEl, cardModel, cardIdx, isCarrying);
   }
   // [ID 6.5.54 / 6.5.109] 카드 본문·전용 하단 푸터(1/3·1/2·1열·∞ + 자물쇠 고정 + 폴더별 정렬 + 상대 비율 드래그) 렌더링
   // -> 전용 21px 푸터 공간으로 마지막 파일명 가림을 제거하고, 평소엔 숨은 항목이 있을 때만 은은한 ··· 점 3개를 표시함.
-  renderCardBodyAndFooter(cardEl, cardModel, cardIdx, isCarrying, isFlowMode) {
+  renderCardBodyAndFooter(cardEl, cardModel, cardIdx, isCarrying) {
     if (cardModel.isCollapsedSection) return null;
     const winKey = this.getFlowWindowKey(cardModel);
-    const sizeCfg = isFlowMode ? this.plugin.getFlowWindowConfig(winKey) : { preset: "md", locked: false };
+    const sizeCfg = this.plugin.getFlowWindowConfig(winKey);
     const isRootUnmoved = cardModel.isRootCard && cardIdx === 0;
-    const metrics = isFlowMode ? this.computeFlowColumnMetrics(isRootUnmoved) : null;
-    const windowLimit = isFlowMode && metrics ? this.getFlowWindowLimitForConfig(sizeCfg, metrics) : cardModel.items.length;
-    const isScrollableWindow = isFlowMode && Number.isFinite(windowLimit) && cardModel.items.length > windowLimit;
+    const metrics = this.computeFlowColumnMetrics(isRootUnmoved);
+    const windowLimit = this.getFlowWindowLimitForConfig(sizeCfg, metrics);
+    const isScrollableWindow = Number.isFinite(windowLimit) && cardModel.items.length > windowLimit;
     const listEl = cardEl.createDiv({ cls: "fb-card-body nav-files-container" });
     listEl.addEventListener("click", (e) => {
       if (e.target?.closest(".fb-row")) return;
@@ -5012,12 +4547,10 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       listEl.dataset.winStart = String(startIdx);
       listEl.dataset.winEnd = String(endIdx);
     }
-    if (isFlowMode) {
-      this.appendFlowLockSpacers(listEl, endIdx - startIdx, windowLimit, Boolean(sizeCfg.locked));
-      const hasMore = isScrollableWindow && endIdx < cardModel.items.length;
-      cardEl.setAttribute("data-has-more", hasMore ? "true" : "false");
-    }
-    if (isFlowMode && metrics) {
+    this.appendFlowLockSpacers(listEl, endIdx - startIdx, windowLimit, Boolean(sizeCfg.locked));
+    const hasMore = isScrollableWindow && endIdx < cardModel.items.length;
+    cardEl.setAttribute("data-has-more", hasMore ? "true" : "false");
+    {
       const footer = cardEl.createDiv({
         cls: "fb-flow-scroll-footer" + (isScrollableWindow ? "" : " is-unscrolled"),
         attr: { "aria-label": i18n.flowFooterAria() }
@@ -5544,9 +5077,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       window.requestAnimationFrame(() => {
         this.shellEl?.focus();
         this.syncScopeState();
-        if (this.plugin.settings.gridCols === "flow") {
-          this.scheduleFlowColResizersSync();
-        }
+        this.scheduleFlowColResizersSync();
       });
     }
   }
@@ -5718,9 +5249,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         if (this.quickEditFocusGuardUntil === 0) return;
         this.shellEl?.focus({ preventScroll: true });
         this.syncScopeState();
-        if (this.plugin.settings.gridCols === "flow") {
-          this.scheduleFlowColResizersSync();
-        }
+        this.scheduleFlowColResizersSync();
       });
     }
   }
@@ -5756,18 +5285,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   // [ID 6.5.92 / 6.5.93] Flow · Horizontal 가로 열 시작선 정렬 & 마우스 휠 1열 스텝 유틸리티
   // -> 트랙패드 스와이프는 CSS Scroll Snap이 0ms로 처리하고, 마우스 휠·Shift+휠·편집기 열림·키보드 이동은 정확한 열 시작선(k * pitch)에 맞춤.
   getHorizontalColumnMetrics() {
-    const mode = this.plugin.settings.gridCols;
-    if (mode === "flow") {
-      const colW = this.getEffectiveFlowColWidth();
-      return { colW, gap: FLOW_COL_GAP, pitch: colW + FLOW_COL_GAP };
-    }
-    if (mode === "horizontal") {
-      const availW = this.getCardGridAvailWidth();
-      const effectiveCols = this.getEffectiveCardGridCols(availW);
-      const colW = Math.max(GRID_CARD_MIN_WIDTH, (availW - (effectiveCols - 1) * GRID_GAP) / effectiveCols);
-      return { colW, gap: GRID_GAP, pitch: colW + GRID_GAP };
-    }
-    return null;
+    const colW = this.getEffectiveFlowColWidth();
+    return { colW, gap: FLOW_COL_GAP, pitch: colW + FLOW_COL_GAP };
   }
   stepHorizontalColumnByWheel(delta) {
     const metrics = this.getHorizontalColumnMetrics();
@@ -5844,7 +5363,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     this.resizeSnapTimer = window.setTimeout(() => {
       this.resizeSnapTimer = null;
       if (!this.isQuickEditSnapActive()) return;
-      if (this.plugin.settings.gridCols !== "flow" && this.plugin.settings.gridCols !== "horizontal") return;
       this.scrollFocusedIntoView({ forceColumnSnap: true });
     }, 70);
   }
@@ -5901,59 +5419,19 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     window.requestAnimationFrame(() => {
       const isCarrying = this.carryPaths.length > 0;
       const activeCardIdx = isCarrying ? this.carryCardIndex : this.focusedCardIndex;
-      const mode = this.plugin.settings.gridCols;
       const useColumnSnap = options.forceColumnSnap || this.isQuickEditSnapActive();
-      if (mode === "horizontal") {
-        const activeCardEl = this.gridEl.querySelector(
-          `.fb-card[data-card-index="${activeCardIdx}"]`
-        );
-        if (activeCardEl) {
-          if (useColumnSnap) {
-            this.alignHorizontalColumnForElement(activeCardEl, {
-              forceSnap: options.forceColumnSnap,
-              smooth: options.smooth
-            });
-          } else {
-            const pad = 14;
-            const leftEdge = activeCardEl.offsetLeft - pad;
-            const rightEdge = activeCardEl.offsetLeft + activeCardEl.offsetWidth + pad;
-            if (leftEdge <= pad) {
-              this.canvasEl.scrollLeft = 0;
-            } else if (leftEdge < this.canvasEl.scrollLeft) {
-              this.canvasEl.scrollLeft = Math.max(0, leftEdge);
-            } else if (rightEdge > this.canvasEl.scrollLeft + this.canvasEl.clientWidth) {
-              this.canvasEl.scrollLeft = rightEdge - this.canvasEl.clientWidth;
-            }
-          }
-        } else if (options.forceColumnSnap) {
-          this.snapCanvasToNearestColumn(Boolean(options.smooth));
+      const focusTarget = this.gridEl.querySelector(".fb-row.is-carry-target") || this.gridEl.querySelector(".fb-row.is-focused") || this.gridEl.querySelector(".fb-card-header.is-header-focused") || this.gridEl.querySelector(`.fb-card[data-card-index="${activeCardIdx}"]`);
+      if (focusTarget) {
+        if (useColumnSnap) {
+          this.alignHorizontalColumnForElement(focusTarget, {
+            forceSnap: options.forceColumnSnap,
+            smooth: options.smooth
+          });
+        } else {
+          focusTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
         }
-      } else if (mode === "flow") {
-        const focusTarget = this.gridEl.querySelector(".fb-row.is-carry-target") || this.gridEl.querySelector(".fb-row.is-focused") || this.gridEl.querySelector(".fb-card-header.is-header-focused") || this.gridEl.querySelector(`.fb-card[data-card-index="${activeCardIdx}"]`);
-        if (focusTarget) {
-          if (useColumnSnap) {
-            this.alignHorizontalColumnForElement(focusTarget, {
-              forceSnap: options.forceColumnSnap,
-              smooth: options.smooth
-            });
-          } else {
-            focusTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
-          }
-        } else if (options.forceColumnSnap) {
-          this.snapCanvasToNearestColumn(Boolean(options.smooth));
-        }
-        return;
-      } else {
-        const activeCardEl = this.gridEl.querySelector(
-          `.fb-card[data-card-index="${activeCardIdx}"]`
-        );
-        if (activeCardEl) {
-          activeCardEl.scrollIntoView({ block: "nearest", inline: "nearest" });
-        }
-      }
-      const rowEl = this.gridEl.querySelector(".fb-row.is-carry-target") || this.gridEl.querySelector(".fb-row.is-focused");
-      if (rowEl) {
-        rowEl.scrollIntoView({ block: "nearest", inline: "nearest" });
+      } else if (options.forceColumnSnap) {
+        this.snapCanvasToNearestColumn(Boolean(options.smooth));
       }
     });
   }
@@ -6186,10 +5664,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       this.carryAnchorX = anchorRect ? anchorRect.left : null;
       this.carryAnchorY = anchorRect ? anchorRect.top + anchorRect.height / 2 : null;
     }
-    const mode = this.plugin.settings.gridCols;
     if (direction === "left" || direction === "right") {
       let spatialHandled = false;
-      if (mode === "flow" && this.carryAnchorX !== null && this.carryAnchorY !== null) {
+      if (this.carryAnchorX !== null && this.carryAnchorY !== null) {
         const excludePath = justStarted ? normalizeFolderStr(this.renderedCards[this.focusedCardIndex]?.folderPath) : this.carryTargetFolderPath !== null ? normalizeFolderStr(this.carryTargetFolderPath) : null;
         const found = this.findFlowHorizontalCarryTarget(
           direction,
@@ -6219,7 +5696,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
           }
         }
       }
-    } else if (mode === "flow") {
+    } else {
       const allTargets = [];
       this.renderedCards.forEach((card, cardIdx) => {
         for (const t of this.getValidFolderTargetsInCard(card)) {
@@ -6258,60 +5735,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         this.carryTargetFolderPath = chosen.path;
         if (chosen.pos >= 0) {
           this.ensureFlowWindowIncludes(chosen.cardIdx, chosen.pos);
-        }
-      }
-    } else {
-      const card = this.renderedCards[this.carryCardIndex];
-      if (!card) return;
-      const targets = this.getValidFolderTargetsInCard(card);
-      if (targets.length === 0) return;
-      const stepToVerticalNeighborCard = (dir) => {
-        let probeIdx = this.carryCardIndex;
-        for (let guard = 0; guard < this.renderedCards.length; guard++) {
-          const neighborIdx = this.findVerticalNeighborCard(probeIdx, dir);
-          if (neighborIdx < 0) break;
-          const neighborTargets = this.getValidFolderTargetsInCard(this.renderedCards[neighborIdx]);
-          if (neighborTargets.length > 0) {
-            this.carryCardIndex = neighborIdx;
-            this.carryTargetFolderPath = dir === "up" ? neighborTargets[neighborTargets.length - 1].path : neighborTargets[0].path;
-            return true;
-          }
-          probeIdx = neighborIdx;
-        }
-        return false;
-      };
-      if (justStarted) {
-        const originPos = this.focusedItemKey === CARD_HEADER_KEY ? -1 : this.findFocusedCardAndIndex().itemIndex;
-        const filtered = targets.filter((t) => !this.isAllSourcesAlreadyInFolder(t.path));
-        if (direction === "up") {
-          const above = filtered.filter((t) => t.pos < originPos);
-          if (above.length > 0) {
-            this.carryTargetFolderPath = above[above.length - 1].path;
-          } else if (!stepToVerticalNeighborCard("up")) {
-            this.carryTargetFolderPath = filtered.length > 0 ? filtered[filtered.length - 1].path : targets[targets.length - 1].path;
-          }
-        } else {
-          const below = filtered.filter((t) => t.pos > originPos);
-          if (below.length > 0) {
-            this.carryTargetFolderPath = below[0].path;
-          } else if (!stepToVerticalNeighborCard("down")) {
-            this.carryTargetFolderPath = filtered.length > 0 ? filtered[0].path : targets[0].path;
-          }
-        }
-      } else {
-        const curIdx = targets.findIndex((t) => t.path === this.carryTargetFolderPath);
-        if (direction === "down") {
-          if (curIdx >= 0 && curIdx < targets.length - 1) {
-            this.carryTargetFolderPath = targets[curIdx + 1].path;
-          } else if (!stepToVerticalNeighborCard("down")) {
-            this.carryTargetFolderPath = targets[0].path;
-          }
-        } else {
-          if (curIdx > 0) {
-            this.carryTargetFolderPath = targets[curIdx - 1].path;
-          } else if (!stepToVerticalNeighborCard("up")) {
-            this.carryTargetFolderPath = targets[targets.length - 1].path;
-          }
         }
       }
     }
@@ -6841,11 +6264,11 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     }
     wrap.remove();
   }
-  playBodyExpandSlide(cardEl, cardIdx, bodyEl, isFlowMode) {
+  playBodyExpandSlide(cardEl, cardIdx, bodyEl) {
     if (typeof bodyEl.animate !== "function" || this.prefersReducedMotion()) return;
     const rows = Array.from(bodyEl.querySelectorAll(".fb-row"));
     const rawHeight = bodyEl.scrollHeight;
-    const canHeightSlide = rawHeight > 0 && rows.length <= SLIDE_MAX_ROWS && rawHeight <= SLIDE_MAX_FLOW_HEIGHT_PX && (!isFlowMode || this.isFlowSingleColumn(rows));
+    const canHeightSlide = rawHeight > 0 && rows.length <= SLIDE_MAX_ROWS && rawHeight <= SLIDE_MAX_FLOW_HEIGHT_PX && this.isFlowSingleColumn(rows);
     if (!canHeightSlide) {
       this.playGpuReveal(bodyEl, 140);
       return;
@@ -6871,7 +6294,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         this.activeSlideCleanups.delete(cardIdx);
       }
       bodyEl.removeClass("is-sliding");
-      if (!cancelled && isFlowMode) {
+      if (!cancelled) {
         this.scheduleFlowColResizersSync();
       }
     };
@@ -6883,13 +6306,13 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     anim.onfinish = () => finalize(false);
     anim.oncancel = () => finalize(true);
   }
-  playSubfolderExpandSlide(cardEl, cardIdx, folderPath, isFlowMode) {
+  playSubfolderExpandSlide(cardEl, cardIdx, folderPath) {
     if (this.prefersReducedMotion()) return;
     const descendants = this.findRenderedDescendantRows(cardIdx, folderPath);
     if (descendants.length === 0) return;
     const parent = descendants[0].parentElement;
     const contiguous = Boolean(parent) && descendants.every((r) => r.parentElement === parent);
-    const canTryHeightSlide = contiguous && descendants.length <= SLIDE_MAX_ROWS && (!isFlowMode || this.isFlowSingleColumn(descendants));
+    const canTryHeightSlide = contiguous && descendants.length <= SLIDE_MAX_ROWS && this.isFlowSingleColumn(descendants);
     if (!canTryHeightSlide || !parent) {
       for (const row of descendants) {
         this.playGpuReveal(row, 130);
@@ -6902,7 +6325,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       wrap.appendChild(row);
     }
     const rawHeight = wrap.scrollHeight;
-    if (rawHeight <= 0 || typeof wrap.animate !== "function" || isFlowMode && rawHeight > SLIDE_MAX_FLOW_HEIGHT_PX) {
+    if (rawHeight <= 0 || typeof wrap.animate !== "function" || rawHeight > SLIDE_MAX_FLOW_HEIGHT_PX) {
       this.unwrapSlideContainer(wrap);
       for (const row of descendants) {
         this.playGpuReveal(row, 130);
@@ -6910,13 +6333,12 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       return;
     }
     this.cancelCardSlide(cardIdx);
-    const targetHeight = isFlowMode ? rawHeight : Math.min(rawHeight, SLIDE_MAX_VISUAL_HEIGHT_PX);
     let settled = false;
     const anim = wrap.animate(
       [
         { height: "0px", opacity: 0 },
         { offset: 0.35, opacity: 0.85 },
-        { height: `${targetHeight}px`, opacity: 1 }
+        { height: `${rawHeight}px`, opacity: 1 }
       ],
       { duration: SLIDE_EXPAND_DURATION_MS, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }
     );
@@ -6927,7 +6349,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         this.activeSlideCleanups.delete(cardIdx);
       }
       this.unwrapSlideContainer(wrap);
-      if (!cancelled && isFlowMode) {
+      if (!cancelled) {
         this.scheduleFlowColResizersSync();
       }
     };
@@ -7012,7 +6434,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     if (this.prefersReducedMotion()) return false;
     const cardEl = this.gridEl.querySelector(`.fb-card[data-card-index="${cardIdx}"]`);
     if (!cardEl) return false;
-    const isFlowMode = this.plugin.settings.gridCols === "flow";
     const descendants = this.findRenderedDescendantRows(cardIdx, folderPath);
     if (descendants.length === 0) return false;
     const parent = descendants[0].parentElement;
@@ -7028,7 +6449,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       this.unwrapSlideContainer(wrap);
       return false;
     }
-    const canHeightSlide = descendants.length <= SLIDE_MAX_ROWS && (!isFlowMode || rawHeight <= SLIDE_MAX_FLOW_HEIGHT_PX && this.isFlowSingleColumn(descendants));
+    const canHeightSlide = descendants.length <= SLIDE_MAX_ROWS && rawHeight <= SLIDE_MAX_FLOW_HEIGHT_PX && this.isFlowSingleColumn(descendants);
     const cardModel = this.renderedCards[cardIdx];
     const prefix = `${folderPath}/`;
     if (cardModel) {
@@ -7052,7 +6473,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       }
     }
     this.syncFocusAndSelectionDOM();
-    const startHeight = isFlowMode ? rawHeight : Math.min(rawHeight, SLIDE_MAX_VISUAL_HEIGHT_PX);
+    const startHeight = rawHeight;
     let settled = false;
     const anim = canHeightSlide ? wrap.animate(
       [
@@ -7107,10 +6528,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       this.renderGridAndHeader();
       return;
     }
-    const isFlowMode = this.plugin.settings.gridCols === "flow";
     const q = this.searchQuery.trim().toLowerCase();
     const sectionKey = this.getCardOrderKey(cardModel);
-    const isCollapsed = isFlowMode && !cardModel.isRootCard && !q && this.plugin.isFlowSectionCollapsed(sectionKey);
+    const isCollapsed = !cardModel.isRootCard && !q && this.plugin.isFlowSectionCollapsed(sectionKey);
     cardModel.isCollapsedSection = isCollapsed;
     const nextItems = [];
     if (cardModel.isRecentCard) {
@@ -7137,20 +6557,18 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         applyNativeDecoration(this.app, cardModel.folderPath, hdrIcon, hdrTitle, "folder", !isCollapsed);
       }
     }
-    const flowCfg = isFlowMode ? this.plugin.getFlowWindowConfig(this.getFlowWindowKey(cardModel)) : null;
-    const limit = isFlowMode && !isCollapsed ? this.getFlowWindowLimit(cardModel, cardIdx) : cardModel.items.length;
-    const isScrollable = isFlowMode && !isCollapsed && Number.isFinite(limit) && cardModel.items.length > limit;
+    const flowCfg = this.plugin.getFlowWindowConfig(this.getFlowWindowKey(cardModel));
+    const limit = !isCollapsed ? this.getFlowWindowLimit(cardModel, cardIdx) : cardModel.items.length;
+    const isScrollable = !isCollapsed && Number.isFinite(limit) && cardModel.items.length > limit;
     if (isScrollable) cardEl.setAttribute("data-windowed", "true");
     else cardEl.removeAttribute("data-windowed");
-    if (isFlowMode) {
-      this.syncCardLockBadge(cardEl, cardIdx, Boolean(flowCfg?.locked));
-    }
+    this.syncCardLockBadge(cardEl, cardIdx, Boolean(flowCfg.locked));
     const countEl = cardEl.querySelector(".fb-count");
     if (countEl) {
       countEl.setText(this.formatFlowCountLabel(cardModel, isScrollable));
     }
     const isCarrying = this.carryPaths.length > 0;
-    const newBody = this.renderCardBodyAndFooter(cardEl, cardModel, cardIdx, isCarrying, isFlowMode);
+    const newBody = this.renderCardBodyAndFooter(cardEl, cardModel, cardIdx, isCarrying);
     if (newBody && prevScrollTop > 0) {
       newBody.scrollTop = prevScrollTop;
     }
@@ -7158,7 +6576,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       if (options.fastRevealOnly) {
         this.playGpuReveal(newBody, 115);
       } else {
-        this.playBodyExpandSlide(cardEl, cardIdx, newBody, isFlowMode);
+        this.playBodyExpandSlide(cardEl, cardIdx, newBody);
       }
       const newFooter = cardEl.querySelector(".fb-flow-scroll-footer");
       if (newFooter && typeof newFooter.animate === "function" && !this.prefersReducedMotion()) {
@@ -7171,16 +6589,14 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
           this.playGpuReveal(row, 115);
         }
       } else {
-        this.playSubfolderExpandSlide(cardEl, cardIdx, options.animateSubfolderPath, isFlowMode);
+        this.playSubfolderExpandSlide(cardEl, cardIdx, options.animateSubfolderPath);
       }
     }
     if (!options.skipSync) {
       this.syncFocusAndSelectionDOM();
       this.renderSelectionBar();
-      if (isFlowMode) {
-        this.reconcileFlowCardColumnBreaks();
-        this.scheduleFlowColResizersSync();
-      }
+      this.reconcileFlowCardColumnBreaks();
+      this.scheduleFlowColResizersSync();
     }
   }
   toggleFlowSectionInPlace(cardIdx, folderPath) {
@@ -7212,7 +6628,6 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         }
       }
     };
-    const isFlowMode = this.plugin.settings.gridCols === "flow";
     const curCard = this.renderedCards[this.focusedCardIndex];
     if (!curCard || curCard.isRootCard || curCard.isRecentCard) {
       const folderPaths = [];
@@ -7226,7 +6641,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         const folder = getFolderByPath(this.app, card.folderPath);
         if (folder) collectAllSubfolders(folder, folderPaths);
       });
-      if (isFlowMode && sectionPaths.length > 0) {
+      if (sectionPaths.length > 0) {
         void this.plugin.setFlowSectionsCollapsedBatch(sectionPaths, !expanded);
       }
       if (folderPaths.length > 0) {
@@ -7235,14 +6650,15 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       this.renderedCards.forEach((card, idx) => {
         if (card.isRootCard) return;
         this.patchCardInPlace(idx, {
-          animateBody: expanded && isFlowMode && prevCollapsedIdx.has(idx),
+          animateBody: expanded && prevCollapsedIdx.has(idx),
           fastRevealOnly: true,
           skipSync: true
         });
       });
       this.syncFocusAndSelectionDOM();
       this.renderSelectionBar();
-      if (isFlowMode) this.scheduleFlowColResizersSync();
+      this.reconcileFlowCardColumnBreaks();
+      this.scheduleFlowColResizersSync();
       return;
     }
     const cardIdx = this.focusedCardIndex;
@@ -7254,7 +6670,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       collectAllSubfolders(targetFolder, subfolders);
     }
     if (expanded) {
-      const wasSectionCollapsed = isFlowMode && this.plugin.isFlowSectionCollapsed(curCard.folderPath);
+      const wasSectionCollapsed = this.plugin.isFlowSectionCollapsed(curCard.folderPath);
       if (wasSectionCollapsed) {
         void this.plugin.setFlowSectionsCollapsedBatch([curCard.folderPath], false);
       }
@@ -7278,14 +6694,12 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         if (!this.playSubfolderCollapseSlide(cardIdx, targetFolderPath)) {
           this.patchCardInPlace(cardIdx);
         }
-      } else if (isFlowMode) {
+      } else {
         void this.plugin.setFlowSectionsCollapsedBatch([curCard.folderPath], true);
         this.focusedItemKey = CARD_HEADER_KEY;
         if (!this.playFlowSectionCollapseSlide(cardIdx, curCard.folderPath)) {
           this.patchCardInPlace(cardIdx);
         }
-      } else {
-        this.patchCardInPlace(cardIdx);
       }
     }
     this.scrollFocusedIntoView();
@@ -7340,12 +6754,12 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     if (targetIdx === -1) return;
     const insertIdx = position === "before" ? targetIdx : targetIdx + 1;
     allCardKeys.splice(insertIdx, 0, sourceKey);
-    await this.plugin.setFolderOrder(this.plugin.settings.gridCols, this.currentFolderPath, allCardKeys);
+    await this.plugin.setFolderOrder(this.currentFolderPath, allCardKeys);
     this.renderAll();
     const newCardIdx = this.renderedCards.findIndex((c) => this.getCardOrderKey(c) === sourceKey);
     if (newCardIdx >= 0) {
       const movedCard = this.renderedCards[newCardIdx];
-      if (movedCard.isRootCard && this.plugin.settings.gridCols === "flow" && newCardIdx === 0) {
+      if (movedCard.isRootCard && newCardIdx === 0) {
         this.focusCardItem(newCardIdx, 0, { clearSelection: true, updatePreview: false });
       } else {
         this.focusCardHeader(newCardIdx);
@@ -7402,69 +6816,46 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     const rect = anchorEl.getBoundingClientRect();
     menu.showAtPosition({ x: Math.round(rect.left), y: Math.round(rect.bottom + 4) });
   }
-  // [ID 6.5.90] 현재 화면 카드 크기 일괄 적용 드롭다운 메뉴 (Flow · Vertical · Horizontal 모드 자동 적응)
+  // [ID 6.5.90] 현재 화면 카드 크기 일괄 적용 드롭다운 메뉴
   // -> 실수로 전체 볼트를 덮어쓰지 않도록 현재 화면 카드에만 적용하며, 직전 스냅샷을 undoStack에 저장해 Cmd+Z 복원을 지원함.
   openBatchCardSizeMenu(anchorEl) {
     const menu = new import_obsidian7.Menu();
-    const mode = this.plugin.settings.gridCols;
     const cards = this.renderedCards;
     const hasCards = cards.length > 0;
-    if (mode === "flow") {
-      const flowOptions = [
-        {
-          spec: "sm",
-          title: i18n.flowPresetSmAria(),
-          shortLabel: i18n.flowPresetSm(),
-          icon: this.pickAvailableIcon(["minimize-2", "chevrons-down-up"])
-        },
-        {
-          spec: "md",
-          title: i18n.flowPresetMdAria(),
-          shortLabel: i18n.flowPresetMd(),
-          icon: this.pickAvailableIcon(["equal", "minus", "list"])
-        },
-        {
-          spec: "lg",
-          title: i18n.flowPresetLgAria(),
-          shortLabel: i18n.flowPresetLg(),
-          icon: this.pickAvailableIcon(["maximize-2", "chevrons-up-down"])
-        },
-        {
-          spec: "inf",
-          title: i18n.batchFlowSizeInf(),
-          shortLabel: i18n.flowPresetInf(),
-          icon: this.pickAvailableIcon(["infinity", "unfold-vertical", "expand", "maximize"])
-        }
-      ];
-      for (const opt of flowOptions) {
-        const isAllMatch = hasCards && cards.every((c) => {
-          const cfg = this.plugin.getFlowWindowConfig(this.getFlowWindowKey(c));
-          return cfg.preset === opt.spec;
-        });
-        menu.addItem(
-          (item) => item.setTitle(opt.title).setIcon(opt.icon).setChecked(isAllMatch).setDisabled(!hasCards).onClick(() => {
-            void this.applyBatchFlowCardSize(opt.spec, opt.shortLabel);
-          })
-        );
+    const flowOptions = [
+      {
+        spec: "sm",
+        title: i18n.flowPresetSmAria(),
+        shortLabel: i18n.flowPresetSm(),
+        icon: this.pickAvailableIcon(["minimize-2", "chevrons-down-up"])
+      },
+      {
+        spec: "md",
+        title: i18n.flowPresetMdAria(),
+        shortLabel: i18n.flowPresetMd(),
+        icon: this.pickAvailableIcon(["equal", "minus", "list"])
+      },
+      {
+        spec: "lg",
+        title: i18n.flowPresetLgAria(),
+        shortLabel: i18n.flowPresetLg(),
+        icon: this.pickAvailableIcon(["maximize-2", "chevrons-up-down"])
+      },
+      {
+        spec: "inf",
+        title: i18n.batchFlowSizeInf(),
+        shortLabel: i18n.flowPresetInf(),
+        icon: this.pickAvailableIcon(["infinity", "unfold-vertical", "expand", "maximize"])
       }
-    } else {
-      const gridMode = mode;
-      const allowedUnits = this.getAllowedCardRowUnits(this.getCardGridAvailHeight());
-      const allAutoDefault = hasCards && cards.every((c) => this.plugin.getCardRowUnits(gridMode, this.getCardOrderKey(c)) === null);
-      for (const units of allowedUnits) {
-        const label = this.formatCardRowUnitsLabel(units);
-        const isAllMatch = hasCards && cards.every((c) => this.plugin.getCardRowUnits(gridMode, this.getCardOrderKey(c)) === units);
-        const icon = units <= 4 ? this.pickAvailableIcon(["minimize-2", "chevrons-down-up"]) : units <= 6 ? this.pickAvailableIcon(["equal", "minus", "rows-2"]) : this.pickAvailableIcon(["maximize-2", "chevrons-up-down"]);
-        menu.addItem(
-          (item) => item.setTitle(label).setIcon(icon).setChecked(isAllMatch).setDisabled(!hasCards).onClick(() => {
-            void this.applyBatchGridCardSize(gridMode, units, label);
-          })
-        );
-      }
-      menu.addSeparator();
+    ];
+    for (const opt of flowOptions) {
+      const isAllMatch = hasCards && cards.every((c) => {
+        const cfg = this.plugin.getFlowWindowConfig(this.getFlowWindowKey(c));
+        return cfg.preset === opt.spec;
+      });
       menu.addItem(
-        (item) => item.setTitle(i18n.batchGridSizeAuto()).setIcon("rotate-ccw").setChecked(allAutoDefault).setDisabled(!hasCards).onClick(() => {
-          void this.applyBatchGridCardSize(gridMode, null, i18n.batchGridSizeAutoShort());
+        (item) => item.setTitle(opt.title).setIcon(opt.icon).setChecked(isAllMatch).setDisabled(!hasCards).onClick(() => {
+          void this.applyBatchFlowCardSize(opt.spec, opt.shortLabel);
         })
       );
     }
@@ -7493,42 +6884,16 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     if (changedUndoEntries.length > 0) {
       this.pushUndoEntry({ kind: "flow-size", entries: changedUndoEntries });
       await this.plugin.setFlowWindowSizeSpecsBatch(batchUpdates);
-      if (this.plugin.settings.gridCols === "flow") {
-        this.renderGrid(this.renderedCards);
-        this.syncFocusAndSelectionDOM();
-        this.scrollFocusedIntoView();
-      }
-    }
-    new import_obsidian7.Notice(i18n.batchCardSizeApplied(label, cards.length));
-  }
-  async applyBatchGridCardSize(gridMode, units, label) {
-    const cards = this.renderedCards;
-    if (cards.length === 0) return;
-    const changedUndoEntries = [];
-    const batchUpdates = [];
-    for (const card of cards) {
-      const key = this.getCardOrderKey(card);
-      const prevUnits = this.plugin.getCardRowUnits(gridMode, key);
-      if (prevUnits !== units) {
-        changedUndoEntries.push({ key, prevUnits });
-      }
-      batchUpdates.push({ key, units });
-    }
-    if (changedUndoEntries.length > 0) {
-      this.pushUndoEntry({ kind: "grid-size", mode: gridMode, entries: changedUndoEntries });
-      await this.plugin.setCardRowUnitsBatch(gridMode, batchUpdates);
-      if (this.plugin.settings.gridCols === gridMode) {
-        this.syncCardRowSpansInPlace();
-        this.scheduleFlowColResizersSync();
-      }
+      this.renderGrid(this.renderedCards);
+      this.syncFocusAndSelectionDOM();
+      this.scrollFocusedIntoView();
     }
     new import_obsidian7.Notice(i18n.batchCardSizeApplied(label, cards.length));
   }
   async applyOneShotFolderSort(criterion) {
-    const mode = this.plugin.settings.gridCols;
     const parentPath = this.currentFolderPath;
     if (criterion === "name-asc") {
-      await this.plugin.clearFolderOrder(mode, parentPath);
+      await this.plugin.clearFolderOrder(parentPath);
       this.renderAll();
       return;
     }
@@ -7565,7 +6930,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     for (const f of childFolders) {
       orderedKeys.push(normalizeFolderRef(f));
     }
-    await this.plugin.setFolderOrder(mode, parentPath, orderedKeys);
+    await this.plugin.setFolderOrder(parentPath, orderedKeys);
     this.renderAll();
   }
   async shiftFolderCardOrder(delta) {
@@ -7580,7 +6945,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     if (nextIdx < 0 || nextIdx >= allCardKeys.length) return;
     const [moved] = allCardKeys.splice(idx, 1);
     allCardKeys.splice(nextIdx, 0, moved);
-    await this.plugin.setFolderOrder(this.plugin.settings.gridCols, this.currentFolderPath, allCardKeys);
+    await this.plugin.setFolderOrder(this.currentFolderPath, allCardKeys);
     this.renderAll();
     const newCardIdx = this.renderedCards.findIndex((c) => this.getCardOrderKey(c) === moved);
     if (newCardIdx >= 0) {
@@ -7592,7 +6957,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
             clearSelection: true,
             updatePreview: false
           });
-        } else if (this.plugin.settings.gridCols === "flow" && newCardIdx === 0) {
+        } else if (newCardIdx === 0) {
           this.focusCardItem(newCardIdx, 0, { clearSelection: true, updatePreview: false });
         } else {
           this.focusCardHeader(newCardIdx);
@@ -7776,61 +7141,56 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     if (!this.canvasEl) return;
     const x = this.dragPointerX;
     const y = this.dragPointerY;
-    const mode = this.plugin.settings.gridCols;
     let inAnyEdge = false;
-    let cardScrolledVertically = false;
     const cardEl = this.dragCardHoverEl;
     if (this.activeDragPaths.length > 0 && cardEl && cardEl.isConnected) {
       const cardEdge = 34;
-      if (mode === "flow") {
-        if (cardEl.getAttribute("data-windowed") === "true") {
-          const cardIdx = Number(cardEl.dataset.cardIndex);
-          const cardModel = this.renderedCards[cardIdx];
-          if (cardModel && !cardModel.isCollapsedSection) {
-            const limit = this.getFlowWindowLimit(cardModel, cardIdx);
-            const maxOffset = Number.isFinite(limit) ? Math.max(0, cardModel.items.length - limit) : 0;
-            if (maxOffset > 0) {
-              const colW = this.getEffectiveFlowColWidth();
-              const rows = Array.from(cardEl.querySelectorAll(".fb-row"));
-              let segTop = Infinity;
-              let segBottom = -Infinity;
-              for (const rEl of rows) {
-                const rr = rEl.getBoundingClientRect();
-                if (rr.width <= 0 || rr.height <= 0) continue;
-                if (Math.abs(rr.left + rr.width / 2 - x) <= colW / 2 + 18) {
-                  if (rr.top < segTop) segTop = rr.top;
-                  if (rr.bottom > segBottom) segBottom = rr.bottom;
-                }
+      if (cardEl.getAttribute("data-windowed") === "true") {
+        const cardIdx = Number(cardEl.dataset.cardIndex);
+        const cardModel = this.renderedCards[cardIdx];
+        if (cardModel && !cardModel.isCollapsedSection) {
+          const limit = this.getFlowWindowLimit(cardModel, cardIdx);
+          const maxOffset = Number.isFinite(limit) ? Math.max(0, cardModel.items.length - limit) : 0;
+          if (maxOffset > 0) {
+            const colW = this.getEffectiveFlowColWidth();
+            const rows = Array.from(cardEl.querySelectorAll(".fb-row"));
+            let segTop = Infinity;
+            let segBottom = -Infinity;
+            for (const rEl of rows) {
+              const rr = rEl.getBoundingClientRect();
+              if (rr.width <= 0 || rr.height <= 0) continue;
+              if (Math.abs(rr.left + rr.width / 2 - x) <= colW / 2 + 18) {
+                if (rr.top < segTop) segTop = rr.top;
+                if (rr.bottom > segBottom) segBottom = rr.bottom;
               }
-              if (segTop < segBottom) {
-                const curOffset = this.getFlowWindowOffset(cardModel);
-                let dir = 0;
-                let ratio = 0;
-                if (y >= segTop - 16 && y - segTop < cardEdge && curOffset > 0) {
-                  dir = -1;
-                  ratio = Math.max(0, Math.min(1, (cardEdge - Math.max(0, y - segTop)) / cardEdge));
-                } else if (y <= segBottom + 16 && segBottom - y < cardEdge && curOffset < maxOffset) {
-                  dir = 1;
-                  ratio = Math.max(0, Math.min(1, (cardEdge - Math.max(0, segBottom - y)) / cardEdge));
-                }
-                if (dir !== 0) {
-                  inAnyEdge = true;
-                  cardScrolledVertically = true;
-                  if (this.dragEdgeEnteredAt === 0) this.dragEdgeEnteredAt = now;
-                  if (now - this.dragEdgeEnteredAt >= 150) {
-                    this.dragFlowStepAccum += dt * (1 + ratio * 1.4);
-                    if (this.dragFlowStepAccum >= 160) {
-                      this.dragFlowStepAccum = 0;
-                      const nextOffset = Math.max(0, Math.min(maxOffset, curOffset + dir));
-                      if (nextOffset !== curOffset) {
-                        this.flowScrollOffsets.set(this.getFlowWindowKey(cardModel), nextOffset);
-                        this.updateFlowWindowDOM(cardIdx);
-                        if (this.currentDropSubfolderKey) {
-                          const sep = this.currentDropSubfolderKey.indexOf("::");
-                          if (sep >= 0) {
-                            const subPath = this.currentDropSubfolderKey.slice(sep + 2);
-                            this.setSubfolderDropHighlight(cardEl, subPath, true);
-                          }
+            }
+            if (segTop < segBottom) {
+              const curOffset = this.getFlowWindowOffset(cardModel);
+              let dir = 0;
+              let ratio = 0;
+              if (y >= segTop - 16 && y - segTop < cardEdge && curOffset > 0) {
+                dir = -1;
+                ratio = Math.max(0, Math.min(1, (cardEdge - Math.max(0, y - segTop)) / cardEdge));
+              } else if (y <= segBottom + 16 && segBottom - y < cardEdge && curOffset < maxOffset) {
+                dir = 1;
+                ratio = Math.max(0, Math.min(1, (cardEdge - Math.max(0, segBottom - y)) / cardEdge));
+              }
+              if (dir !== 0) {
+                inAnyEdge = true;
+                if (this.dragEdgeEnteredAt === 0) this.dragEdgeEnteredAt = now;
+                if (now - this.dragEdgeEnteredAt >= 150) {
+                  this.dragFlowStepAccum += dt * (1 + ratio * 1.4);
+                  if (this.dragFlowStepAccum >= 160) {
+                    this.dragFlowStepAccum = 0;
+                    const nextOffset = Math.max(0, Math.min(maxOffset, curOffset + dir));
+                    if (nextOffset !== curOffset) {
+                      this.flowScrollOffsets.set(this.getFlowWindowKey(cardModel), nextOffset);
+                      this.updateFlowWindowDOM(cardIdx);
+                      if (this.currentDropSubfolderKey) {
+                        const sep = this.currentDropSubfolderKey.indexOf("::");
+                        if (sep >= 0) {
+                          const subPath = this.currentDropSubfolderKey.slice(sep + 2);
+                          this.setSubfolderDropHighlight(cardEl, subPath, true);
                         }
                       }
                     }
@@ -7840,80 +7200,27 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
             }
           }
         }
-      } else {
-        const bodyEl = cardEl.querySelector(".fb-card-body");
-        if (bodyEl && bodyEl.scrollHeight > bodyEl.clientHeight + 1) {
-          const br = bodyEl.getBoundingClientRect();
-          if (x >= br.left && x <= br.right && y >= br.top && y <= br.bottom) {
-            const maxScroll = bodyEl.scrollHeight - bodyEl.clientHeight;
-            let dir = 0;
-            let ratio = 0;
-            if (y - br.top < cardEdge && bodyEl.scrollTop > 0) {
-              dir = -1;
-              ratio = Math.max(0, Math.min(1, (cardEdge - (y - br.top)) / cardEdge));
-            } else if (br.bottom - y < cardEdge && bodyEl.scrollTop < maxScroll) {
-              dir = 1;
-              ratio = Math.max(0, Math.min(1, (cardEdge - (br.bottom - y)) / cardEdge));
-            }
-            if (dir !== 0) {
-              inAnyEdge = true;
-              cardScrolledVertically = true;
-              if (this.dragEdgeEnteredAt === 0) this.dragEdgeEnteredAt = now;
-              if (now - this.dragEdgeEnteredAt >= 150) {
-                const speed = 135 + ratio * 320;
-                bodyEl.scrollTop = Math.max(0, Math.min(maxScroll, bodyEl.scrollTop + dir * speed * (dt / 1e3)));
-              }
-            }
-          }
-        }
       }
     }
     const cr = this.canvasEl.getBoundingClientRect();
     const canvasEdge = 44;
-    if (this.canvasEl.hasClass("is-horizontal-scroll")) {
-      const maxLeft = this.canvasEl.scrollWidth - this.canvasEl.clientWidth;
-      if (maxLeft > 1 && y >= cr.top && y <= cr.bottom) {
-        let dir = 0;
-        let ratio = 0;
-        if (x >= cr.left && x - cr.left < canvasEdge && this.canvasEl.scrollLeft > 0) {
-          dir = -1;
-          ratio = Math.max(0, Math.min(1, (canvasEdge - (x - cr.left)) / canvasEdge));
-        } else if (x <= cr.right && cr.right - x < canvasEdge && this.canvasEl.scrollLeft < maxLeft) {
-          dir = 1;
-          ratio = Math.max(0, Math.min(1, (canvasEdge - (cr.right - x)) / canvasEdge));
-        }
-        if (dir !== 0) {
-          inAnyEdge = true;
-          if (this.dragEdgeEnteredAt === 0) this.dragEdgeEnteredAt = now;
-          if (now - this.dragEdgeEnteredAt >= 150) {
-            const speed = 220 + ratio * 520;
-            this.canvasEl.scrollLeft = Math.max(0, Math.min(maxLeft, this.canvasEl.scrollLeft + dir * speed * (dt / 1e3)));
-          }
-        }
+    const maxLeft = this.canvasEl.scrollWidth - this.canvasEl.clientWidth;
+    if (maxLeft > 1 && y >= cr.top && y <= cr.bottom) {
+      let dir = 0;
+      let ratio = 0;
+      if (x >= cr.left && x - cr.left < canvasEdge && this.canvasEl.scrollLeft > 0) {
+        dir = -1;
+        ratio = Math.max(0, Math.min(1, (canvasEdge - (x - cr.left)) / canvasEdge));
+      } else if (x <= cr.right && cr.right - x < canvasEdge && this.canvasEl.scrollLeft < maxLeft) {
+        dir = 1;
+        ratio = Math.max(0, Math.min(1, (canvasEdge - (cr.right - x)) / canvasEdge));
       }
-    } else {
-      const maxTop = this.canvasEl.scrollHeight - this.canvasEl.clientHeight;
-      const strictOuterEdge = 24;
-      const distTop = y - cr.top;
-      const distBottom = cr.bottom - y;
-      const allowCanvasVert = !cardScrolledVertically || distTop < strictOuterEdge || distBottom < strictOuterEdge;
-      if (allowCanvasVert && maxTop > 1 && x >= cr.left && x <= cr.right) {
-        let dir = 0;
-        let ratio = 0;
-        if (distTop >= 0 && distTop < canvasEdge && this.canvasEl.scrollTop > 0) {
-          dir = -1;
-          ratio = Math.max(0, Math.min(1, (canvasEdge - distTop) / canvasEdge));
-        } else if (distBottom >= 0 && distBottom < canvasEdge && this.canvasEl.scrollTop < maxTop) {
-          dir = 1;
-          ratio = Math.max(0, Math.min(1, (canvasEdge - distBottom) / canvasEdge));
-        }
-        if (dir !== 0) {
-          inAnyEdge = true;
-          if (this.dragEdgeEnteredAt === 0) this.dragEdgeEnteredAt = now;
-          if (now - this.dragEdgeEnteredAt >= 150) {
-            const speed = 200 + ratio * 460;
-            this.canvasEl.scrollTop = Math.max(0, Math.min(maxTop, this.canvasEl.scrollTop + dir * speed * (dt / 1e3)));
-          }
+      if (dir !== 0) {
+        inAnyEdge = true;
+        if (this.dragEdgeEnteredAt === 0) this.dragEdgeEnteredAt = now;
+        if (now - this.dragEdgeEnteredAt >= 150) {
+          const speed = 220 + ratio * 520;
+          this.canvasEl.scrollLeft = Math.max(0, Math.min(maxLeft, this.canvasEl.scrollLeft + dir * speed * (dt / 1e3)));
         }
       }
     }
@@ -7944,8 +7251,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
       const rect = cardEl.getBoundingClientRect();
-      const isFlow = this.plugin.settings.gridCols === "flow";
-      const pos = isFlow ? e.clientY < rect.top + rect.height / 2 ? "before" : "after" : e.clientX < rect.left + rect.width / 2 ? "before" : "after";
+      const pos = e.clientY < rect.top + rect.height / 2 ? "before" : "after";
       if (this.reorderTargetEl !== cardEl || this.reorderPosition !== pos) {
         this.clearReorderHighlight();
         this.reorderTargetEl = cardEl;
@@ -8166,22 +7472,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       await this.plugin.setFlowWindowSizeSpecsBatch(
         entry.entries.map((it) => ({ key: it.key, spec: it.prevSpec }))
       );
-      if (this.plugin.settings.gridCols === "flow") {
-        this.renderGrid(this.renderedCards);
-        this.syncFocusAndSelectionDOM();
-      }
-      new import_obsidian7.Notice(i18n.undidCardSize(entry.entries.length));
-      return;
-    }
-    if (entry.kind === "grid-size") {
-      await this.plugin.setCardRowUnitsBatch(
-        entry.mode,
-        entry.entries.map((it) => ({ key: it.key, units: it.prevUnits }))
-      );
-      if (this.plugin.settings.gridCols === entry.mode) {
-        this.syncCardRowSpansInPlace();
-        this.scheduleFlowColResizersSync();
-      }
+      this.renderGrid(this.renderedCards);
+      this.syncFocusAndSelectionDOM();
       new import_obsidian7.Notice(i18n.undidCardSize(entry.entries.length));
       return;
     }
@@ -8234,38 +7526,11 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     if (this.isEventTargetOutsideBoard(evt?.target ?? null)) return false;
     return this.app.workspace.getActiveViewOfType(_FolderBoardView) === this;
   }
-  // [ID 6.5.24] Vertical · Horizontal · Flow 모드에서 동일 열의 바로 위·아래 카드/섹션 탐색
-  // -> getBoundingClientRect() 화면 좌표를 사용해 세로·가로 스크롤 그리드 양쪽에서 동일 열 카드만 정확히 매칭함.
+  // [ID 6.5.24] Flow 연속 다단 모드에서 바로 위·아래 폴더 섹션 탐색
   findVerticalNeighborCard(cardIdx, direction) {
     if (this.plugin.settings.verticalEdgeBehavior !== "adaptive") return -1;
-    if (this.plugin.settings.gridCols === "flow") {
-      const next = cardIdx + (direction === "down" ? 1 : -1);
-      return next >= 0 && next < this.renderedCards.length ? next : -1;
-    }
-    const cardEls = Array.from(this.gridEl.querySelectorAll(".fb-card"));
-    const curEl = cardEls.find((el) => Number(el.dataset.cardIndex) === cardIdx);
-    if (!curEl) return -1;
-    const curRect = curEl.getBoundingClientRect();
-    const threshold = 8;
-    const sameColTolerance = 28;
-    let bestIdx = -1;
-    let bestRowDist = Infinity;
-    for (const el of cardEls) {
-      const idx = Number(el.dataset.cardIndex);
-      if (idx === cardIdx) continue;
-      const r = el.getBoundingClientRect();
-      const dy = r.top - curRect.top;
-      if (direction === "down" && dy <= threshold) continue;
-      if (direction === "up" && dy >= -threshold) continue;
-      const colDist = Math.abs(r.left - curRect.left);
-      if (colDist > sameColTolerance) continue;
-      const rowDist = Math.abs(dy);
-      if (rowDist < bestRowDist) {
-        bestRowDist = rowDist;
-        bestIdx = idx;
-      }
-    }
-    return bestIdx;
+    const next = cardIdx + (direction === "down" ? 1 : -1);
+    return next >= 0 && next < this.renderedCards.length ? next : -1;
   }
   // [ID 6.5.65] Vertical/Horizontal 다단 카드 모드 공간 좌표 기반 좌/우 인접 카드 탐색
   // -> Horizontal(column dense) 및 높이 가변 그리드에서도 인덱스 순서가 아닌 실제 시각적 좌/우 카드로 자연 이동함.
@@ -8582,7 +7847,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       return;
     }
     if (!meta && !e.shiftKey && !e.altKey && code === "KeyL") {
-      if (this.plugin.settings.gridCols === "flow" && this.renderedCards[this.focusedCardIndex]) {
+      if (this.renderedCards[this.focusedCardIndex]) {
         e.preventDefault();
         e.stopPropagation();
         void this.toggleFlowCardHeightLock(this.focusedCardIndex);
@@ -8679,37 +7944,29 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       e.preventDefault();
       e.stopPropagation();
       const dir = e.key === "ArrowRight" ? "right" : "left";
-      if (this.plugin.settings.gridCols === "flow") {
-        const spatial = this.findFlowHorizontalNavTarget(dir);
-        if (spatial) {
-          const targetCard = this.renderedCards[spatial.cardIdx];
-          if (targetCard) {
-            if (spatial.itemKey === CARD_HEADER_KEY) {
-              if (!targetCard.isRootCard) {
-                this.focusCardHeader(spatial.cardIdx);
-              } else {
-                this.focusCardItem(spatial.cardIdx, 0, { clearSelection: true, updatePreview: true });
-              }
-              return;
+      const spatial = this.findFlowHorizontalNavTarget(dir);
+      if (spatial) {
+        const targetCard = this.renderedCards[spatial.cardIdx];
+        if (targetCard) {
+          if (spatial.itemKey === CARD_HEADER_KEY) {
+            if (!targetCard.isRootCard) {
+              this.focusCardHeader(spatial.cardIdx);
+            } else {
+              this.focusCardItem(spatial.cardIdx, 0, { clearSelection: true, updatePreview: true });
             }
-            const itemIdx = targetCard.items.findIndex((it) => it.key === spatial.itemKey);
-            this.focusCardItem(spatial.cardIdx, itemIdx >= 0 ? itemIdx : 0, {
-              clearSelection: true,
-              updatePreview: true
-            });
             return;
           }
+          const itemIdx = targetCard.items.findIndex((it) => it.key === spatial.itemKey);
+          this.focusCardItem(spatial.cardIdx, itemIdx >= 0 ? itemIdx : 0, {
+            clearSelection: true,
+            updatePreview: true
+          });
+          return;
         }
-        const spatialCardIdx = this.findCardHorizontalNeighbor(this.focusedCardIndex, dir);
-        if (spatialCardIdx >= 0) {
-          this.jumpToCardByIndex(spatialCardIdx);
-        }
-        return;
       }
-      if (this.renderedCards.length > 0) {
-        const delta = dir === "right" ? 1 : -1;
-        const nextIdx = (this.focusedCardIndex + delta + this.renderedCards.length) % this.renderedCards.length;
-        this.jumpToCardByIndex(nextIdx);
+      const spatialCardIdx = this.findCardHorizontalNeighbor(this.focusedCardIndex, dir);
+      if (spatialCardIdx >= 0) {
+        this.jumpToCardByIndex(spatialCardIdx);
       }
       return;
     }
@@ -8718,7 +7975,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       e.stopPropagation();
       const { card, itemIndex } = this.findFocusedCardAndIndex();
       if (!card) return;
-      const hasHeaderStop = !card.isRootCard || this.plugin.settings.gridCols !== "flow" || this.focusedCardIndex > 0;
+      const hasHeaderStop = !card.isRootCard || this.focusedCardIndex > 0;
       const onHeader = this.focusedItemKey === CARD_HEADER_KEY;
       const count = card.items.length;
       const shouldLoopAtEdge = this.plugin.settings.verticalEdgeBehavior === "loop";
@@ -8835,7 +8092,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       e.preventDefault();
       e.stopPropagation();
       const { card, item } = this.findFocusedCardAndIndex();
-      if (this.plugin.settings.gridCols === "flow" && this.focusedItemKey === CARD_HEADER_KEY && card && !card.isRootCard) {
+      if (this.focusedItemKey === CARD_HEADER_KEY && card && !card.isRootCard) {
         this.toggleFlowSectionInPlace(this.focusedCardIndex, this.getCardOrderKey(card));
         return;
       }
@@ -9624,87 +8881,93 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
       DEFAULT_SETTINGS,
       saved
     );
+    let didMigrateLegacyLayout = false;
     const rawLayout = saved?.gridCols;
-    if (rawLayout === 2 || rawLayout === 3 || rawLayout === 4) {
-      this.settings.gridCols = "vertical";
-      if (typeof saved?.verticalCols !== "number") {
-        this.settings.verticalCols = rawLayout;
+    let prevLegacyMode = "flow";
+    if (rawLayout === "horizontal" || rawLayout === "scroll") {
+      prevLegacyMode = "horizontal";
+    } else if (rawLayout === "vertical" || rawLayout === "auto" || rawLayout === 2 || rawLayout === 3 || rawLayout === 4) {
+      prevLegacyMode = "vertical";
+    }
+    const legacyObj = this.settings;
+    for (const legacyKey of ["gridCols", "verticalCols", "horizontalCols", "cardRowUnitsByMode", "cardRowUnits", "tallGridCards", "folderOrder"]) {
+      if (legacyKey in legacyObj) {
+        delete legacyObj[legacyKey];
+        didMigrateLegacyLayout = true;
       }
-    } else if (rawLayout === "auto") {
-      this.settings.gridCols = "vertical";
-    } else if (rawLayout === "scroll") {
-      this.settings.gridCols = "horizontal";
-    } else if (this.settings.gridCols !== "flow" && this.settings.gridCols !== "vertical" && this.settings.gridCols !== "horizontal") {
-      this.settings.gridCols = DEFAULT_SETTINGS.gridCols;
-    }
-    if (typeof this.settings.verticalCols !== "number" || !Number.isFinite(this.settings.verticalCols)) {
-      this.settings.verticalCols = DEFAULT_SETTINGS.verticalCols;
-    } else {
-      this.settings.verticalCols = Math.max(1, Math.min(6, Math.round(this.settings.verticalCols)));
-    }
-    if (typeof this.settings.horizontalCols !== "number" || !Number.isFinite(this.settings.horizontalCols)) {
-      this.settings.horizontalCols = DEFAULT_SETTINGS.horizontalCols;
-    } else {
-      this.settings.horizontalCols = Math.max(1, Math.min(6, Math.round(this.settings.horizontalCols)));
-    }
-    const savedUnitsByMode = saved?.cardRowUnitsByMode;
-    this.settings.cardRowUnitsByMode = {
-      vertical: savedUnitsByMode?.vertical && typeof savedUnitsByMode.vertical === "object" ? { ...savedUnitsByMode.vertical } : {},
-      horizontal: savedUnitsByMode?.horizontal && typeof savedUnitsByMode.horizontal === "object" ? { ...savedUnitsByMode.horizontal } : {}
-    };
-    if (saved?.cardRowUnits && typeof saved.cardRowUnits === "object") {
-      for (const [k, v] of Object.entries(saved.cardRowUnits)) {
-        if (typeof v === "number" && Number.isFinite(v) && !(k in this.settings.cardRowUnitsByMode.vertical)) {
-          this.settings.cardRowUnitsByMode.vertical[k] = v;
-        }
-      }
-      delete this.settings.cardRowUnits;
-    }
-    if (Array.isArray(this.settings.tallGridCards) && this.settings.tallGridCards.length > 0) {
-      for (const k of this.settings.tallGridCards) {
-        if (!(k in this.settings.cardRowUnitsByMode.vertical)) {
-          this.settings.cardRowUnitsByMode.vertical[k] = 12;
-        }
-      }
-      delete this.settings.tallGridCards;
     }
     const savedOrderByMode = saved?.folderOrderByMode;
-    this.settings.folderOrderByMode = {
-      flow: savedOrderByMode?.flow && typeof savedOrderByMode.flow === "object" ? { ...savedOrderByMode.flow } : {},
-      vertical: savedOrderByMode?.vertical && typeof savedOrderByMode.vertical === "object" ? { ...savedOrderByMode.vertical } : {},
-      horizontal: savedOrderByMode?.horizontal && typeof savedOrderByMode.horizontal === "object" ? { ...savedOrderByMode.horizontal } : {}
-    };
-    if (saved?.folderOrder && typeof saved.folderOrder === "object") {
-      const legacyEntries = Object.entries(saved.folderOrder);
-      if (legacyEntries.length > 0) {
-        for (const mode of ["flow", "vertical", "horizontal"]) {
-          if (Object.keys(this.settings.folderOrderByMode[mode]).length === 0) {
-            for (const [parentKey, list] of legacyEntries) {
-              if (Array.isArray(list)) {
-                this.settings.folderOrderByMode[mode][parentKey] = [...list];
-              }
-            }
-          }
+    const flowOrders = savedOrderByMode?.flow && typeof savedOrderByMode.flow === "object" ? { ...savedOrderByMode.flow } : {};
+    const orderPriority = prevLegacyMode === "vertical" ? ["vertical", "horizontal"] : ["horizontal", "vertical"];
+    for (const srcMode of orderPriority) {
+      const bucket = savedOrderByMode?.[srcMode];
+      if (!bucket || typeof bucket !== "object") continue;
+      for (const [parentKey, list] of Object.entries(bucket)) {
+        if (Array.isArray(list) && list.length > 0 && !(parentKey in flowOrders)) {
+          flowOrders[parentKey] = [...list];
+          didMigrateLegacyLayout = true;
         }
       }
-      delete this.settings.folderOrder;
     }
+    if (saved?.folderOrder && typeof saved.folderOrder === "object") {
+      for (const [parentKey, list] of Object.entries(saved.folderOrder)) {
+        if (Array.isArray(list) && list.length > 0 && !(parentKey in flowOrders)) {
+          flowOrders[parentKey] = [...list];
+          didMigrateLegacyLayout = true;
+        }
+      }
+    }
+    this.settings.folderOrderByMode = { flow: flowOrders };
     if (typeof this.settings.flowColumnWidth !== "number" || !Number.isFinite(this.settings.flowColumnWidth)) {
       this.settings.flowColumnWidth = DEFAULT_SETTINGS.flowColumnWidth;
     }
     if (typeof this.settings.flowSplitMode !== "boolean") {
       this.settings.flowSplitMode = DEFAULT_SETTINGS.flowSplitMode;
     }
-    if (typeof this.settings.flowCols !== "number" || !Number.isFinite(this.settings.flowCols)) {
-      this.settings.flowCols = DEFAULT_SETTINGS.flowCols;
+    if (typeof saved?.flowCols !== "number" || !Number.isFinite(saved.flowCols)) {
+      let migratedCols = null;
+      if (prevLegacyMode === "horizontal" && typeof saved?.horizontalCols === "number" && Number.isFinite(saved.horizontalCols)) {
+        migratedCols = saved.horizontalCols;
+      } else if (prevLegacyMode === "vertical") {
+        if (typeof saved?.verticalCols === "number" && Number.isFinite(saved.verticalCols)) {
+          migratedCols = saved.verticalCols;
+        } else if (rawLayout === 2 || rawLayout === 3 || rawLayout === 4) {
+          migratedCols = rawLayout;
+        }
+      }
+      this.settings.flowCols = migratedCols !== null ? Math.max(1, Math.round(migratedCols)) : DEFAULT_SETTINGS.flowCols;
+      if (migratedCols !== null) didMigrateLegacyLayout = true;
     } else {
-      this.settings.flowCols = Math.max(1, Math.round(this.settings.flowCols));
+      this.settings.flowCols = Math.max(1, Math.round(saved.flowCols));
     }
     if (typeof this.settings.quickLookSplitRatio !== "number" || !Number.isFinite(this.settings.quickLookSplitRatio)) {
       this.settings.quickLookSplitRatio = DEFAULT_SETTINGS.quickLookSplitRatio;
     }
     if (!this.settings.flowWindowSizes || typeof this.settings.flowWindowSizes !== "object") {
       this.settings.flowWindowSizes = {};
+    }
+    const migrateUnitsToFlow = (units) => {
+      if (units <= 4) return { preset: "sm", locked: true };
+      if (units <= 6) return { preset: "md", locked: true };
+      return { preset: "lg", locked: true };
+    };
+    const unitsBuckets = prevLegacyMode === "vertical" ? [saved?.cardRowUnitsByMode?.vertical, saved?.cardRowUnitsByMode?.horizontal, saved?.cardRowUnits] : [saved?.cardRowUnitsByMode?.horizontal, saved?.cardRowUnitsByMode?.vertical, saved?.cardRowUnits];
+    for (const bucket of unitsBuckets) {
+      if (!bucket || typeof bucket !== "object") continue;
+      for (const [k, v] of Object.entries(bucket)) {
+        if (typeof v === "number" && Number.isFinite(v) && !(k in this.settings.flowWindowSizes)) {
+          this.settings.flowWindowSizes[k] = migrateUnitsToFlow(v);
+          didMigrateLegacyLayout = true;
+        }
+      }
+    }
+    if (Array.isArray(saved?.tallGridCards)) {
+      for (const k of saved.tallGridCards) {
+        if (typeof k === "string" && !(k in this.settings.flowWindowSizes)) {
+          this.settings.flowWindowSizes[k] = { preset: "lg", locked: true };
+          didMigrateLegacyLayout = true;
+        }
+      }
     }
     if (!this.settings.folderSortModes || typeof this.settings.folderSortModes !== "object") {
       this.settings.folderSortModes = {};
@@ -9724,6 +8987,7 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
         }
       }
       delete this.settings.expandedFlowWindows;
+      didMigrateLegacyLayout = true;
     }
     if (this.settings.languageMode !== "auto" && this.settings.languageMode !== "en" && this.settings.languageMode !== "ko") {
       this.settings.languageMode = DEFAULT_SETTINGS.languageMode;
@@ -9812,6 +9076,9 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
     this.collapsedFlowSet = new Set(this.settings.collapsedFlowSections || []);
     this.boldSet = new Set(rawBold);
     this.rebuildPinnedIndex();
+    if (didMigrateLegacyLayout) {
+      await this.saveSettings();
+    }
   }
   async saveSettings() {
     if (this.debouncedSaveTimer !== null) {
@@ -10063,70 +9330,46 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
         this.settings.folderSortModes = nextFolderSortModes;
         changed = true;
       }
-      for (const cardMode of ["vertical", "horizontal"]) {
-        const prevBucket = this.settings.cardRowUnitsByMode[cardMode];
-        let bucketChanged = false;
-        const nextBucket = {};
-        for (const [k, v] of Object.entries(prevBucket)) {
-          if (VIRTUAL_CARD_KEYS.has(k)) {
-            nextBucket[k] = v;
-            continue;
-          }
-          const remapped = this.remapPathPrefix(k, cleanOld, cleanNew);
-          if (remapped !== null) {
-            nextBucket[remapped] = v;
-            bucketChanged = true;
-          } else {
-            nextBucket[k] = v;
-          }
-        }
-        if (bucketChanged) {
-          this.settings.cardRowUnitsByMode[cardMode] = nextBucket;
-          changed = true;
-        }
-      }
       const oldParent = this.getParentFolderPath(cleanOld);
       const newParent = this.getParentFolderPath(cleanNew);
       const sameParent = oldParent === newParent;
-      for (const layoutMode of ["flow", "vertical", "horizontal"]) {
-        const prevMap = this.settings.folderOrderByMode[layoutMode];
-        let modeChanged = false;
-        const nextOrder = {};
-        for (const [parentKey, list] of Object.entries(prevMap)) {
-          const remappedParent = VIRTUAL_CARD_KEYS.has(parentKey) ? null : this.remapPathPrefix(parentKey, cleanOld, cleanNew);
-          const updatedParent = remappedParent ?? parentKey;
-          if (remappedParent !== null) modeChanged = true;
-          const updatedList = [];
-          const seenItem = /* @__PURE__ */ new Set();
-          for (const item of list) {
-            if (VIRTUAL_CARD_KEYS.has(item)) {
-              if (!seenItem.has(item)) {
-                seenItem.add(item);
-                updatedList.push(item);
-              }
-              continue;
+      const prevMap = this.settings.folderOrderByMode.flow;
+      let orderChanged = false;
+      const nextOrder = {};
+      for (const [parentKey, list] of Object.entries(prevMap)) {
+        const remappedParent = VIRTUAL_CARD_KEYS.has(parentKey) ? null : this.remapPathPrefix(parentKey, cleanOld, cleanNew);
+        const updatedParent = remappedParent ?? parentKey;
+        if (remappedParent !== null) orderChanged = true;
+        const updatedList = [];
+        const seenItem = /* @__PURE__ */ new Set();
+        for (const item of list) {
+          if (VIRTUAL_CARD_KEYS.has(item)) {
+            if (!seenItem.has(item)) {
+              seenItem.add(item);
+              updatedList.push(item);
             }
-            if (item === cleanOld && parentKey === oldParent && !sameParent) {
-              modeChanged = true;
-              continue;
-            }
-            const remappedItem = this.remapPathPrefix(item, cleanOld, cleanNew);
-            const nextItem = remappedItem ?? item;
-            if (remappedItem !== null) modeChanged = true;
-            if (!seenItem.has(nextItem)) {
-              seenItem.add(nextItem);
-              updatedList.push(nextItem);
-            }
+            continue;
           }
-          if (updatedList.length !== list.length) modeChanged = true;
-          if (updatedList.length > 0) {
-            nextOrder[updatedParent] = updatedList;
+          if (item === cleanOld && parentKey === oldParent && !sameParent) {
+            orderChanged = true;
+            continue;
+          }
+          const remappedItem = this.remapPathPrefix(item, cleanOld, cleanNew);
+          const nextItem = remappedItem ?? item;
+          if (remappedItem !== null) orderChanged = true;
+          if (!seenItem.has(nextItem)) {
+            seenItem.add(nextItem);
+            updatedList.push(nextItem);
           }
         }
-        if (modeChanged) {
-          this.settings.folderOrderByMode[layoutMode] = nextOrder;
-          changed = true;
+        if (updatedList.length !== list.length) orderChanged = true;
+        if (updatedList.length > 0) {
+          nextOrder[updatedParent] = updatedList;
         }
+      }
+      if (orderChanged) {
+        this.settings.folderOrderByMode.flow = nextOrder;
+        changed = true;
       }
     }
     if (this.settings.missingPaths) {
@@ -10211,34 +9454,23 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
         changed = true;
       }
     }
-    for (const cardMode of ["vertical", "horizontal"]) {
-      const bucket = this.settings.cardRowUnitsByMode[cardMode];
-      for (const k of Object.keys(bucket)) {
-        if (!VIRTUAL_CARD_KEYS.has(k) && shouldRemove(k)) {
-          delete bucket[k];
-          changed = true;
-        }
+    const prevMap = this.settings.folderOrderByMode.flow;
+    let orderChanged = false;
+    const nextOrder = {};
+    for (const [parentKey, list] of Object.entries(prevMap)) {
+      if (!VIRTUAL_CARD_KEYS.has(parentKey) && shouldRemove(parentKey)) {
+        orderChanged = true;
+        continue;
+      }
+      const filtered = list.filter((item) => VIRTUAL_CARD_KEYS.has(item) || !shouldRemove(item));
+      if (filtered.length !== list.length) orderChanged = true;
+      if (filtered.length > 0) {
+        nextOrder[parentKey] = filtered;
       }
     }
-    for (const layoutMode of ["flow", "vertical", "horizontal"]) {
-      const prevMap = this.settings.folderOrderByMode[layoutMode];
-      let modeChanged = false;
-      const nextOrder = {};
-      for (const [parentKey, list] of Object.entries(prevMap)) {
-        if (!VIRTUAL_CARD_KEYS.has(parentKey) && shouldRemove(parentKey)) {
-          modeChanged = true;
-          continue;
-        }
-        const filtered = list.filter((item) => VIRTUAL_CARD_KEYS.has(item) || !shouldRemove(item));
-        if (filtered.length !== list.length) modeChanged = true;
-        if (filtered.length > 0) {
-          nextOrder[parentKey] = filtered;
-        }
-      }
-      if (modeChanged) {
-        this.settings.folderOrderByMode[layoutMode] = nextOrder;
-        changed = true;
-      }
+    if (orderChanged) {
+      this.settings.folderOrderByMode.flow = nextOrder;
+      changed = true;
     }
     if (this.settings.missingPaths) {
       for (const k of Object.keys(this.settings.missingPaths)) {
@@ -10288,16 +9520,9 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
     for (const k of this.collapsedFlowSet) addFolderCandidate(k);
     for (const k of Object.keys(this.settings.flowWindowSizes)) addFolderCandidate(k);
     for (const k of Object.keys(this.settings.folderSortModes)) addFolderCandidate(k);
-    for (const cardMode of ["vertical", "horizontal"]) {
-      for (const k of Object.keys(this.settings.cardRowUnitsByMode[cardMode])) {
-        addFolderCandidate(k);
-      }
-    }
-    for (const layoutMode of ["flow", "vertical", "horizontal"]) {
-      for (const [parentKey, list] of Object.entries(this.settings.folderOrderByMode[layoutMode])) {
-        addFolderCandidate(parentKey);
-        for (const item of list) addFolderCandidate(item);
-      }
+    for (const [parentKey, list] of Object.entries(this.settings.folderOrderByMode.flow)) {
+      addFolderCandidate(parentKey);
+      for (const item of list) addFolderCandidate(item);
     }
     for (const k of Object.keys(this.settings.itemHighlights)) addAnyCandidate(k);
     for (const k of this.boldSet) addAnyCandidate(k);
@@ -10529,60 +9754,26 @@ var FolderBoardPlugin = class extends import_obsidian8.Plugin {
     }
     await this.saveSettings();
   }
-  // [ID 6.6.10] Vertical/Horizontal 모드별 독립 12분할 카드 높이(3=1/4 .. 12=전체) 영속 관리
-  getCardRowUnits(mode, key) {
-    const v = this.settings.cardRowUnitsByMode[mode]?.[key];
-    return typeof v === "number" && Number.isFinite(v) ? v : null;
-  }
-  async setCardRowUnits(mode, key, units) {
-    const bucket = this.settings.cardRowUnitsByMode[mode];
-    if (units === null) {
-      delete bucket[key];
-    } else {
-      bucket[key] = units;
-    }
-    await this.saveSettings();
-  }
-  // [ID 6.6.23] Vertical/Horizontal 카드 높이 일괄 변경 및 Cmd+Z 원복용 배치 저장
-  async setCardRowUnitsBatch(mode, entries) {
-    const bucket = this.settings.cardRowUnitsByMode[mode];
-    let changed = false;
-    for (const { key, units } of entries) {
-      if (units === null) {
-        if (key in bucket) {
-          delete bucket[key];
-          changed = true;
-        }
-      } else if (bucket[key] !== units) {
-        bucket[key] = units;
-        changed = true;
-      }
-    }
-    if (changed) {
-      await this.saveSettings();
-    }
-  }
   async resetAllExpandedStates() {
     this.expandedSet.clear();
     this.collapsedFlowSet.clear();
-    this.settings.cardRowUnitsByMode = { vertical: {}, horizontal: {} };
     this.settings.flowWindowSizes = {};
     this.settings.folderSortModes = {};
     await this.saveSettings();
   }
   async resetAllFolderOrders() {
-    this.settings.folderOrderByMode = { flow: {}, vertical: {}, horizontal: {} };
+    this.settings.folderOrderByMode = { flow: {} };
     await this.saveSettings();
   }
-  getFolderOrder(mode, parentPath) {
-    return this.settings.folderOrderByMode[mode]?.[parentPath] || [];
+  getFolderOrder(parentPath) {
+    return this.settings.folderOrderByMode.flow?.[parentPath] || [];
   }
-  async setFolderOrder(mode, parentPath, orderedPaths) {
-    this.settings.folderOrderByMode[mode][parentPath] = orderedPaths;
+  async setFolderOrder(parentPath, orderedPaths) {
+    this.settings.folderOrderByMode.flow[parentPath] = orderedPaths;
     await this.saveSettings();
   }
-  async clearFolderOrder(mode, parentPath) {
-    delete this.settings.folderOrderByMode[mode][parentPath];
+  async clearFolderOrder(parentPath) {
+    delete this.settings.folderOrderByMode.flow[parentPath];
     await this.saveSettings();
   }
 };

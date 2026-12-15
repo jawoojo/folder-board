@@ -48,7 +48,6 @@ import {
   type FlowWindowSizeConfig,
   type FlowWindowSizeSpec,
   type HighlightColor,
-  type LayoutColumns,
   type MoveUndoEntry,
   type SortMode
 } from "./types";
@@ -69,15 +68,9 @@ const FLOW_MAX_CUSTOM_COL_RATIO = 8.0;
 const FLOW_CANVAS_PAD_LEFT = 14;
 const FLOW_COL_MIN_WIDTH = 180;
 const FLOW_COL_MAX_WIDTH = 560;
-const GRID_GAP = 10;
 const GRID_CANVAS_PAD_X = 28;
-const GRID_CANVAS_PAD_Y = 24;
 const GRID_MIN_COLS = 1;
-const GRID_MAX_COLS = 6;
 const GRID_CARD_MIN_WIDTH = 160;
-const GRID_CARD_MIN_HEIGHT = 150;
-const GRID_ROW_UNITS_TOTAL = 12;
-const GRID_ROW_SNAP_UNITS = [3, 4, 6, 8, 9, 12] as const;
 const QL_SPLIT_MIN_RATIO = 0.18;
 const QL_SPLIT_MAX_RATIO = 0.75;
 // [ID 6.5.103] 다중 삭제 병렬 청크 크기 -> Windows Shell COM 휴지통 과부하 없이 직렬 지연을 단축함.
@@ -88,7 +81,6 @@ const SLIDE_COLLAPSE_DURATION_MS = 175;
 const SLIDE_FALLBACK_DURATION_MS = 125;
 const SLIDE_MAX_ROWS = 60;
 const SLIDE_MAX_FLOW_HEIGHT_PX = 1000;
-const SLIDE_MAX_VISUAL_HEIGHT_PX = 480;
 // [ID 6.5.106] Excalidraw·Canvas·React 기반 뷰어의 비동기 마운트 포커스 탈취 방어 창(ms) 및 회수 상한
 const QUICK_EDIT_FOCUS_GUARD_MS = 1200;
 const QUICK_EDIT_FOCUS_GUARD_MAX_RECLAIMS = 6;
@@ -226,7 +218,6 @@ export class FolderBoardView extends ItemView {
   private breadcrumbEl!: HTMLElement;
   private searchInputEl!: HTMLInputElement;
   private clearSearchEl!: HTMLElement;
-  private layoutBtns: Array<{ value: LayoutColumns; el: HTMLButtonElement }> = [];
   private sortBtnEl!: HTMLButtonElement;
   private folderSortBtnEl!: HTMLButtonElement;
   private batchCardSizeBtnEl!: HTMLButtonElement;
@@ -533,16 +524,6 @@ export class FolderBoardView extends ItemView {
     this.backBtnEl?.setAttr("aria-label", i18n.parentFolderAria());
     if (this.searchInputEl) this.searchInputEl.placeholder = i18n.searchPlaceholder();
     this.clearSearchEl?.setAttr("aria-label", i18n.clearSearchAria());
-    for (const { value, el } of this.layoutBtns) {
-      el.setAttr(
-        "aria-label",
-        value === "flow"
-          ? i18n.layoutFlowAria()
-          : value === "vertical"
-            ? i18n.layoutVerticalAria()
-            : i18n.layoutHorizontalAria()
-      );
-    }
     this.folderSortBtnEl?.setAttr("aria-label", i18n.folderSortAria());
     this.batchCardSizeBtnEl?.setAttr("aria-label", i18n.batchCardSizeAria());
     this.qlBtnEl?.setAttr("aria-label", i18n.quickEditAria());
@@ -1029,30 +1010,6 @@ export class FolderBoardView extends ItemView {
       this.renderGridAndHeader();
     });
 
-    // [ID 6.5.12 / 6.5.99] 3대 레이아웃 세그먼트 (Flow 기본 → Horizontal 가로 → Vertical 세로 순서)
-    const colGroup = controls.createDiv({ cls: "fb-segmented" });
-    const layoutOptions: Array<{ value: LayoutColumns; label: string; aria: string; icon?: string }> = [
-      { value: "flow", label: "", aria: i18n.layoutFlowAria(), icon: "list-tree" },
-      { value: "horizontal", label: "", aria: i18n.layoutHorizontalAria(), icon: "columns" },
-      { value: "vertical", label: "", aria: i18n.layoutVerticalAria(), icon: "layout-grid" }
-    ];
-
-    this.layoutBtns = layoutOptions.map((opt) => {
-      const btn = colGroup.createEl("button", {
-        cls: "clickable-icon fb-seg-btn",
-        text: opt.label,
-        attr: { "aria-label": opt.aria }
-      });
-      if (opt.icon) setIcon(btn, opt.icon);
-      btn.addEventListener("click", () => {
-        this.plugin.settings.gridCols = opt.value;
-        void this.plugin.saveSettings().then(() => {
-          this.renderGridAndHeader();
-        });
-      });
-      return { value: opt.value, el: btn };
-    });
-
     // 파일 정렬 토글
     this.sortBtnEl = controls.createEl("button", { cls: "clickable-icon fb-tool-btn" });
     this.sortBtnEl.addEventListener("click", () => {
@@ -1193,87 +1150,53 @@ export class FolderBoardView extends ItemView {
     this.colResizersEl = this.canvasEl.createDiv({ cls: "fb-col-resizers" });
     this.flowVertIndicatorEl = this.canvasEl.createDiv({ cls: "fb-flow-vscroll-indicator" });
 
-    // [ID 6.5.68 / 6.5.99] 스크롤 중일 때만 초슬림 스크롤바 썸을 은은하게 표시 (Flow/Horizontal 가로 + Vertical 세로 공용)
+    // [ID 6.5.68 / 6.5.113] 스크롤 중일 때만 초슬림 가로 스크롤바 썸을 은은하게 표시
     this.canvasEl.addEventListener(
       "scroll",
       () => {
-        const scrollCls = this.canvasEl.hasClass("is-horizontal-scroll") ? "is-hscrolling" : "is-vscrolling";
-        this.canvasEl.addClass(scrollCls);
+        this.canvasEl.addClass("is-hscrolling");
         if (this.hScrollFadeTimer !== null) window.clearTimeout(this.hScrollFadeTimer);
         this.hScrollFadeTimer = window.setTimeout(() => {
           this.hScrollFadeTimer = null;
           this.canvasEl?.removeClass("is-hscrolling");
-          this.canvasEl?.removeClass("is-vscrolling");
         }, 800);
       },
       { passive: true }
     );
 
-    // [ID 6.5.19 / 6.5.92] 창 크기·우측 편집기 분할 폭 변경 시 열 폭/행 높이 동기화 + 포커스 열 시작선 자동 재정렬
+    // [ID 6.5.19 / 6.5.92 / 6.5.113] 창 크기·우측 편집기 분할 폭 변경 시 Flow 열 폭·양자화 높이 동기화 및 포커스 열 재정렬
     this.resizeObserver = new ResizeObserver(() => {
       if (this.renderedCards.length === 0) return;
-      const mode = this.plugin.settings.gridCols;
       const nextW = this.canvasEl.clientWidth;
       const widthChanged = Math.abs(nextW - this.lastCanvasWidth) >= 8;
       if (widthChanged) {
         this.lastCanvasWidth = nextW;
       }
 
-      if (mode === "vertical" || mode === "horizontal") {
+      if (this.plugin.settings.flowSplitMode) {
         this.applyGridLayoutClasses(this.renderedCards.length);
-        this.syncCardRowSpansInPlace();
-        this.scheduleFlowColResizersSync();
-        if (mode === "horizontal" && widthChanged) {
-          this.scheduleAlignAfterResize();
-        }
-      } else if (mode === "flow") {
-        // [ID 6.5.108] Flow 분할 모드에서 창·편집창 폭 변화 시 N분할 열 폭을 즉시 재계산
-        if (this.plugin.settings.flowSplitMode) {
-          this.applyGridLayoutClasses(this.renderedCards.length);
-          this.syncFlowSplitModeState(false);
-        }
-        const nextH = this.canvasEl.clientHeight;
-        if (
-          Math.abs(nextH - this.lastCanvasHeight) >= 12 &&
-          this.plugin.hasAnyDynamicFlowWindow()
-        ) {
-          this.lastCanvasHeight = nextH;
-          this.renderGridAndHeader();
-          if (widthChanged) this.scheduleAlignAfterResize();
-          return;
-        }
+        this.syncFlowSplitModeState(false);
+      }
+      const nextH = this.canvasEl.clientHeight;
+      if (Math.abs(nextH - this.lastCanvasHeight) >= 10) {
         this.lastCanvasHeight = nextH;
-        this.scheduleFlowColResizersSync();
-        if (widthChanged) {
-          this.scheduleAlignAfterResize();
-        }
+        this.renderGridAndHeader();
+        if (widthChanged) this.scheduleAlignAfterResize();
+        return;
+      }
+      this.lastCanvasHeight = nextH;
+      this.scheduleFlowColResizersSync();
+      if (widthChanged) {
+        this.scheduleAlignAfterResize();
       }
     });
     this.resizeObserver.observe(this.canvasEl);
 
-    // [ID 6.5.93 / 6.5.99] 3대 모드 휠 처리
-    // -> Vertical: 카드 위에서도 가로 휠(deltaX) 또는 Shift+휠로 전체 보드 위아래 스크롤 지원.
-    // -> Horizontal/Flow: 우측 빠른 편집(Space) 시 1열 단위 스텝 + CSS Scroll Snap, 평소엔 자유 가로 스크롤.
+    // [ID 6.5.93 / 6.5.113] Flow 단일 보드 한 손 휠 라우팅
+    // -> 포커스된 스크롤 카드 위에서만 카드 내부 세로 휠, 그 외 보드 전체(비포커스 카드·빈 공간)는 기본 휠로 바로 가로 스크롤함.
     this.canvasEl.addEventListener(
       "wheel",
       (e: WheelEvent) => {
-        const mode = this.plugin.settings.gridCols;
-        if (mode === "vertical") {
-          if (e.shiftKey) {
-            const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-            if (delta !== 0) {
-              this.canvasEl.scrollTop += delta;
-              e.preventDefault();
-            }
-            return;
-          }
-          if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 0) {
-            this.canvasEl.scrollTop += e.deltaX;
-            e.preventDefault();
-          }
-          return;
-        }
-        if (mode !== "horizontal" && mode !== "flow") return;
         const snapMode = this.isQuickEditSnapActive();
 
         if (e.shiftKey) {
@@ -1292,11 +1215,9 @@ export class FolderBoardView extends ItemView {
         }
 
         const target = e.target as HTMLElement | null;
-        if (mode === "horizontal") {
-          const cardBody = target?.closest<HTMLElement>(".fb-card-body");
-          if (cardBody && cardBody.scrollHeight > cardBody.clientHeight + 1) return;
-        }
-        if (mode === "flow" && target?.closest('.fb-card[data-windowed="true"]')) return;
+        const hitFocusedWindowed = target?.closest<HTMLElement>('.fb-card.is-focused-card[data-windowed="true"]');
+        if (hitFocusedWindowed) return;
+
         if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
           if (snapMode) this.stepHorizontalColumnByWheel(e.deltaY);
           else this.canvasEl.scrollLeft += e.deltaY;
@@ -1455,8 +1376,8 @@ export class FolderBoardView extends ItemView {
 
     folders.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
-    // [ID 6.5.30] 현재 레이아웃 모드별 독립 폴더 카드 순서 우선 적용 (미지정 신규 폴더는 뒤쪽에 이름순 배치)
-    const customOrder = this.plugin.getFolderOrder(this.plugin.settings.gridCols, normalizeFolderRef(folder));
+    // [ID 6.5.30] 사용자 지정 폴더 카드 순서 우선 적용 (미지정 신규 폴더는 뒤쪽에 이름순 배치)
+    const customOrder = this.plugin.getFolderOrder(normalizeFolderRef(folder));
     if (customOrder.length > 0) {
       const rank = new Map(customOrder.map((p, idx) => [p, idx]));
       folders.sort((a, b) => {
@@ -1622,7 +1543,6 @@ export class FolderBoardView extends ItemView {
     const q = this.searchQuery.trim().toLowerCase();
     const cards: BoardCardModel[] = [];
     const { folders: childFolders, files: directFiles } = this.getSortedChildren(currentFolder);
-    const isFlowMode = this.plugin.settings.gridCols === "flow";
 
     // 1) 첫 번째 카드: 현재 경로 직속 파일
     const directItems: CardTreeItem[] = [];
@@ -1639,7 +1559,7 @@ export class FolderBoardView extends ItemView {
 
     // [ID 6.5.79] 1.5) 볼트 루트 전용 최근 수정 파일 가상 카드 (A안: 하위 폴더 진입 시 미표시)
     if (currentFolder.isRoot() && this.plugin.settings.showRecentFilesCard) {
-      const isRecentCollapsed = isFlowMode && !q && this.plugin.isFlowSectionCollapsed(RECENT_CARD_ORDER_KEY);
+      const isRecentCollapsed = !q && this.plugin.isFlowSectionCollapsed(RECENT_CARD_ORDER_KEY);
       const recentItems = isRecentCollapsed ? [] : this.collectRecentFileItems(q);
       const recentTotal = isRecentCollapsed
         ? Math.min(this.app.vault.getFiles().length, Math.max(1, Math.min(50, this.plugin.settings.recentFilesCount || 15)))
@@ -1660,7 +1580,7 @@ export class FolderBoardView extends ItemView {
     // 2) 하위 폴더 카드/섹션들
     for (const sub of childFolders) {
       const subPath = normalizeFolderRef(sub);
-      const isCollapsedSection = isFlowMode && !q && this.plugin.isFlowSectionCollapsed(subPath);
+      const isCollapsedSection = !q && this.plugin.isFlowSectionCollapsed(subPath);
       const items: CardTreeItem[] = [];
       if (!isCollapsedSection) {
         this.collectCardTreeItems(sub, 0, items, true);
@@ -1679,7 +1599,7 @@ export class FolderBoardView extends ItemView {
     }
 
     // [ID 6.5.58] 직속·최근 파일 카드 포함 현재 레이아웃 모드별 독립 카드 순서 반영
-    const customOrder = this.plugin.getFolderOrder(this.plugin.settings.gridCols, normalizeFolderRef(currentFolder));
+    const customOrder = this.plugin.getFolderOrder(normalizeFolderRef(currentFolder));
     if (customOrder.includes(ROOT_CARD_ORDER_KEY) || customOrder.includes(RECENT_CARD_ORDER_KEY)) {
       const rank = new Map(customOrder.map((k, idx) => [k, idx]));
       const fallbackRank = new Map(cards.map((c, idx) => [this.getCardOrderKey(c), idx]));
@@ -1888,10 +1808,6 @@ export class FolderBoardView extends ItemView {
     const s = this.plugin.settings;
     this.backBtnEl.disabled = !this.currentFolderPath;
 
-    this.layoutBtns.forEach(({ value, el }) => {
-      el.toggleClass("is-active", s.gridCols === value);
-    });
-
     // 정렬 아이콘은 실제 아이콘이 바뀔 때만 setIcon 호출 (불필요한 SVG 재생성 및 테마 깜빡임 방지)
     const nextSortIcon = s.sortBy === "name" ? "arrow-up-down" : "clock";
     if (this.renderedSortIcon !== nextSortIcon) {
@@ -1926,13 +1842,11 @@ export class FolderBoardView extends ItemView {
     );
   }
 
-  // [ID 6.5.107] Flow 카드 상시 테두리·배경 상태 동기화 (Flow 모드에서만 버튼 노출)
+  // [ID 6.5.107] Flow 카드 상시 테두리·배경 상태 동기화
   syncFlowCardBordersState(): void {
     const enabled = this.plugin.settings.showFlowCardBorders;
     this.shellEl?.toggleClass("has-flow-card-borders", enabled);
     if (!this.flowCardBordersBtnEl) return;
-    const isFlow = this.plugin.settings.gridCols === "flow";
-    this.flowCardBordersBtnEl.toggleClass("is-hidden", !isFlow);
     this.flowCardBordersBtnEl.toggleClass("is-active", enabled);
     this.flowCardBordersBtnEl.setAttr(
       "aria-label",
@@ -1943,9 +1857,7 @@ export class FolderBoardView extends ItemView {
   // [ID 6.5.108] Flow 열 분할 스냅 모드 상태 동기화 (버튼 표시·툴팁 및 즉시 레이아웃 반영)
   syncFlowSplitModeState(relayout = false): void {
     const enabled = this.plugin.settings.flowSplitMode;
-    const isFlow = this.plugin.settings.gridCols === "flow";
     if (this.flowSplitModeBtnEl) {
-      this.flowSplitModeBtnEl.toggleClass("is-hidden", !isFlow);
       this.flowSplitModeBtnEl.toggleClass("is-active", enabled);
       const effectiveCols = this.getEffectiveFlowCols(this.getCardGridAvailWidth());
       this.flowSplitModeBtnEl.setAttr(
@@ -1953,7 +1865,7 @@ export class FolderBoardView extends ItemView {
         enabled ? i18n.flowSplitModeOnAria(effectiveCols) : i18n.flowSplitModeOffAria()
       );
     }
-    if (relayout && isFlow && this.renderedCards.length > 0) {
+    if (relayout && this.renderedCards.length > 0) {
       this.applyGridLayoutClasses(this.renderedCards.length);
       this.scheduleFlowColResizersSync();
       this.scheduleAlignAfterResize();
@@ -2057,82 +1969,8 @@ export class FolderBoardView extends ItemView {
     return Math.max(GRID_CARD_MIN_WIDTH, Math.floor((w - (cols - 1) * FLOW_COL_GAP) / cols));
   }
 
-  // [ID 6.5.64] Vertical/Horizontal 공용 12분할 카드 그리드 계산 · 드래그 리사이즈 · 플로팅 배지
-  // -> 가로 폭은 1~6열 분할(최소 160px), 세로 높이는 12단위 화면 분수(1/4~전체, 최소 150px)로 통일하고
-  // -> Vertical과 Horizontal은 넘쳤을 때 스크롤 방향(세로 vs 가로)만 다르게 동작하도록 일원화함.
-  private getCardGridColsSetting(): number {
-    const raw =
-      this.plugin.settings.gridCols === "horizontal"
-        ? this.plugin.settings.horizontalCols
-        : this.plugin.settings.verticalCols;
-    return Math.max(GRID_MIN_COLS, Math.min(GRID_MAX_COLS, Math.round(raw || 3)));
-  }
-
-  private setCardGridColsSetting(cols: number): void {
-    const clamped = Math.max(GRID_MIN_COLS, Math.min(GRID_MAX_COLS, Math.round(cols)));
-    if (this.plugin.settings.gridCols === "horizontal") {
-      this.plugin.settings.horizontalCols = clamped;
-    } else {
-      this.plugin.settings.verticalCols = clamped;
-    }
-  }
-
   private getCardGridAvailWidth(): number {
     return Math.max(GRID_CARD_MIN_WIDTH, (this.canvasEl?.clientWidth || 960) - GRID_CANVAS_PAD_X);
-  }
-
-  private getCardGridAvailHeight(): number {
-    return Math.max(320, (this.canvasEl?.clientHeight || 680) - GRID_CANVAS_PAD_Y);
-  }
-
-  private getCardGridMaxCols(availW: number): number {
-    return Math.min(
-      GRID_MAX_COLS,
-      Math.max(GRID_MIN_COLS, Math.floor((availW + GRID_GAP) / (GRID_CARD_MIN_WIDTH + GRID_GAP)))
-    );
-  }
-
-  private getEffectiveCardGridCols(availW: number): number {
-    const pref = this.getCardGridColsSetting();
-    return Math.max(GRID_MIN_COLS, Math.min(pref, this.getCardGridMaxCols(availW)));
-  }
-
-  private computeUnitRowHeight(availH: number): number {
-    return Math.max(12, (availH - (GRID_ROW_UNITS_TOTAL - 1) * GRID_GAP) / GRID_ROW_UNITS_TOTAL);
-  }
-
-  private getCardHeightForUnits(units: number, unitRowH: number): number {
-    return units * unitRowH + (units - 1) * GRID_GAP;
-  }
-
-  private getAllowedCardRowUnits(availH: number): number[] {
-    const unitRowH = this.computeUnitRowHeight(availH);
-    const allowed = GRID_ROW_SNAP_UNITS.filter(
-      (u) => this.getCardHeightForUnits(u, unitRowH) >= GRID_CARD_MIN_HEIGHT
-    );
-    return allowed.length > 0 ? [...allowed] : [GRID_ROW_UNITS_TOTAL];
-  }
-
-  private getActiveCardGridMode(): "vertical" | "horizontal" {
-    return this.plugin.settings.gridCols === "horizontal" ? "horizontal" : "vertical";
-  }
-
-  private resolveCardRowUnits(cardKey: string, cardCount: number): number {
-    const availH = this.getCardGridAvailHeight();
-    const allowed = this.getAllowedCardRowUnits(availH);
-    const saved = this.plugin.getCardRowUnits(this.getActiveCardGridMode(), cardKey);
-    if (saved !== null) {
-      const match = allowed.find((u) => u >= saved);
-      return match ?? allowed[allowed.length - 1];
-    }
-    const effectiveCols = this.getEffectiveCardGridCols(this.getCardGridAvailWidth());
-    const target = cardCount <= effectiveCols ? GRID_ROW_UNITS_TOTAL : 6;
-    const match = allowed.find((u) => u >= target);
-    return match ?? allowed[allowed.length - 1];
-  }
-
-  private formatCardRowUnitsLabel(units: number): string {
-    return i18n.cardRowUnitsLabel(units);
   }
 
   private showResizeBadge(text: string, clientX: number, clientY: number): void {
@@ -2151,109 +1989,18 @@ export class FolderBoardView extends ItemView {
     }
   }
 
-  // [ID 6.5.88] Vertical(화면 단위 열 우선 순차 배치) · Horizontal(열 우선 순차 배치) 카드 좌표/높이 인플레이스 동기화
-  // -> 후순위 작은 카드가 빈틈으로 새치기하는 순서 역전을 막고, 남는 공간이 부족하면 아래를 비운 뒤 다음 열(N열 초과 시 다음 화면 1열)로 진행함.
-  private syncCardRowSpansInPlace(override?: { cardKey: string; units: number }): void {
-    const mode = this.plugin.settings.gridCols;
-    if (mode === "flow") return;
-    const cardCount = this.renderedCards.length;
-    const cardEls = Array.from(this.gridEl.querySelectorAll<HTMLElement>(".fb-card"));
-
-    if (mode === "horizontal") {
-      for (const cardEl of cardEls) {
-        const cardKey = cardEl.dataset.orderKey;
-        if (!cardKey) continue;
-        const units =
-          override && override.cardKey === cardKey
-            ? override.units
-            : this.resolveCardRowUnits(cardKey, cardCount);
-        cardEl.style.setProperty("--fb-card-row-span", String(units));
-        cardEl.style.removeProperty("--fb-card-col-start");
-        cardEl.style.removeProperty("--fb-card-row-start");
-      }
-      return;
-    }
-
-    const effectiveCols = this.getEffectiveCardGridCols(this.getCardGridAvailWidth());
-    let bandIndex = 0;
-    let colIndex = 0;
-    let usedInCol = 0;
-
-    for (const cardEl of cardEls) {
-      const cardKey = cardEl.dataset.orderKey;
-      if (!cardKey) continue;
-      const units =
-        override && override.cardKey === cardKey
-          ? override.units
-          : this.resolveCardRowUnits(cardKey, cardCount);
-
-      if (usedInCol > 0 && usedInCol + units > GRID_ROW_UNITS_TOTAL) {
-        colIndex++;
-        usedInCol = 0;
-        if (colIndex >= effectiveCols) {
-          colIndex = 0;
-          bandIndex++;
-        }
-      }
-
-      const colStart = colIndex + 1;
-      const rowStart = bandIndex * GRID_ROW_UNITS_TOTAL + usedInCol + 1;
-      cardEl.style.setProperty("--fb-card-col-start", String(colStart));
-      cardEl.style.setProperty("--fb-card-row-start", String(rowStart));
-      cardEl.style.setProperty("--fb-card-row-span", String(units));
-
-      usedInCol += units;
-      if (usedInCol >= GRID_ROW_UNITS_TOTAL) {
-        colIndex++;
-        usedInCol = 0;
-        if (colIndex >= effectiveCols) {
-          colIndex = 0;
-          bandIndex++;
-        }
-      }
-    }
-  }
-
   private applyGridLayoutClasses(cardCount: number): void {
-    const prefLayout = this.plugin.settings.gridCols;
-    const isHorizontalCanvas = prefLayout === "horizontal" || prefLayout === "flow";
-    this.canvasEl.toggleClass("is-horizontal-scroll", isHorizontalCanvas);
-
-    if (prefLayout === "flow") {
-      const colW = this.getEffectiveFlowColWidth();
-      const metrics = this.computeFlowColumnMetrics(false);
-      this.gridEl.style.setProperty("--fb-flow-col-width", `${colW}px`);
-      this.gridEl.style.setProperty("--fb-flow-row-h", `${metrics.rowH}px`);
-      if (cardCount > 0) {
-        this.gridEl.style.setProperty("--fb-flow-h", `${metrics.flowH}px`);
-      } else {
-        this.gridEl.style.removeProperty("--fb-flow-h");
-      }
-      this.gridEl.style.removeProperty("--fb-grid-cols");
-      this.gridEl.style.removeProperty("--fb-grid-col-w");
-      this.gridEl.style.removeProperty("--fb-unit-row-h");
-      this.gridEl.className = cardCount === 0 ? "fb-grid fb-layout-flow is-empty" : "fb-grid fb-layout-flow";
-      return;
-    }
-
-    this.gridEl.style.removeProperty("--fb-flow-col-width");
-    this.gridEl.style.removeProperty("--fb-flow-h");
-    this.gridEl.style.removeProperty("--fb-flow-row-h");
-    const availW = this.getCardGridAvailWidth();
-    const availH = this.getCardGridAvailHeight();
-    const effectiveCols = this.getEffectiveCardGridCols(availW);
-    const unitRowH = this.computeUnitRowHeight(availH);
-    const colW = Math.max(GRID_CARD_MIN_WIDTH, (availW - (effectiveCols - 1) * GRID_GAP) / effectiveCols);
-
-    this.gridEl.style.setProperty("--fb-grid-cols", String(effectiveCols));
-    this.gridEl.style.setProperty("--fb-grid-col-w", `${colW.toFixed(2)}px`);
-    this.gridEl.style.setProperty("--fb-unit-row-h", `${unitRowH.toFixed(3)}px`);
-
-    if (prefLayout === "horizontal") {
-      this.gridEl.className = "fb-grid fb-layout-horizontal";
+    this.canvasEl.addClass("is-horizontal-scroll");
+    const colW = this.getEffectiveFlowColWidth();
+    const metrics = this.computeFlowColumnMetrics(false);
+    this.gridEl.style.setProperty("--fb-flow-col-width", `${colW}px`);
+    this.gridEl.style.setProperty("--fb-flow-row-h", `${metrics.rowH}px`);
+    if (cardCount > 0) {
+      this.gridEl.style.setProperty("--fb-flow-h", `${metrics.flowH}px`);
     } else {
-      this.gridEl.className = "fb-grid fb-layout-vertical";
+      this.gridEl.style.removeProperty("--fb-flow-h");
     }
+    this.gridEl.className = cardCount === 0 ? "fb-grid fb-layout-flow is-empty" : "fb-grid fb-layout-flow";
   }
 
   private openContextMenu(e: MouseEvent, target: TAbstractFile, allowPin = false): void {
@@ -2702,10 +2449,8 @@ export class FolderBoardView extends ItemView {
     invalidateNativeIconCache();
     this.hideFlowVertIndicator();
     // [ID 6.5.109] gridEl.empty() 직전 현재 테마의 실측 행·헤더 높이를 캐싱해 첫 계산부터 정확한 양자화 높이를 유지함
-    if (this.plugin.settings.gridCols === "flow") {
-      this.measureFlowRowHeight();
-      this.measureFlowHeaderHeight();
-    }
+    this.measureFlowRowHeight();
+    this.measureFlowHeaderHeight();
     this.gridEl.empty();
     this.applyGridLayoutClasses(cards.length);
 
@@ -2716,170 +2461,35 @@ export class FolderBoardView extends ItemView {
     }
 
     const isCarrying = this.carryPaths.length > 0;
-    const isFlowMode = this.plugin.settings.gridCols === "flow";
 
-    // [ID 6.5.39] 여러줄 모드도 카드를 쪼개지 않고 CSS Multi-Column(column-fill: auto)에 직접 배치해 하단 빈공간을 0으로 만듦
+    // [ID 6.5.39] 카드를 CSS Multi-Column(column-fill: auto)에 직접 배치해 하단 빈공간을 0으로 만듦
     cards.forEach((cardModel, cardIdx) => {
-      this.renderCardElement(this.gridEl, cardModel, cardIdx, isCarrying, isFlowMode);
+      this.renderCardElement(this.gridEl, cardModel, cardIdx, isCarrying);
     });
 
     this.lastCanvasWidth = this.canvasEl.clientWidth;
-    if (isFlowMode) {
-      this.lastCanvasHeight = this.canvasEl.clientHeight;
-      const prevRowH = this.cachedFlowRowH;
-      const prevHeaderH = this.cachedFlowHeaderH;
-      const liveRowH = this.measureFlowRowHeight();
-      const liveHeaderH = this.measureFlowHeaderHeight();
-      if (liveRowH !== prevRowH || liveHeaderH !== prevHeaderH) {
-        this.applyGridLayoutClasses(cards.length);
-        cards.forEach((_, idx) => this.updateFlowWindowDOM(idx));
-      }
-      this.reconcileFlowCardColumnBreaks();
-    } else {
-      this.syncCardRowSpansInPlace();
+    this.lastCanvasHeight = this.canvasEl.clientHeight;
+    const prevRowH = this.cachedFlowRowH;
+    const prevHeaderH = this.cachedFlowHeaderH;
+    const liveRowH = this.measureFlowRowHeight();
+    const liveHeaderH = this.measureFlowHeaderHeight();
+    if (liveRowH !== prevRowH || liveHeaderH !== prevHeaderH) {
+      this.applyGridLayoutClasses(cards.length);
+      cards.forEach((_, idx) => this.updateFlowWindowDOM(idx));
     }
+    this.reconcileFlowCardColumnBreaks();
     this.scheduleFlowColResizersSync();
   }
 
-  // [ID 6.5.46] Flow 다단 너비 조절 바 + Vertical/Horizontal 열 분할 드래그 바 통합 동기화
-  // -> 열 사이 여백에만 투명 히트존을 배치해 카드 스크롤바와 겹치지 않고,
-  // -> Flow는 픽셀 단위 폭, Vertical/Horizontal은 1~6열 분할 스냅 + 플로팅 배지로 직관 조절함.
+  // [ID 6.5.46] Flow 다단 너비·분할 조절 바 동기화
   private scheduleFlowColResizersSync(): void {
     if (this.flowResizerRaf !== null) {
       window.cancelAnimationFrame(this.flowResizerRaf);
     }
     this.flowResizerRaf = window.requestAnimationFrame(() => {
       this.flowResizerRaf = null;
-      if (this.plugin.settings.gridCols === "flow") {
-        this.syncFlowColResizers();
-      } else {
-        this.syncCardGridColResizers();
-      }
+      this.syncFlowColResizers();
     });
-  }
-
-  private positionCardGridColResizer(handleEl: HTMLElement, colIndex: number, colWidth: number): void {
-    const gapCenter = FLOW_CANVAS_PAD_LEFT + colIndex * colWidth + (colIndex - 1) * GRID_GAP + GRID_GAP / 2;
-    handleEl.style.left = `${Math.round(gapCenter - 7)}px`;
-  }
-
-  private syncCardGridColResizers(): void {
-    if (!this.colResizersEl) return;
-    this.colResizersEl.empty();
-    const mode = this.plugin.settings.gridCols;
-    if ((mode !== "vertical" && mode !== "horizontal") || this.renderedCards.length === 0) return;
-
-    const availW = this.getCardGridAvailWidth();
-    const effectiveCols = this.getEffectiveCardGridCols(availW);
-    const colW = Math.max(GRID_CARD_MIN_WIDTH, (availW - (effectiveCols - 1) * GRID_GAP) / effectiveCols);
-    const gridRect = this.gridEl.getBoundingClientRect();
-
-    let numCols = effectiveCols;
-    if (mode === "horizontal") {
-      let maxRight = gridRect.left + colW;
-      this.gridEl.querySelectorAll<HTMLElement>(".fb-card").forEach((el) => {
-        const r = el.getBoundingClientRect();
-        if (r.width > 0 && r.right > maxRight) maxRight = r.right;
-      });
-      const totalSpan = Math.max(colW, maxRight - gridRect.left);
-      numCols = Math.max(1, Math.round((totalSpan + GRID_GAP) / (colW + GRID_GAP)));
-    } else {
-      numCols = Math.max(1, Math.min(effectiveCols, this.renderedCards.length));
-    }
-
-    // 세로 스크롤 모드에서는 colResizersEl 높이를 그리드 전체 높이에 맞춰 아래쪽 카드 사이도 드래그 가능하게 함
-    const targetH = Math.max(this.canvasEl.clientHeight, this.gridEl.scrollHeight + GRID_CANVAS_PAD_Y);
-    this.colResizersEl.style.height = `${Math.round(targetH)}px`;
-
-    // [ID 6.5.93] Horizontal 모드 각 열 시작선에 네이티브 CSS Scroll Snap 앵커 배치
-    if (mode === "horizontal") {
-      const pitch = colW + GRID_GAP;
-      for (let colIdx = 0; colIdx < numCols; colIdx++) {
-        const anchor = this.colResizersEl.createDiv({ cls: "fb-col-snap-anchor" });
-        anchor.style.left = `${Math.round(FLOW_CANVAS_PAD_LEFT + colIdx * pitch)}px`;
-      }
-    }
-
-    for (let k = 1; k <= numCols; k++) {
-      const handle = this.colResizersEl.createDiv({
-        cls: "fb-col-resizer",
-        attr: {
-          "data-col-index": String(k),
-          "aria-label": i18n.colResizeAria()
-        }
-      });
-      this.positionCardGridColResizer(handle, k, colW);
-
-      handle.addEventListener("pointerdown", (e: PointerEvent) => {
-        if (e.button !== 0) return;
-        e.preventDefault();
-        e.stopPropagation();
-
-        const startX = e.clientX;
-        const startAvailW = this.getCardGridAvailWidth();
-        const maxCols = this.getCardGridMaxCols(startAvailW);
-        const startCols = this.getEffectiveCardGridCols(startAvailW);
-        const startColW = Math.max(
-          GRID_CARD_MIN_WIDTH,
-          (startAvailW - (startCols - 1) * GRID_GAP) / startCols
-        );
-        const handleLeft = FLOW_CANVAS_PAD_LEFT + k * startColW + (k - 1) * GRID_GAP;
-        const visualK = Math.max(
-          1,
-          Math.min(3, Math.round((handleLeft - this.canvasEl.scrollLeft) / (startColW + GRID_GAP)))
-        );
-
-        let latestCols = startCols;
-        handle.addClass("is-dragging");
-        this.canvasEl.addClass("is-col-resizing");
-        document.body.addClass("fb-cursor-col-resize");
-        this.showResizeBadge(i18n.colSplitBadge(latestCols), e.clientX, e.clientY);
-
-        const allHandles = Array.from(this.colResizersEl.querySelectorAll<HTMLElement>(".fb-col-resizer"));
-
-        const onMove = (ev: PointerEvent) => {
-          const dx = ev.clientX - startX;
-          const desiredW = Math.max(GRID_CARD_MIN_WIDTH, startColW + dx / visualK);
-          const nextCols = Math.max(
-            GRID_MIN_COLS,
-            Math.min(maxCols, Math.round((startAvailW + GRID_GAP) / (desiredW + GRID_GAP)))
-          );
-          if (nextCols !== latestCols) {
-            latestCols = nextCols;
-            this.setCardGridColsSetting(latestCols);
-            this.applyGridLayoutClasses(this.renderedCards.length);
-            this.syncCardRowSpansInPlace();
-            const nextColW = Math.max(
-              GRID_CARD_MIN_WIDTH,
-              (startAvailW - (latestCols - 1) * GRID_GAP) / latestCols
-            );
-            for (const h of allHandles) {
-              const idx = Number(h.dataset.colIndex) || 1;
-              this.positionCardGridColResizer(h, idx, nextColW);
-            }
-          }
-          this.showResizeBadge(i18n.colSplitBadge(latestCols), ev.clientX, ev.clientY);
-        };
-
-        const onUp = () => {
-          window.removeEventListener("pointermove", onMove);
-          window.removeEventListener("pointerup", onUp);
-          window.removeEventListener("pointercancel", onUp);
-          handle.removeClass("is-dragging");
-          this.canvasEl.removeClass("is-col-resizing");
-          document.body.removeClass("fb-cursor-col-resize");
-          this.hideResizeBadge();
-
-          this.setCardGridColsSetting(latestCols);
-          void this.plugin.saveSettings();
-          this.scheduleFlowColResizersSync();
-        };
-
-        window.addEventListener("pointermove", onMove);
-        window.addEventListener("pointerup", onUp);
-        window.addEventListener("pointercancel", onUp);
-      });
-    }
   }
 
   private positionFlowColResizer(handleEl: HTMLElement, colIndex: number, colWidth: number): void {
@@ -2891,7 +2501,7 @@ export class FolderBoardView extends ItemView {
     if (!this.colResizersEl) return;
     this.colResizersEl.empty();
     this.colResizersEl.style.removeProperty("height");
-    if (this.plugin.settings.gridCols !== "flow" || this.renderedCards.length === 0) return;
+    if (this.renderedCards.length === 0) return;
 
     this.reconcileFlowCardColumnBreaks();
     const colW = this.getEffectiveFlowColWidth();
@@ -3192,7 +2802,7 @@ export class FolderBoardView extends ItemView {
 
   // [ID 6.5.112] Flow 열 경계 빈 뚜껑·외로운 헤더 차단 -> 헤더 + 최소 1줄 이상 들어갈 때만 앞 열에 이어 붙이고, 부족하면 다음 열 꼭대기로 넘김
   private reconcileFlowCardColumnBreaks(): void {
-    if (!this.gridEl || this.plugin.settings.gridCols !== "flow") return;
+    if (!this.gridEl) return;
     const cardEls = Array.from(this.gridEl.querySelectorAll<HTMLElement>(".fb-card"));
     if (cardEls.length <= 1) return;
 
@@ -3326,7 +2936,6 @@ export class FolderBoardView extends ItemView {
 
   // [ID 6.5.111] Flow 카드 높이 강제 고정(자물쇠) 토글 (푸터 버튼 · 헤더 배지 · L 단축키 공용)
   private async toggleFlowCardHeightLock(cardIdx: number): Promise<void> {
-    if (this.plugin.settings.gridCols !== "flow") return;
     const cardModel = this.renderedCards[cardIdx];
     if (!cardModel || cardModel.isCollapsedSection) return;
     const winKey = this.getFlowWindowKey(cardModel);
@@ -3365,7 +2974,7 @@ export class FolderBoardView extends ItemView {
 
   private updateFlowWindowDOM(cardIdx: number): void {
     const cardModel = this.renderedCards[cardIdx];
-    if (!cardModel || this.plugin.settings.gridCols !== "flow" || cardModel.isCollapsedSection) return;
+    if (!cardModel || cardModel.isCollapsedSection) return;
     const winKey = this.getFlowWindowKey(cardModel);
     const sizeCfg = this.plugin.getFlowWindowConfig(winKey);
     const isRootUnmoved = cardModel.isRootCard && cardIdx === 0;
@@ -3476,7 +3085,7 @@ export class FolderBoardView extends ItemView {
   }
 
   private showFlowVertIndicator(cardIdx: number, isActiveScroll: boolean): void {
-    if (!this.flowVertIndicatorEl || this.plugin.settings.gridCols !== "flow") return;
+    if (!this.flowVertIndicatorEl) return;
     const cardModel = this.renderedCards[cardIdx];
     if (!cardModel || cardModel.isCollapsedSection) {
       this.hideFlowVertIndicator();
@@ -3588,7 +3197,6 @@ export class FolderBoardView extends ItemView {
   }
 
   private ensureFlowWindowIncludes(cardIdx: number, itemIndex: number): void {
-    if (this.plugin.settings.gridCols !== "flow") return;
     const cardModel = this.renderedCards[cardIdx];
     if (!cardModel || cardModel.isCollapsedSection) return;
     const limit = this.getFlowWindowLimit(cardModel, cardIdx);
@@ -3617,17 +3225,16 @@ export class FolderBoardView extends ItemView {
     parentEl: HTMLElement,
     cardModel: BoardCardModel,
     cardIdx: number,
-    isCarrying: boolean,
-    isFlowMode: boolean
+    isCarrying: boolean
   ): void {
     const isFocusedCard = !isCarrying && cardIdx === this.focusedCardIndex;
     const isCarryCard =
       isCarrying && cardIdx === this.carryCardIndex && this.carryTargetFolderPath === cardModel.folderPath;
     const winKey = this.getFlowWindowKey(cardModel);
-    const flowSizeCfg = isFlowMode ? this.plugin.getFlowWindowConfig(winKey) : { preset: "md" as const, locked: false };
-    const windowLimit = isFlowMode && !cardModel.isCollapsedSection ? this.getFlowWindowLimit(cardModel, cardIdx) : cardModel.items.length;
+    const flowSizeCfg = this.plugin.getFlowWindowConfig(winKey);
+    const windowLimit = !cardModel.isCollapsedSection ? this.getFlowWindowLimit(cardModel, cardIdx) : cardModel.items.length;
     const isScrollableWindow =
-      isFlowMode && !cardModel.isCollapsedSection && Number.isFinite(windowLimit) && cardModel.items.length > windowLimit;
+      !cardModel.isCollapsedSection && Number.isFinite(windowLimit) && cardModel.items.length > windowLimit;
     const initOffset = isScrollableWindow ? this.getFlowWindowOffset(cardModel) : 0;
     const hasMoreInitially = isScrollableWindow && initOffset + windowLimit < cardModel.items.length;
 
@@ -3640,7 +3247,7 @@ export class FolderBoardView extends ItemView {
         (cardModel.isRecentCard ? " is-recent-card" : "") +
         (cardModel.isRootCard && cardIdx > 0 ? " is-root-moved" : "") +
         (cardModel.isCollapsedSection ? " is-section-collapsed" : "") +
-        (isFlowMode && flowSizeCfg.locked ? " is-height-locked" : "") +
+        (flowSizeCfg.locked ? " is-height-locked" : "") +
         (isFocusedCard ? " is-focused-card" : "") +
         (isCarryCard ? " is-carry-target" : ""),
       attr: {
@@ -3649,78 +3256,70 @@ export class FolderBoardView extends ItemView {
         "data-order-key": cardKey,
         "data-card-index": String(cardIdx),
         ...(isScrollableWindow ? { "data-windowed": "true" } : {}),
-        ...(isFlowMode ? { "data-has-more": hasMoreInitially ? "true" : "false" } : {})
+        "data-has-more": hasMoreInitially ? "true" : "false"
       }
     });
 
-    if (!isFlowMode) {
-      const units = this.resolveCardRowUnits(cardKey, this.renderedCards.length);
-      cardEl.style.setProperty("--fb-card-row-span", String(units));
-    }
-
-    // [ID 6.5.42 / 6.5.92] 가상 슬라이딩 윈도우 휠 스크롤 핸들러 -> Shift+휠은 캔버스 가로 스크롤로 양보
-    if (isFlowMode) {
-      cardEl.addEventListener(
-        "wheel",
-        (e: WheelEvent) => {
-          if (e.shiftKey) return;
-          if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-          const liveModel = this.renderedCards[cardIdx];
-          if (!liveModel || liveModel.isCollapsedSection) return;
-          const curLimit = this.getFlowWindowLimit(liveModel);
-          if (liveModel.items.length <= curLimit) return;
-          e.preventDefault();
-          e.stopPropagation();
-
-          const stepPx = Math.max(18, this.measureFlowRowHeight());
-          const curOffset = this.getFlowWindowOffset(liveModel);
-          const maxOffset = Math.max(0, liveModel.items.length - curLimit);
-          let accum = (this.flowWheelAccum.get(winKey) || 0) + e.deltaY;
-
-          // 최상단·최하단 경계에서는 잔여 누적값을 즉시 0으로 정리해 역방향 스크롤 데드존 제거
-          if ((curOffset <= 0 && accum < 0) || (curOffset >= maxOffset && accum > 0)) {
-            accum = 0;
-          }
-
-          const rowSteps = Math.trunc(accum / stepPx);
-          if (rowSteps === 0) {
-            this.flowWheelAccum.set(winKey, accum);
-            this.showFlowVertIndicator(cardIdx, true);
-            return;
-          }
-
-          const nextOffset = Math.max(0, Math.min(curOffset + rowSteps, maxOffset));
-          const remainder = nextOffset === 0 || nextOffset === maxOffset ? 0 : accum - rowSteps * stepPx;
-          this.flowWheelAccum.set(winKey, remainder);
-
-          if (nextOffset !== curOffset) {
-            this.flowScrollOffsets.set(winKey, nextOffset);
-            this.scheduleFlowWheelCommit(cardIdx);
-          }
-          this.showFlowVertIndicator(cardIdx, true);
-        },
-        { passive: false }
-      );
-
-      cardEl.addEventListener("pointerenter", () => {
+    // [ID 6.5.42 / 6.5.113] 포커스된 스크롤 카드 전용 세로 휠 핸들러 -> 비포커스 카드는 캔버스 가로 스크롤로 양보
+    cardEl.addEventListener(
+      "wheel",
+      (e: WheelEvent) => {
+        if (e.shiftKey) return;
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+        if (cardIdx !== this.focusedCardIndex) return;
         const liveModel = this.renderedCards[cardIdx];
         if (!liveModel || liveModel.isCollapsedSection) return;
-        if (liveModel.items.length > this.getFlowWindowLimit(liveModel)) {
-          this.showFlowVertIndicator(cardIdx, false);
-        }
-      });
-      cardEl.addEventListener("pointerleave", () => {
-        if (this.flowVertActiveCardIdx === cardIdx && this.flowVertFadeTimer === null) {
-          this.hideFlowVertIndicator();
-        }
-      });
-    }
+        const curLimit = this.getFlowWindowLimit(liveModel, cardIdx);
+        if (liveModel.items.length <= curLimit) return;
+        e.preventDefault();
+        e.stopPropagation();
 
-    // [ID 6.5.38 / 6.5.58] 직속 카드 헤더 정책
-    // -> 그리드·세로·가로 모드에서는 다른 카드와 통일감 있게 정식 카드 헤더(아이콘 + 제목 + 직속 배지 + 카운트)를 표시하고,
-    // -> 여러줄(flow) 모드에서는 맨 앞(0번) 무헤더 + 상단 호버 손잡이, 이동 시 은은한 미니 헤더(C안)를 적용함.
+        const stepPx = Math.max(18, this.measureFlowRowHeight());
+        const curOffset = this.getFlowWindowOffset(liveModel);
+        const maxOffset = Math.max(0, liveModel.items.length - curLimit);
+        let accum = (this.flowWheelAccum.get(winKey) || 0) + e.deltaY;
+
+        // 최상단·최하단 경계에서는 잔여 누적값을 즉시 0으로 정리해 역방향 스크롤 데드존 제거
+        if ((curOffset <= 0 && accum < 0) || (curOffset >= maxOffset && accum > 0)) {
+          accum = 0;
+        }
+
+        const rowSteps = Math.trunc(accum / stepPx);
+        if (rowSteps === 0) {
+          this.flowWheelAccum.set(winKey, accum);
+          this.showFlowVertIndicator(cardIdx, true);
+          return;
+        }
+
+        const nextOffset = Math.max(0, Math.min(curOffset + rowSteps, maxOffset));
+        const remainder = nextOffset === 0 || nextOffset === maxOffset ? 0 : accum - rowSteps * stepPx;
+        this.flowWheelAccum.set(winKey, remainder);
+
+        if (nextOffset !== curOffset) {
+          this.flowScrollOffsets.set(winKey, nextOffset);
+          this.scheduleFlowWheelCommit(cardIdx);
+        }
+        this.showFlowVertIndicator(cardIdx, true);
+      },
+      { passive: false }
+    );
+
+    cardEl.addEventListener("pointerenter", () => {
+      const liveModel = this.renderedCards[cardIdx];
+      if (!liveModel || liveModel.isCollapsedSection) return;
+      if (liveModel.items.length > this.getFlowWindowLimit(liveModel, cardIdx)) {
+        this.showFlowVertIndicator(cardIdx, false);
+      }
+    });
+    cardEl.addEventListener("pointerleave", () => {
+      if (this.flowVertActiveCardIdx === cardIdx && this.flowVertFadeTimer === null) {
+        this.hideFlowVertIndicator();
+      }
+    });
+
+    // [ID 6.5.38 / 6.5.58] 직속 카드 헤더 정책: 맨 앞(0번) 무헤더 + 상단 호버 손잡이, 이동 시 은은한 미니 헤더
     if (cardModel.isRootCard) {
-      if (isFlowMode && cardIdx === 0) {
+      if (cardIdx === 0) {
         const hoverZone = cardEl.createDiv({ cls: "fb-root-hover-zone" });
         const hoverGrip = hoverZone.createDiv({
           cls: "fb-root-hover-grip",
@@ -3733,7 +3332,7 @@ export class FolderBoardView extends ItemView {
         hoverGrip.addEventListener("dragstart", (e) =>
           this.handleCardDragStart(e, ROOT_CARD_ORDER_KEY, cardModel.title)
         );
-      } else if (isFlowMode) {
+      } else {
         const isHeaderFocused = isFocusedCard && this.focusedItemKey === CARD_HEADER_KEY;
         const rootHeader = cardEl.createDiv({
           cls: "fb-card-header is-root-moved-header" + (isHeaderFocused ? " is-header-focused" : ""),
@@ -3762,37 +3361,6 @@ export class FolderBoardView extends ItemView {
           this.renderSelectionBar();
           this.scrollFocusedIntoView();
         });
-      } else {
-        // 그리드(2/3/4열) · 세로 · 가로 모드: 다른 카드들과 통일된 카드 헤더
-        const isHeaderFocused = isFocusedCard && this.focusedItemKey === CARD_HEADER_KEY;
-        const rootHeader = cardEl.createDiv({
-          cls: "fb-card-header" + (isHeaderFocused ? " is-header-focused" : ""),
-          attr: { draggable: "true" }
-        });
-        const titleWrap = rootHeader.createDiv({ cls: "fb-card-title-wrap" });
-        const iconEl = titleWrap.createSpan({ cls: "fb-native-icon" });
-        setIcon(iconEl, "inbox");
-        titleWrap.createSpan({ cls: "fb-card-title", text: cardModel.title });
-        titleWrap.createSpan({ cls: "fb-root-pill", text: i18n.directPill() });
-
-        const metaEl = rootHeader.createDiv({ cls: "fb-card-meta" });
-        metaEl.createSpan({
-          cls: "fb-count",
-          text: this.formatFlowCountLabel(cardModel, isScrollableWindow)
-        });
-
-        rootHeader.addEventListener("dragstart", (e) =>
-          this.handleCardDragStart(e, ROOT_CARD_ORDER_KEY, cardModel.title)
-        );
-        rootHeader.addEventListener("click", () => {
-          this.selectedPaths.clear();
-          this.selectionAnchorIndex = null;
-          this.focusedCardIndex = cardIdx;
-          this.focusedItemKey = CARD_HEADER_KEY;
-          this.syncFocusAndSelectionDOM();
-          this.renderSelectionBar();
-          this.scrollFocusedIntoView();
-        });
       }
     } else if (cardModel.isRecentCard) {
       // [ID 6.5.79] 최근 수정 파일 가상 카드 헤더 -> 시계 아이콘·개수·순서 드래그·Flow 접기 지원, 폴더 진입/우클릭 메뉴 제외
@@ -3802,26 +3370,22 @@ export class FolderBoardView extends ItemView {
       });
       const titleWrap = headerEl.createDiv({ cls: "fb-card-title-wrap" });
 
-      if (isFlowMode) {
-        const sectionCaret = titleWrap.createSpan({
-          cls: "tree-item-icon collapse-icon fb-section-caret" + (cardModel.isCollapsedSection ? " is-collapsed" : "")
-        });
-        setIcon(sectionCaret, "chevron-down");
-        sectionCaret.addEventListener("click", (e) => {
-          e.stopPropagation();
-          this.focusedCardIndex = cardIdx;
-          this.focusedItemKey = CARD_HEADER_KEY;
-          this.toggleFlowSectionInPlace(cardIdx, RECENT_CARD_ORDER_KEY);
-        });
-      }
+      const sectionCaret = titleWrap.createSpan({
+        cls: "tree-item-icon collapse-icon fb-section-caret" + (cardModel.isCollapsedSection ? " is-collapsed" : "")
+      });
+      setIcon(sectionCaret, "chevron-down");
+      sectionCaret.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.focusedCardIndex = cardIdx;
+        this.focusedItemKey = CARD_HEADER_KEY;
+        this.toggleFlowSectionInPlace(cardIdx, RECENT_CARD_ORDER_KEY);
+      });
 
       const iconEl = titleWrap.createSpan({ cls: "fb-native-icon" });
       setIcon(iconEl, this.pickAvailableIcon(["clock", "history"]));
       titleWrap.createSpan({ cls: "fb-card-title", text: cardModel.title });
 
-      if (isFlowMode) {
-        headerEl.createDiv({ cls: "fb-section-rule" });
-      }
+      headerEl.createDiv({ cls: "fb-section-rule" });
 
       const metaEl = headerEl.createDiv({ cls: "fb-card-meta" });
       metaEl.createSpan({
@@ -3839,13 +3403,7 @@ export class FolderBoardView extends ItemView {
         this.selectionAnchorIndex = null;
         this.focusedCardIndex = cardIdx;
         this.focusedItemKey = CARD_HEADER_KEY;
-        if (isFlowMode) {
-          this.toggleFlowSectionInPlace(cardIdx, RECENT_CARD_ORDER_KEY);
-          return;
-        }
-        this.syncFocusAndSelectionDOM();
-        this.renderSelectionBar();
-        this.scrollFocusedIntoView();
+        this.toggleFlowSectionInPlace(cardIdx, RECENT_CARD_ORDER_KEY);
       });
     } else {
       const isHeaderFocused = isFocusedCard && this.focusedItemKey === CARD_HEADER_KEY;
@@ -3854,27 +3412,23 @@ export class FolderBoardView extends ItemView {
       });
       const titleWrap = headerEl.createDiv({ cls: "fb-card-title-wrap" });
 
-      if (isFlowMode) {
-        const sectionCaret = titleWrap.createSpan({
-          cls: "tree-item-icon collapse-icon fb-section-caret" + (cardModel.isCollapsedSection ? " is-collapsed" : "")
-        });
-        setIcon(sectionCaret, "chevron-down");
-        sectionCaret.addEventListener("click", (e) => {
-          e.stopPropagation();
-          this.focusedCardIndex = cardIdx;
-          this.focusedItemKey = CARD_HEADER_KEY;
-          this.toggleFlowSectionInPlace(cardIdx, cardModel.folderPath);
-        });
-      }
+      const sectionCaret = titleWrap.createSpan({
+        cls: "tree-item-icon collapse-icon fb-section-caret" + (cardModel.isCollapsedSection ? " is-collapsed" : "")
+      });
+      setIcon(sectionCaret, "chevron-down");
+      sectionCaret.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.focusedCardIndex = cardIdx;
+        this.focusedItemKey = CARD_HEADER_KEY;
+        this.toggleFlowSectionInPlace(cardIdx, cardModel.folderPath);
+      });
 
       const iconEl = titleWrap.createSpan({ cls: "fb-native-icon" });
       const nameEl = titleWrap.createSpan({ cls: "fb-card-title", text: cardModel.title });
       this.applyItemTextStyle(nameEl, cardModel.folderPath);
       applyNativeDecoration(this.app, cardModel.folderPath, iconEl, nameEl, "folder", !cardModel.isCollapsedSection);
 
-      if (isFlowMode) {
-        headerEl.createDiv({ cls: "fb-section-rule" });
-      }
+      headerEl.createDiv({ cls: "fb-section-rule" });
 
       const metaEl = headerEl.createDiv({ cls: "fb-card-meta" });
       metaEl.createSpan({
@@ -3897,7 +3451,7 @@ export class FolderBoardView extends ItemView {
         this.navigateToFolder(cardModel.folderPath);
       });
 
-      // [ID 6.5.50] 전 모드(Flow · Horizontal · Vertical) 공통: 실수 진입을 막기 위해 폴더 헤더 더블클릭 진입을 비활성화하고 우측 → 버튼·Enter로 통일함.
+      // [ID 6.5.50] 실수 진입을 막기 위해 폴더 헤더 더블클릭 진입을 비활성화하고 우측 → 버튼·Enter로 통일함.
       headerEl.addEventListener("contextmenu", (e) => {
         const folder = getFolderByPath(this.app, cardModel.folderPath);
         if (folder) this.openContextMenu(e, folder);
@@ -3908,101 +3462,12 @@ export class FolderBoardView extends ItemView {
         this.selectionAnchorIndex = null;
         this.focusedCardIndex = cardIdx;
         this.focusedItemKey = CARD_HEADER_KEY;
-        if (isFlowMode) {
-          this.toggleFlowSectionInPlace(cardIdx, cardModel.folderPath);
-          return;
-        }
-        this.syncFocusAndSelectionDOM();
-        this.renderSelectionBar();
-        this.scrollFocusedIntoView();
+        this.toggleFlowSectionInPlace(cardIdx, cardModel.folderPath);
       });
     }
 
-    if (isFlowMode) {
-      this.syncCardLockBadge(cardEl, cardIdx, Boolean(flowSizeCfg.locked));
-    }
-
-    this.renderCardBodyAndFooter(cardEl, cardModel, cardIdx, isCarrying, isFlowMode);
-
-    // [ID 6.5.60] Vertical/Horizontal 공용 카드 하단 드래그 세로 분할 리사이저 (최소 150px 방어 · 더블클릭 1/2↔전체 토글)
-    // -> DOM 재생성 없이 --fb-card-row-span만 인플레이스 갱신해 60fps로 카드별 원하는 높이 분할을 조절함.
-    if (!isFlowMode) {
-      const resizeBottom = cardEl.createDiv({
-        cls: "fb-card-resize-bottom",
-        attr: { "aria-label": i18n.cardHeightResizeAria() }
-      });
-
-      resizeBottom.addEventListener("dblclick", (e: MouseEvent) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const curUnits = this.resolveCardRowUnits(cardKey, this.renderedCards.length);
-        const nextUnits = curUnits >= GRID_ROW_UNITS_TOTAL ? 6 : GRID_ROW_UNITS_TOTAL;
-        const allowed = this.getAllowedCardRowUnits(this.getCardGridAvailHeight());
-        const clamped = allowed.find((u) => u >= nextUnits) ?? allowed[allowed.length - 1];
-        this.syncCardRowSpansInPlace({ cardKey, units: clamped });
-        void this.plugin.setCardRowUnits(this.getActiveCardGridMode(), cardKey, clamped);
-        this.scheduleFlowColResizersSync();
-      });
-
-      resizeBottom.addEventListener("pointerdown", (e: PointerEvent) => {
-        if (e.button !== 0) return;
-        e.preventDefault();
-        e.stopPropagation();
-
-        const startY = e.clientY;
-        const startH = cardEl.getBoundingClientRect().height;
-        const availH = this.getCardGridAvailHeight();
-        const unitRowH = this.computeUnitRowHeight(availH);
-        const allowed = this.getAllowedCardRowUnits(availH);
-        let latestUnits = this.resolveCardRowUnits(cardKey, this.renderedCards.length);
-
-        resizeBottom.addClass("is-dragging");
-        cardEl.addClass("is-resizing");
-        document.body.addClass("fb-cursor-row-resize");
-        this.showResizeBadge(this.formatCardRowUnitsLabel(latestUnits), e.clientX, e.clientY);
-
-        const onMove = (ev: PointerEvent) => {
-          const dy = ev.clientY - startY;
-          const desiredH = Math.max(GRID_CARD_MIN_HEIGHT, startH + dy);
-          let bestUnit = allowed[0];
-          let bestDist = Infinity;
-          for (const u of allowed) {
-            const h = this.getCardHeightForUnits(u, unitRowH);
-            const dist = Math.abs(h - desiredH);
-            if (dist < bestDist) {
-              bestDist = dist;
-              bestUnit = u;
-            }
-          }
-          if (bestUnit !== latestUnits) {
-            latestUnits = bestUnit;
-            this.syncCardRowSpansInPlace({ cardKey, units: latestUnits });
-          }
-          const isAtMin = latestUnits === allowed[0] && startH + dy < GRID_CARD_MIN_HEIGHT;
-          const label = isAtMin
-            ? i18n.cardRowUnitsMinBadge(latestUnits)
-            : this.formatCardRowUnitsLabel(latestUnits);
-          this.showResizeBadge(label, ev.clientX, ev.clientY);
-        };
-
-        const onUp = () => {
-          window.removeEventListener("pointermove", onMove);
-          window.removeEventListener("pointerup", onUp);
-          window.removeEventListener("pointercancel", onUp);
-          resizeBottom.removeClass("is-dragging");
-          cardEl.removeClass("is-resizing");
-          document.body.removeClass("fb-cursor-row-resize");
-          this.hideResizeBadge();
-
-          void this.plugin.setCardRowUnits(this.getActiveCardGridMode(), cardKey, latestUnits);
-          this.scheduleFlowColResizersSync();
-        };
-
-        window.addEventListener("pointermove", onMove);
-        window.addEventListener("pointerup", onUp);
-        window.addEventListener("pointercancel", onUp);
-      });
-    }
+    this.syncCardLockBadge(cardEl, cardIdx, Boolean(flowSizeCfg.locked));
+    this.renderCardBodyAndFooter(cardEl, cardModel, cardIdx, isCarrying);
   }
 
   // [ID 6.5.54 / 6.5.109] 카드 본문·전용 하단 푸터(1/3·1/2·1열·∞ + 자물쇠 고정 + 폴더별 정렬 + 상대 비율 드래그) 렌더링
@@ -4011,19 +3476,16 @@ export class FolderBoardView extends ItemView {
     cardEl: HTMLElement,
     cardModel: BoardCardModel,
     cardIdx: number,
-    isCarrying: boolean,
-    isFlowMode: boolean
+    isCarrying: boolean
   ): HTMLElement | null {
     if (cardModel.isCollapsedSection) return null;
 
     const winKey = this.getFlowWindowKey(cardModel);
-    const sizeCfg = isFlowMode ? this.plugin.getFlowWindowConfig(winKey) : { preset: "md" as const, locked: false };
+    const sizeCfg = this.plugin.getFlowWindowConfig(winKey);
     const isRootUnmoved = cardModel.isRootCard && cardIdx === 0;
-    const metrics = isFlowMode ? this.computeFlowColumnMetrics(isRootUnmoved) : null;
-    const windowLimit =
-      isFlowMode && metrics ? this.getFlowWindowLimitForConfig(sizeCfg, metrics) : cardModel.items.length;
-    const isScrollableWindow =
-      isFlowMode && Number.isFinite(windowLimit) && cardModel.items.length > windowLimit;
+    const metrics = this.computeFlowColumnMetrics(isRootUnmoved);
+    const windowLimit = this.getFlowWindowLimitForConfig(sizeCfg, metrics);
+    const isScrollableWindow = Number.isFinite(windowLimit) && cardModel.items.length > windowLimit;
 
     // 네이티브 탐색기 본문 (빈 공간 우클릭 시 해당 카드 폴더의 네이티브 생성 메뉴 표시)
     const listEl = cardEl.createDiv({ cls: "fb-card-body nav-files-container" });
@@ -4057,13 +3519,11 @@ export class FolderBoardView extends ItemView {
       listEl.dataset.winEnd = String(endIdx);
     }
 
-    if (isFlowMode) {
-      this.appendFlowLockSpacers(listEl, endIdx - startIdx, windowLimit, Boolean(sizeCfg.locked));
-      const hasMore = isScrollableWindow && endIdx < cardModel.items.length;
-      cardEl.setAttribute("data-has-more", hasMore ? "true" : "false");
-    }
+    this.appendFlowLockSpacers(listEl, endIdx - startIdx, windowLimit, Boolean(sizeCfg.locked));
+    const hasMore = isScrollableWindow && endIdx < cardModel.items.length;
+    cardEl.setAttribute("data-has-more", hasMore ? "true" : "false");
 
-    if (isFlowMode && metrics) {
+    {
       const footer = cardEl.createDiv({
         cls: "fb-flow-scroll-footer" + (isScrollableWindow ? "" : " is-unscrolled"),
         attr: { "aria-label": i18n.flowFooterAria() }
@@ -4702,9 +4162,7 @@ export class FolderBoardView extends ItemView {
       window.requestAnimationFrame(() => {
         this.shellEl?.focus();
         this.syncScopeState();
-        if (this.plugin.settings.gridCols === "flow") {
-          this.scheduleFlowColResizersSync();
-        }
+        this.scheduleFlowColResizersSync();
       });
     }
   }
@@ -4918,9 +4376,7 @@ export class FolderBoardView extends ItemView {
         if (this.quickEditFocusGuardUntil === 0) return;
         this.shellEl?.focus({ preventScroll: true });
         this.syncScopeState();
-        if (this.plugin.settings.gridCols === "flow") {
-          this.scheduleFlowColResizersSync();
-        }
+        this.scheduleFlowColResizersSync();
       });
     }
   }
@@ -4966,19 +4422,9 @@ export class FolderBoardView extends ItemView {
 
   // [ID 6.5.92 / 6.5.93] Flow · Horizontal 가로 열 시작선 정렬 & 마우스 휠 1열 스텝 유틸리티
   // -> 트랙패드 스와이프는 CSS Scroll Snap이 0ms로 처리하고, 마우스 휠·Shift+휠·편집기 열림·키보드 이동은 정확한 열 시작선(k * pitch)에 맞춤.
-  private getHorizontalColumnMetrics(): { colW: number; gap: number; pitch: number } | null {
-    const mode = this.plugin.settings.gridCols;
-    if (mode === "flow") {
-      const colW = this.getEffectiveFlowColWidth();
-      return { colW, gap: FLOW_COL_GAP, pitch: colW + FLOW_COL_GAP };
-    }
-    if (mode === "horizontal") {
-      const availW = this.getCardGridAvailWidth();
-      const effectiveCols = this.getEffectiveCardGridCols(availW);
-      const colW = Math.max(GRID_CARD_MIN_WIDTH, (availW - (effectiveCols - 1) * GRID_GAP) / effectiveCols);
-      return { colW, gap: GRID_GAP, pitch: colW + GRID_GAP };
-    }
-    return null;
+  private getHorizontalColumnMetrics(): { colW: number; gap: number; pitch: number } {
+    const colW = this.getEffectiveFlowColWidth();
+    return { colW, gap: FLOW_COL_GAP, pitch: colW + FLOW_COL_GAP };
   }
 
   private stepHorizontalColumnByWheel(delta: number): void {
@@ -5074,7 +4520,6 @@ export class FolderBoardView extends ItemView {
     this.resizeSnapTimer = window.setTimeout(() => {
       this.resizeSnapTimer = null;
       if (!this.isQuickEditSnapActive()) return;
-      if (this.plugin.settings.gridCols !== "flow" && this.plugin.settings.gridCols !== "horizontal") return;
       this.scrollFocusedIntoView({ forceColumnSnap: true });
     }, 70);
   }
@@ -5143,67 +4588,24 @@ export class FolderBoardView extends ItemView {
     window.requestAnimationFrame(() => {
       const isCarrying = this.carryPaths.length > 0;
       const activeCardIdx = isCarrying ? this.carryCardIndex : this.focusedCardIndex;
-      const mode = this.plugin.settings.gridCols;
       const useColumnSnap = options.forceColumnSnap || this.isQuickEditSnapActive();
 
-      if (mode === "horizontal") {
-        const activeCardEl = this.gridEl.querySelector<HTMLElement>(
-          `.fb-card[data-card-index="${activeCardIdx}"]`
-        );
-        if (activeCardEl) {
-          if (useColumnSnap) {
-            this.alignHorizontalColumnForElement(activeCardEl, {
-              forceSnap: options.forceColumnSnap,
-              smooth: options.smooth
-            });
-          } else {
-            const pad = 14;
-            const leftEdge = activeCardEl.offsetLeft - pad;
-            const rightEdge = activeCardEl.offsetLeft + activeCardEl.offsetWidth + pad;
-            if (leftEdge <= pad) {
-              this.canvasEl.scrollLeft = 0;
-            } else if (leftEdge < this.canvasEl.scrollLeft) {
-              this.canvasEl.scrollLeft = Math.max(0, leftEdge);
-            } else if (rightEdge > this.canvasEl.scrollLeft + this.canvasEl.clientWidth) {
-              this.canvasEl.scrollLeft = rightEdge - this.canvasEl.clientWidth;
-            }
-          }
-        } else if (options.forceColumnSnap) {
-          this.snapCanvasToNearestColumn(Boolean(options.smooth));
-        }
-      } else if (mode === "flow") {
-        const focusTarget =
-          this.gridEl.querySelector<HTMLElement>(".fb-row.is-carry-target") ||
-          this.gridEl.querySelector<HTMLElement>(".fb-row.is-focused") ||
-          this.gridEl.querySelector<HTMLElement>(".fb-card-header.is-header-focused") ||
-          this.gridEl.querySelector<HTMLElement>(`.fb-card[data-card-index="${activeCardIdx}"]`);
-        if (focusTarget) {
-          if (useColumnSnap) {
-            this.alignHorizontalColumnForElement(focusTarget, {
-              forceSnap: options.forceColumnSnap,
-              smooth: options.smooth
-            });
-          } else {
-            focusTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
-          }
-        } else if (options.forceColumnSnap) {
-          this.snapCanvasToNearestColumn(Boolean(options.smooth));
-        }
-        return;
-      } else {
-        const activeCardEl = this.gridEl.querySelector<HTMLElement>(
-          `.fb-card[data-card-index="${activeCardIdx}"]`
-        );
-        if (activeCardEl) {
-          activeCardEl.scrollIntoView({ block: "nearest", inline: "nearest" });
-        }
-      }
-
-      const rowEl =
+      const focusTarget =
         this.gridEl.querySelector<HTMLElement>(".fb-row.is-carry-target") ||
-        this.gridEl.querySelector<HTMLElement>(".fb-row.is-focused");
-      if (rowEl) {
-        rowEl.scrollIntoView({ block: "nearest", inline: "nearest" });
+        this.gridEl.querySelector<HTMLElement>(".fb-row.is-focused") ||
+        this.gridEl.querySelector<HTMLElement>(".fb-card-header.is-header-focused") ||
+        this.gridEl.querySelector<HTMLElement>(`.fb-card[data-card-index="${activeCardIdx}"]`);
+      if (focusTarget) {
+        if (useColumnSnap) {
+          this.alignHorizontalColumnForElement(focusTarget, {
+            forceSnap: options.forceColumnSnap,
+            smooth: options.smooth
+          });
+        } else {
+          focusTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+        }
+      } else if (options.forceColumnSnap) {
+        this.snapCanvasToNearestColumn(Boolean(options.smooth));
       }
     });
   }
@@ -5473,12 +4875,10 @@ export class FolderBoardView extends ItemView {
       this.carryAnchorY = anchorRect ? anchorRect.top + anchorRect.height / 2 : null;
     }
 
-    const mode = this.plugin.settings.gridCols;
-
     if (direction === "left" || direction === "right") {
       let spatialHandled = false;
-      if (mode === "flow" && this.carryAnchorX !== null && this.carryAnchorY !== null) {
-        // [ID 6.5.49] 여러줄 모드 Option+좌/우 들고 이동 -> 현재 파일/타겟 행의 실제 세로 위치(carryAnchorY)에 인접한 옆 열 폴더 타겟팅
+      if (this.carryAnchorX !== null && this.carryAnchorY !== null) {
+        // [ID 6.5.49] Option+좌/우 들고 이동 -> 현재 파일/타겟 행의 실제 세로 위치(carryAnchorY)에 인접한 옆 열 폴더 타겟팅
         const excludePath = justStarted
           ? normalizeFolderStr(this.renderedCards[this.focusedCardIndex]?.folderPath)
           : this.carryTargetFolderPath !== null
@@ -5513,8 +4913,8 @@ export class FolderBoardView extends ItemView {
           }
         }
       }
-    } else if (mode === "flow") {
-      // 여러줄 모드 위/아래: 전체 보드의 모든 폴더·하위 폴더를 위→아래 흐름대로 끊김 없이 순회
+    } else {
+      // 위/아래: 전체 보드의 모든 폴더·하위 폴더를 위→아래 흐름대로 끊김 없이 순회
       const allTargets: Array<{ cardIdx: number; path: string; pos: number }> = [];
       this.renderedCards.forEach((card, cardIdx) => {
         for (const t of this.getValidFolderTargetsInCard(card)) {
@@ -5558,69 +4958,6 @@ export class FolderBoardView extends ItemView {
         this.carryTargetFolderPath = chosen.path;
         if (chosen.pos >= 0) {
           this.ensureFlowWindowIncludes(chosen.cardIdx, chosen.pos);
-        }
-      }
-    } else {
-      // 2D 그리드·세로·가로 모드 위/아래: 현재 카드 내부 폴더 순회 후 경계 도달 시 위/아래 행 카드로 자연스럽게 연결
-      const card = this.renderedCards[this.carryCardIndex];
-      if (!card) return;
-      const targets = this.getValidFolderTargetsInCard(card);
-      if (targets.length === 0) return;
-
-      const stepToVerticalNeighborCard = (dir: "up" | "down"): boolean => {
-        let probeIdx = this.carryCardIndex;
-        for (let guard = 0; guard < this.renderedCards.length; guard++) {
-          const neighborIdx = this.findVerticalNeighborCard(probeIdx, dir);
-          if (neighborIdx < 0) break;
-          const neighborTargets = this.getValidFolderTargetsInCard(this.renderedCards[neighborIdx]);
-          if (neighborTargets.length > 0) {
-            this.carryCardIndex = neighborIdx;
-            this.carryTargetFolderPath =
-              dir === "up"
-                ? neighborTargets[neighborTargets.length - 1].path
-                : neighborTargets[0].path;
-            return true;
-          }
-          probeIdx = neighborIdx;
-        }
-        return false;
-      };
-
-      if (justStarted) {
-        const originPos =
-          this.focusedItemKey === CARD_HEADER_KEY ? -1 : this.findFocusedCardAndIndex().itemIndex;
-        const filtered = targets.filter((t) => !this.isAllSourcesAlreadyInFolder(t.path));
-
-        if (direction === "up") {
-          const above = filtered.filter((t) => t.pos < originPos);
-          if (above.length > 0) {
-            this.carryTargetFolderPath = above[above.length - 1].path;
-          } else if (!stepToVerticalNeighborCard("up")) {
-            this.carryTargetFolderPath =
-              filtered.length > 0 ? filtered[filtered.length - 1].path : targets[targets.length - 1].path;
-          }
-        } else {
-          const below = filtered.filter((t) => t.pos > originPos);
-          if (below.length > 0) {
-            this.carryTargetFolderPath = below[0].path;
-          } else if (!stepToVerticalNeighborCard("down")) {
-            this.carryTargetFolderPath = filtered.length > 0 ? filtered[0].path : targets[0].path;
-          }
-        }
-      } else {
-        const curIdx = targets.findIndex((t) => t.path === this.carryTargetFolderPath);
-        if (direction === "down") {
-          if (curIdx >= 0 && curIdx < targets.length - 1) {
-            this.carryTargetFolderPath = targets[curIdx + 1].path;
-          } else if (!stepToVerticalNeighborCard("down")) {
-            this.carryTargetFolderPath = targets[0].path;
-          }
-        } else {
-          if (curIdx > 0) {
-            this.carryTargetFolderPath = targets[curIdx - 1].path;
-          } else if (!stepToVerticalNeighborCard("up")) {
-            this.carryTargetFolderPath = targets[targets.length - 1].path;
-          }
         }
       }
     }
@@ -6233,7 +5570,7 @@ export class FolderBoardView extends ItemView {
     wrap.remove();
   }
 
-  private playBodyExpandSlide(cardEl: HTMLElement, cardIdx: number, bodyEl: HTMLElement, isFlowMode: boolean): void {
+  private playBodyExpandSlide(cardEl: HTMLElement, cardIdx: number, bodyEl: HTMLElement): void {
     if (typeof bodyEl.animate !== "function" || this.prefersReducedMotion()) return;
     void cardEl;
 
@@ -6243,7 +5580,7 @@ export class FolderBoardView extends ItemView {
       rawHeight > 0 &&
       rows.length <= SLIDE_MAX_ROWS &&
       rawHeight <= SLIDE_MAX_FLOW_HEIGHT_PX &&
-      (!isFlowMode || this.isFlowSingleColumn(rows));
+      this.isFlowSingleColumn(rows);
 
     if (!canHeightSlide) {
       this.playGpuReveal(bodyEl, 140);
@@ -6274,7 +5611,7 @@ export class FolderBoardView extends ItemView {
         this.activeSlideCleanups.delete(cardIdx);
       }
       bodyEl.removeClass("is-sliding");
-      if (!cancelled && isFlowMode) {
+      if (!cancelled) {
         this.scheduleFlowColResizersSync();
       }
     };
@@ -6292,8 +5629,7 @@ export class FolderBoardView extends ItemView {
   private playSubfolderExpandSlide(
     cardEl: HTMLElement,
     cardIdx: number,
-    folderPath: string,
-    isFlowMode: boolean
+    folderPath: string
   ): void {
     if (this.prefersReducedMotion()) return;
     void cardEl;
@@ -6305,7 +5641,7 @@ export class FolderBoardView extends ItemView {
     const canTryHeightSlide =
       contiguous &&
       descendants.length <= SLIDE_MAX_ROWS &&
-      (!isFlowMode || this.isFlowSingleColumn(descendants));
+      this.isFlowSingleColumn(descendants);
 
     if (!canTryHeightSlide || !parent) {
       for (const row of descendants) {
@@ -6321,7 +5657,7 @@ export class FolderBoardView extends ItemView {
     }
 
     const rawHeight = wrap.scrollHeight;
-    if (rawHeight <= 0 || typeof wrap.animate !== "function" || (isFlowMode && rawHeight > SLIDE_MAX_FLOW_HEIGHT_PX)) {
+    if (rawHeight <= 0 || typeof wrap.animate !== "function" || rawHeight > SLIDE_MAX_FLOW_HEIGHT_PX) {
       this.unwrapSlideContainer(wrap);
       for (const row of descendants) {
         this.playGpuReveal(row, 130);
@@ -6330,14 +5666,13 @@ export class FolderBoardView extends ItemView {
     }
 
     this.cancelCardSlide(cardIdx);
-    const targetHeight = isFlowMode ? rawHeight : Math.min(rawHeight, SLIDE_MAX_VISUAL_HEIGHT_PX);
 
     let settled = false;
     const anim = wrap.animate(
       [
         { height: "0px", opacity: 0 },
         { offset: 0.35, opacity: 0.85 },
-        { height: `${targetHeight}px`, opacity: 1 }
+        { height: `${rawHeight}px`, opacity: 1 }
       ],
       { duration: SLIDE_EXPAND_DURATION_MS, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }
     );
@@ -6349,7 +5684,7 @@ export class FolderBoardView extends ItemView {
         this.activeSlideCleanups.delete(cardIdx);
       }
       this.unwrapSlideContainer(wrap);
-      if (!cancelled && isFlowMode) {
+      if (!cancelled) {
         this.scheduleFlowColResizersSync();
       }
     };
@@ -6453,7 +5788,6 @@ export class FolderBoardView extends ItemView {
     const cardEl = this.gridEl.querySelector<HTMLElement>(`.fb-card[data-card-index="${cardIdx}"]`);
     if (!cardEl) return false;
 
-    const isFlowMode = this.plugin.settings.gridCols === "flow";
     const descendants = this.findRenderedDescendantRows(cardIdx, folderPath);
     if (descendants.length === 0) return false;
 
@@ -6476,7 +5810,8 @@ export class FolderBoardView extends ItemView {
 
     const canHeightSlide =
       descendants.length <= SLIDE_MAX_ROWS &&
-      (!isFlowMode || (rawHeight <= SLIDE_MAX_FLOW_HEIGHT_PX && this.isFlowSingleColumn(descendants)));
+      rawHeight <= SLIDE_MAX_FLOW_HEIGHT_PX &&
+      this.isFlowSingleColumn(descendants);
 
     // 모델·포커스·화살표·아이콘을 0ms 즉시 닫힘 상태로 동기화해 슬라이드 도중 키보드 이동에도 닫힌 자식으로 포커스가 빠지지 않게 함
     const cardModel = this.renderedCards[cardIdx];
@@ -6507,7 +5842,7 @@ export class FolderBoardView extends ItemView {
     }
     this.syncFocusAndSelectionDOM();
 
-    const startHeight = isFlowMode ? rawHeight : Math.min(rawHeight, SLIDE_MAX_VISUAL_HEIGHT_PX);
+    const startHeight = rawHeight;
     let settled = false;
     const anim = canHeightSlide
       ? wrap.animate(
@@ -6579,10 +5914,9 @@ export class FolderBoardView extends ItemView {
       return;
     }
 
-    const isFlowMode = this.plugin.settings.gridCols === "flow";
     const q = this.searchQuery.trim().toLowerCase();
     const sectionKey = this.getCardOrderKey(cardModel);
-    const isCollapsed = isFlowMode && !cardModel.isRootCard && !q && this.plugin.isFlowSectionCollapsed(sectionKey);
+    const isCollapsed = !cardModel.isRootCard && !q && this.plugin.isFlowSectionCollapsed(sectionKey);
     cardModel.isCollapsedSection = isCollapsed;
 
     const nextItems: CardTreeItem[] = [];
@@ -6613,14 +5947,12 @@ export class FolderBoardView extends ItemView {
       }
     }
 
-    const flowCfg = isFlowMode ? this.plugin.getFlowWindowConfig(this.getFlowWindowKey(cardModel)) : null;
-    const limit = isFlowMode && !isCollapsed ? this.getFlowWindowLimit(cardModel, cardIdx) : cardModel.items.length;
-    const isScrollable = isFlowMode && !isCollapsed && Number.isFinite(limit) && cardModel.items.length > limit;
+    const flowCfg = this.plugin.getFlowWindowConfig(this.getFlowWindowKey(cardModel));
+    const limit = !isCollapsed ? this.getFlowWindowLimit(cardModel, cardIdx) : cardModel.items.length;
+    const isScrollable = !isCollapsed && Number.isFinite(limit) && cardModel.items.length > limit;
     if (isScrollable) cardEl.setAttribute("data-windowed", "true");
     else cardEl.removeAttribute("data-windowed");
-    if (isFlowMode) {
-      this.syncCardLockBadge(cardEl, cardIdx, Boolean(flowCfg?.locked));
-    }
+    this.syncCardLockBadge(cardEl, cardIdx, Boolean(flowCfg.locked));
 
     const countEl = cardEl.querySelector<HTMLElement>(".fb-count");
     if (countEl) {
@@ -6628,7 +5960,7 @@ export class FolderBoardView extends ItemView {
     }
 
     const isCarrying = this.carryPaths.length > 0;
-    const newBody = this.renderCardBodyAndFooter(cardEl, cardModel, cardIdx, isCarrying, isFlowMode);
+    const newBody = this.renderCardBodyAndFooter(cardEl, cardModel, cardIdx, isCarrying);
     if (newBody && prevScrollTop > 0) {
       newBody.scrollTop = prevScrollTop;
     }
@@ -6637,7 +5969,7 @@ export class FolderBoardView extends ItemView {
       if (options.fastRevealOnly) {
         this.playGpuReveal(newBody, 115);
       } else {
-        this.playBodyExpandSlide(cardEl, cardIdx, newBody, isFlowMode);
+        this.playBodyExpandSlide(cardEl, cardIdx, newBody);
       }
       const newFooter = cardEl.querySelector<HTMLElement>(".fb-flow-scroll-footer");
       if (newFooter && typeof newFooter.animate === "function" && !this.prefersReducedMotion()) {
@@ -6650,17 +5982,15 @@ export class FolderBoardView extends ItemView {
           this.playGpuReveal(row, 115);
         }
       } else {
-        this.playSubfolderExpandSlide(cardEl, cardIdx, options.animateSubfolderPath, isFlowMode);
+        this.playSubfolderExpandSlide(cardEl, cardIdx, options.animateSubfolderPath);
       }
     }
 
     if (!options.skipSync) {
       this.syncFocusAndSelectionDOM();
       this.renderSelectionBar();
-      if (isFlowMode) {
-        this.reconcileFlowCardColumnBreaks();
-        this.scheduleFlowColResizersSync();
-      }
+      this.reconcileFlowCardColumnBreaks();
+      this.scheduleFlowColResizersSync();
     }
   }
 
@@ -6697,7 +6027,6 @@ export class FolderBoardView extends ItemView {
       }
     };
 
-    const isFlowMode = this.plugin.settings.gridCols === "flow";
     const curCard = this.renderedCards[this.focusedCardIndex];
 
     // 1) 직속 영역(루트 카드) 또는 최근 파일 카드 포커스 시: 현재 보드 전체 일괄 접기/펼치기 (카드 헤더 유지한 채 본문만 패치)
@@ -6714,7 +6043,7 @@ export class FolderBoardView extends ItemView {
         if (folder) collectAllSubfolders(folder, folderPaths);
       });
 
-      if (isFlowMode && sectionPaths.length > 0) {
+      if (sectionPaths.length > 0) {
         void this.plugin.setFlowSectionsCollapsedBatch(sectionPaths, !expanded);
       }
       if (folderPaths.length > 0) {
@@ -6724,14 +6053,15 @@ export class FolderBoardView extends ItemView {
       this.renderedCards.forEach((card, idx) => {
         if (card.isRootCard) return;
         this.patchCardInPlace(idx, {
-          animateBody: expanded && isFlowMode && prevCollapsedIdx.has(idx),
+          animateBody: expanded && prevCollapsedIdx.has(idx),
           fastRevealOnly: true,
           skipSync: true
         });
       });
       this.syncFocusAndSelectionDOM();
       this.renderSelectionBar();
-      if (isFlowMode) this.scheduleFlowColResizersSync();
+      this.reconcileFlowCardColumnBreaks();
+      this.scheduleFlowColResizersSync();
       return;
     }
 
@@ -6746,7 +6076,7 @@ export class FolderBoardView extends ItemView {
     }
 
     if (expanded) {
-      const wasSectionCollapsed = isFlowMode && this.plugin.isFlowSectionCollapsed(curCard.folderPath);
+      const wasSectionCollapsed = this.plugin.isFlowSectionCollapsed(curCard.folderPath);
       if (wasSectionCollapsed) {
         void this.plugin.setFlowSectionsCollapsedBatch([curCard.folderPath], false);
       }
@@ -6770,14 +6100,12 @@ export class FolderBoardView extends ItemView {
         if (!this.playSubfolderCollapseSlide(cardIdx, targetFolderPath)) {
           this.patchCardInPlace(cardIdx);
         }
-      } else if (isFlowMode) {
+      } else {
         void this.plugin.setFlowSectionsCollapsedBatch([curCard.folderPath], true);
         this.focusedItemKey = CARD_HEADER_KEY;
         if (!this.playFlowSectionCollapseSlide(cardIdx, curCard.folderPath)) {
           this.patchCardInPlace(cardIdx);
         }
-      } else {
-        this.patchCardInPlace(cardIdx);
       }
     }
 
@@ -6846,13 +6174,13 @@ export class FolderBoardView extends ItemView {
     const insertIdx = position === "before" ? targetIdx : targetIdx + 1;
     allCardKeys.splice(insertIdx, 0, sourceKey);
 
-    await this.plugin.setFolderOrder(this.plugin.settings.gridCols, this.currentFolderPath, allCardKeys);
+    await this.plugin.setFolderOrder(this.currentFolderPath, allCardKeys);
     this.renderAll();
 
     const newCardIdx = this.renderedCards.findIndex((c) => this.getCardOrderKey(c) === sourceKey);
     if (newCardIdx >= 0) {
       const movedCard = this.renderedCards[newCardIdx];
-      if (movedCard.isRootCard && this.plugin.settings.gridCols === "flow" && newCardIdx === 0) {
+      if (movedCard.isRootCard && newCardIdx === 0) {
         this.focusCardItem(newCardIdx, 0, { clearSelection: true, updatePreview: false });
       } else {
         this.focusCardHeader(newCardIdx);
@@ -6926,102 +6254,60 @@ export class FolderBoardView extends ItemView {
     menu.showAtPosition({ x: Math.round(rect.left), y: Math.round(rect.bottom + 4) });
   }
 
-  // [ID 6.5.90] 현재 화면 카드 크기 일괄 적용 드롭다운 메뉴 (Flow · Vertical · Horizontal 모드 자동 적응)
+  // [ID 6.5.90] 현재 화면 카드 크기 일괄 적용 드롭다운 메뉴
   // -> 실수로 전체 볼트를 덮어쓰지 않도록 현재 화면 카드에만 적용하며, 직전 스냅샷을 undoStack에 저장해 Cmd+Z 복원을 지원함.
   private openBatchCardSizeMenu(anchorEl: HTMLElement): void {
     const menu = new Menu();
-    const mode = this.plugin.settings.gridCols;
     const cards = this.renderedCards;
     const hasCards = cards.length > 0;
 
-    if (mode === "flow") {
-      const flowOptions: Array<{
-        spec: "sm" | "md" | "lg" | "inf";
-        title: string;
-        shortLabel: string;
-        icon: string;
-      }> = [
-        {
-          spec: "sm",
-          title: i18n.flowPresetSmAria(),
-          shortLabel: i18n.flowPresetSm(),
-          icon: this.pickAvailableIcon(["minimize-2", "chevrons-down-up"])
-        },
-        {
-          spec: "md",
-          title: i18n.flowPresetMdAria(),
-          shortLabel: i18n.flowPresetMd(),
-          icon: this.pickAvailableIcon(["equal", "minus", "list"])
-        },
-        {
-          spec: "lg",
-          title: i18n.flowPresetLgAria(),
-          shortLabel: i18n.flowPresetLg(),
-          icon: this.pickAvailableIcon(["maximize-2", "chevrons-up-down"])
-        },
-        {
-          spec: "inf",
-          title: i18n.batchFlowSizeInf(),
-          shortLabel: i18n.flowPresetInf(),
-          icon: this.pickAvailableIcon(["infinity", "unfold-vertical", "expand", "maximize"])
-        }
-      ];
-
-      for (const opt of flowOptions) {
-        const isAllMatch =
-          hasCards &&
-          cards.every((c) => {
-            const cfg = this.plugin.getFlowWindowConfig(this.getFlowWindowKey(c));
-            return cfg.preset === opt.spec;
-          });
-        menu.addItem((item) =>
-          item
-            .setTitle(opt.title)
-            .setIcon(opt.icon)
-            .setChecked(isAllMatch)
-            .setDisabled(!hasCards)
-            .onClick(() => {
-              void this.applyBatchFlowCardSize(opt.spec, opt.shortLabel);
-            })
-        );
+    const flowOptions: Array<{
+      spec: "sm" | "md" | "lg" | "inf";
+      title: string;
+      shortLabel: string;
+      icon: string;
+    }> = [
+      {
+        spec: "sm",
+        title: i18n.flowPresetSmAria(),
+        shortLabel: i18n.flowPresetSm(),
+        icon: this.pickAvailableIcon(["minimize-2", "chevrons-down-up"])
+      },
+      {
+        spec: "md",
+        title: i18n.flowPresetMdAria(),
+        shortLabel: i18n.flowPresetMd(),
+        icon: this.pickAvailableIcon(["equal", "minus", "list"])
+      },
+      {
+        spec: "lg",
+        title: i18n.flowPresetLgAria(),
+        shortLabel: i18n.flowPresetLg(),
+        icon: this.pickAvailableIcon(["maximize-2", "chevrons-up-down"])
+      },
+      {
+        spec: "inf",
+        title: i18n.batchFlowSizeInf(),
+        shortLabel: i18n.flowPresetInf(),
+        icon: this.pickAvailableIcon(["infinity", "unfold-vertical", "expand", "maximize"])
       }
-    } else {
-      const gridMode: "vertical" | "horizontal" = mode;
-      const allowedUnits = this.getAllowedCardRowUnits(this.getCardGridAvailHeight());
-      const allAutoDefault =
-        hasCards && cards.every((c) => this.plugin.getCardRowUnits(gridMode, this.getCardOrderKey(c)) === null);
+    ];
 
-      for (const units of allowedUnits) {
-        const label = this.formatCardRowUnitsLabel(units);
-        const isAllMatch =
-          hasCards && cards.every((c) => this.plugin.getCardRowUnits(gridMode, this.getCardOrderKey(c)) === units);
-        const icon =
-          units <= 4
-            ? this.pickAvailableIcon(["minimize-2", "chevrons-down-up"])
-            : units <= 6
-              ? this.pickAvailableIcon(["equal", "minus", "rows-2"])
-              : this.pickAvailableIcon(["maximize-2", "chevrons-up-down"]);
-        menu.addItem((item) =>
-          item
-            .setTitle(label)
-            .setIcon(icon)
-            .setChecked(isAllMatch)
-            .setDisabled(!hasCards)
-            .onClick(() => {
-              void this.applyBatchGridCardSize(gridMode, units, label);
-            })
-        );
-      }
-
-      menu.addSeparator();
+    for (const opt of flowOptions) {
+      const isAllMatch =
+        hasCards &&
+        cards.every((c) => {
+          const cfg = this.plugin.getFlowWindowConfig(this.getFlowWindowKey(c));
+          return cfg.preset === opt.spec;
+        });
       menu.addItem((item) =>
         item
-          .setTitle(i18n.batchGridSizeAuto())
-          .setIcon("rotate-ccw")
-          .setChecked(allAutoDefault)
+          .setTitle(opt.title)
+          .setIcon(opt.icon)
+          .setChecked(isAllMatch)
           .setDisabled(!hasCards)
           .onClick(() => {
-            void this.applyBatchGridCardSize(gridMode, null, i18n.batchGridSizeAutoShort());
+            void this.applyBatchFlowCardSize(opt.spec, opt.shortLabel);
           })
       );
     }
@@ -7055,41 +6341,9 @@ export class FolderBoardView extends ItemView {
     if (changedUndoEntries.length > 0) {
       this.pushUndoEntry({ kind: "flow-size", entries: changedUndoEntries });
       await this.plugin.setFlowWindowSizeSpecsBatch(batchUpdates);
-      if (this.plugin.settings.gridCols === "flow") {
-        this.renderGrid(this.renderedCards);
-        this.syncFocusAndSelectionDOM();
-        this.scrollFocusedIntoView();
-      }
-    }
-    new Notice(i18n.batchCardSizeApplied(label, cards.length));
-  }
-
-  private async applyBatchGridCardSize(
-    gridMode: "vertical" | "horizontal",
-    units: number | null,
-    label: string
-  ): Promise<void> {
-    const cards = this.renderedCards;
-    if (cards.length === 0) return;
-
-    const changedUndoEntries: Array<{ key: string; prevUnits: number | null }> = [];
-    const batchUpdates: Array<{ key: string; units: number | null }> = [];
-    for (const card of cards) {
-      const key = this.getCardOrderKey(card);
-      const prevUnits = this.plugin.getCardRowUnits(gridMode, key);
-      if (prevUnits !== units) {
-        changedUndoEntries.push({ key, prevUnits });
-      }
-      batchUpdates.push({ key, units });
-    }
-
-    if (changedUndoEntries.length > 0) {
-      this.pushUndoEntry({ kind: "grid-size", mode: gridMode, entries: changedUndoEntries });
-      await this.plugin.setCardRowUnitsBatch(gridMode, batchUpdates);
-      if (this.plugin.settings.gridCols === gridMode) {
-        this.syncCardRowSpansInPlace();
-        this.scheduleFlowColResizersSync();
-      }
+      this.renderGrid(this.renderedCards);
+      this.syncFocusAndSelectionDOM();
+      this.scrollFocusedIntoView();
     }
     new Notice(i18n.batchCardSizeApplied(label, cards.length));
   }
@@ -7097,11 +6351,10 @@ export class FolderBoardView extends ItemView {
   private async applyOneShotFolderSort(
     criterion: "name-asc" | "name-desc" | "count-desc" | "mtime-desc"
   ): Promise<void> {
-    const mode = this.plugin.settings.gridCols;
     const parentPath = this.currentFolderPath;
 
     if (criterion === "name-asc") {
-      await this.plugin.clearFolderOrder(mode, parentPath);
+      await this.plugin.clearFolderOrder(parentPath);
       this.renderAll();
       return;
     }
@@ -7143,7 +6396,7 @@ export class FolderBoardView extends ItemView {
       orderedKeys.push(normalizeFolderRef(f));
     }
 
-    await this.plugin.setFolderOrder(mode, parentPath, orderedKeys);
+    await this.plugin.setFolderOrder(parentPath, orderedKeys);
     this.renderAll();
   }
 
@@ -7162,7 +6415,7 @@ export class FolderBoardView extends ItemView {
     const [moved] = allCardKeys.splice(idx, 1);
     allCardKeys.splice(nextIdx, 0, moved);
 
-    await this.plugin.setFolderOrder(this.plugin.settings.gridCols, this.currentFolderPath, allCardKeys);
+    await this.plugin.setFolderOrder(this.currentFolderPath, allCardKeys);
     this.renderAll();
 
     const newCardIdx = this.renderedCards.findIndex((c) => this.getCardOrderKey(c) === moved);
@@ -7175,7 +6428,7 @@ export class FolderBoardView extends ItemView {
             clearSelection: true,
             updatePreview: false
           });
-        } else if (this.plugin.settings.gridCols === "flow" && newCardIdx === 0) {
+        } else if (newCardIdx === 0) {
           this.focusCardItem(newCardIdx, 0, { clearSelection: true, updatePreview: false });
         } else {
           this.focusCardHeader(newCardIdx);
@@ -7391,63 +6644,58 @@ export class FolderBoardView extends ItemView {
     if (!this.canvasEl) return;
     const x = this.dragPointerX;
     const y = this.dragPointerY;
-    const mode = this.plugin.settings.gridCols;
     let inAnyEdge = false;
-    let cardScrolledVertically = false;
 
     // 1) 카드 내부 세로 자동 스크롤 (파일 드래그 중일 때)
     const cardEl = this.dragCardHoverEl;
     if (this.activeDragPaths.length > 0 && cardEl && cardEl.isConnected) {
       const cardEdge = 34;
-      if (mode === "flow") {
-        if (cardEl.getAttribute("data-windowed") === "true") {
-          const cardIdx = Number(cardEl.dataset.cardIndex);
-          const cardModel = this.renderedCards[cardIdx];
-          if (cardModel && !cardModel.isCollapsedSection) {
-            const limit = this.getFlowWindowLimit(cardModel, cardIdx);
-            const maxOffset = Number.isFinite(limit) ? Math.max(0, cardModel.items.length - limit) : 0;
-            if (maxOffset > 0) {
-              const colW = this.getEffectiveFlowColWidth();
-              const rows = Array.from(cardEl.querySelectorAll<HTMLElement>(".fb-row"));
-              let segTop = Infinity;
-              let segBottom = -Infinity;
-              for (const rEl of rows) {
-                const rr = rEl.getBoundingClientRect();
-                if (rr.width <= 0 || rr.height <= 0) continue;
-                if (Math.abs(rr.left + rr.width / 2 - x) <= colW / 2 + 18) {
-                  if (rr.top < segTop) segTop = rr.top;
-                  if (rr.bottom > segBottom) segBottom = rr.bottom;
-                }
+      if (cardEl.getAttribute("data-windowed") === "true") {
+        const cardIdx = Number(cardEl.dataset.cardIndex);
+        const cardModel = this.renderedCards[cardIdx];
+        if (cardModel && !cardModel.isCollapsedSection) {
+          const limit = this.getFlowWindowLimit(cardModel, cardIdx);
+          const maxOffset = Number.isFinite(limit) ? Math.max(0, cardModel.items.length - limit) : 0;
+          if (maxOffset > 0) {
+            const colW = this.getEffectiveFlowColWidth();
+            const rows = Array.from(cardEl.querySelectorAll<HTMLElement>(".fb-row"));
+            let segTop = Infinity;
+            let segBottom = -Infinity;
+            for (const rEl of rows) {
+              const rr = rEl.getBoundingClientRect();
+              if (rr.width <= 0 || rr.height <= 0) continue;
+              if (Math.abs(rr.left + rr.width / 2 - x) <= colW / 2 + 18) {
+                if (rr.top < segTop) segTop = rr.top;
+                if (rr.bottom > segBottom) segBottom = rr.bottom;
               }
-              if (segTop < segBottom) {
-                const curOffset = this.getFlowWindowOffset(cardModel);
-                let dir = 0;
-                let ratio = 0;
-                if (y >= segTop - 16 && y - segTop < cardEdge && curOffset > 0) {
-                  dir = -1;
-                  ratio = Math.max(0, Math.min(1, (cardEdge - Math.max(0, y - segTop)) / cardEdge));
-                } else if (y <= segBottom + 16 && segBottom - y < cardEdge && curOffset < maxOffset) {
-                  dir = 1;
-                  ratio = Math.max(0, Math.min(1, (cardEdge - Math.max(0, segBottom - y)) / cardEdge));
-                }
-                if (dir !== 0) {
-                  inAnyEdge = true;
-                  cardScrolledVertically = true;
-                  if (this.dragEdgeEnteredAt === 0) this.dragEdgeEnteredAt = now;
-                  if (now - this.dragEdgeEnteredAt >= 150) {
-                    this.dragFlowStepAccum += dt * (1 + ratio * 1.4);
-                    if (this.dragFlowStepAccum >= 160) {
-                      this.dragFlowStepAccum = 0;
-                      const nextOffset = Math.max(0, Math.min(maxOffset, curOffset + dir));
-                      if (nextOffset !== curOffset) {
-                        this.flowScrollOffsets.set(this.getFlowWindowKey(cardModel), nextOffset);
-                        this.updateFlowWindowDOM(cardIdx);
-                        if (this.currentDropSubfolderKey) {
-                          const sep = this.currentDropSubfolderKey.indexOf("::");
-                          if (sep >= 0) {
-                            const subPath = this.currentDropSubfolderKey.slice(sep + 2);
-                            this.setSubfolderDropHighlight(cardEl, subPath, true);
-                          }
+            }
+            if (segTop < segBottom) {
+              const curOffset = this.getFlowWindowOffset(cardModel);
+              let dir = 0;
+              let ratio = 0;
+              if (y >= segTop - 16 && y - segTop < cardEdge && curOffset > 0) {
+                dir = -1;
+                ratio = Math.max(0, Math.min(1, (cardEdge - Math.max(0, y - segTop)) / cardEdge));
+              } else if (y <= segBottom + 16 && segBottom - y < cardEdge && curOffset < maxOffset) {
+                dir = 1;
+                ratio = Math.max(0, Math.min(1, (cardEdge - Math.max(0, segBottom - y)) / cardEdge));
+              }
+              if (dir !== 0) {
+                inAnyEdge = true;
+                if (this.dragEdgeEnteredAt === 0) this.dragEdgeEnteredAt = now;
+                if (now - this.dragEdgeEnteredAt >= 150) {
+                  this.dragFlowStepAccum += dt * (1 + ratio * 1.4);
+                  if (this.dragFlowStepAccum >= 160) {
+                    this.dragFlowStepAccum = 0;
+                    const nextOffset = Math.max(0, Math.min(maxOffset, curOffset + dir));
+                    if (nextOffset !== curOffset) {
+                      this.flowScrollOffsets.set(this.getFlowWindowKey(cardModel), nextOffset);
+                      this.updateFlowWindowDOM(cardIdx);
+                      if (this.currentDropSubfolderKey) {
+                        const sep = this.currentDropSubfolderKey.indexOf("::");
+                        if (sep >= 0) {
+                          const subPath = this.currentDropSubfolderKey.slice(sep + 2);
+                          this.setSubfolderDropHighlight(cardEl, subPath, true);
                         }
                       }
                     }
@@ -7457,82 +6705,29 @@ export class FolderBoardView extends ItemView {
             }
           }
         }
-      } else {
-        const bodyEl = cardEl.querySelector<HTMLElement>(".fb-card-body");
-        if (bodyEl && bodyEl.scrollHeight > bodyEl.clientHeight + 1) {
-          const br = bodyEl.getBoundingClientRect();
-          if (x >= br.left && x <= br.right && y >= br.top && y <= br.bottom) {
-            const maxScroll = bodyEl.scrollHeight - bodyEl.clientHeight;
-            let dir = 0;
-            let ratio = 0;
-            if (y - br.top < cardEdge && bodyEl.scrollTop > 0) {
-              dir = -1;
-              ratio = Math.max(0, Math.min(1, (cardEdge - (y - br.top)) / cardEdge));
-            } else if (br.bottom - y < cardEdge && bodyEl.scrollTop < maxScroll) {
-              dir = 1;
-              ratio = Math.max(0, Math.min(1, (cardEdge - (br.bottom - y)) / cardEdge));
-            }
-            if (dir !== 0) {
-              inAnyEdge = true;
-              cardScrolledVertically = true;
-              if (this.dragEdgeEnteredAt === 0) this.dragEdgeEnteredAt = now;
-              if (now - this.dragEdgeEnteredAt >= 150) {
-                const speed = 135 + ratio * 320;
-                bodyEl.scrollTop = Math.max(0, Math.min(maxScroll, bodyEl.scrollTop + dir * speed * (dt / 1000)));
-              }
-            }
-          }
-        }
       }
     }
 
-    // 2) 전체 보드 캔버스 가장자리 자동 스크롤 (Flow/Horizontal 좌·우, Vertical 상·하)
+    // 2) 전체 보드 캔버스 좌·우 가장자리 자동 스크롤
     const cr = this.canvasEl.getBoundingClientRect();
     const canvasEdge = 44;
-    if (this.canvasEl.hasClass("is-horizontal-scroll")) {
-      const maxLeft = this.canvasEl.scrollWidth - this.canvasEl.clientWidth;
-      if (maxLeft > 1 && y >= cr.top && y <= cr.bottom) {
-        let dir = 0;
-        let ratio = 0;
-        if (x >= cr.left && x - cr.left < canvasEdge && this.canvasEl.scrollLeft > 0) {
-          dir = -1;
-          ratio = Math.max(0, Math.min(1, (canvasEdge - (x - cr.left)) / canvasEdge));
-        } else if (x <= cr.right && cr.right - x < canvasEdge && this.canvasEl.scrollLeft < maxLeft) {
-          dir = 1;
-          ratio = Math.max(0, Math.min(1, (canvasEdge - (cr.right - x)) / canvasEdge));
-        }
-        if (dir !== 0) {
-          inAnyEdge = true;
-          if (this.dragEdgeEnteredAt === 0) this.dragEdgeEnteredAt = now;
-          if (now - this.dragEdgeEnteredAt >= 150) {
-            const speed = 220 + ratio * 520;
-            this.canvasEl.scrollLeft = Math.max(0, Math.min(maxLeft, this.canvasEl.scrollLeft + dir * speed * (dt / 1000)));
-          }
-        }
+    const maxLeft = this.canvasEl.scrollWidth - this.canvasEl.clientWidth;
+    if (maxLeft > 1 && y >= cr.top && y <= cr.bottom) {
+      let dir = 0;
+      let ratio = 0;
+      if (x >= cr.left && x - cr.left < canvasEdge && this.canvasEl.scrollLeft > 0) {
+        dir = -1;
+        ratio = Math.max(0, Math.min(1, (canvasEdge - (x - cr.left)) / canvasEdge));
+      } else if (x <= cr.right && cr.right - x < canvasEdge && this.canvasEl.scrollLeft < maxLeft) {
+        dir = 1;
+        ratio = Math.max(0, Math.min(1, (canvasEdge - (cr.right - x)) / canvasEdge));
       }
-    } else {
-      const maxTop = this.canvasEl.scrollHeight - this.canvasEl.clientHeight;
-      const strictOuterEdge = 24;
-      const distTop = y - cr.top;
-      const distBottom = cr.bottom - y;
-      const allowCanvasVert = !cardScrolledVertically || distTop < strictOuterEdge || distBottom < strictOuterEdge;
-      if (allowCanvasVert && maxTop > 1 && x >= cr.left && x <= cr.right) {
-        let dir = 0;
-        let ratio = 0;
-        if (distTop >= 0 && distTop < canvasEdge && this.canvasEl.scrollTop > 0) {
-          dir = -1;
-          ratio = Math.max(0, Math.min(1, (canvasEdge - distTop) / canvasEdge));
-        } else if (distBottom >= 0 && distBottom < canvasEdge && this.canvasEl.scrollTop < maxTop) {
-          dir = 1;
-          ratio = Math.max(0, Math.min(1, (canvasEdge - distBottom) / canvasEdge));
-        }
-        if (dir !== 0) {
-          inAnyEdge = true;
-          if (this.dragEdgeEnteredAt === 0) this.dragEdgeEnteredAt = now;
-          if (now - this.dragEdgeEnteredAt >= 150) {
-            const speed = 200 + ratio * 460;
-            this.canvasEl.scrollTop = Math.max(0, Math.min(maxTop, this.canvasEl.scrollTop + dir * speed * (dt / 1000)));
-          }
+      if (dir !== 0) {
+        inAnyEdge = true;
+        if (this.dragEdgeEnteredAt === 0) this.dragEdgeEnteredAt = now;
+        if (now - this.dragEdgeEnteredAt >= 150) {
+          const speed = 220 + ratio * 520;
+          this.canvasEl.scrollLeft = Math.max(0, Math.min(maxLeft, this.canvasEl.scrollLeft + dir * speed * (dt / 1000)));
         }
       }
     }
@@ -7567,14 +6762,7 @@ export class FolderBoardView extends ItemView {
       if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
 
       const rect = cardEl.getBoundingClientRect();
-      const isFlow = this.plugin.settings.gridCols === "flow";
-      const pos: "before" | "after" = isFlow
-        ? e.clientY < rect.top + rect.height / 2
-          ? "before"
-          : "after"
-        : e.clientX < rect.left + rect.width / 2
-          ? "before"
-          : "after";
+      const pos: "before" | "after" = e.clientY < rect.top + rect.height / 2 ? "before" : "after";
       if (this.reorderTargetEl !== cardEl || this.reorderPosition !== pos) {
         this.clearReorderHighlight();
         this.reorderTargetEl = cardEl;
@@ -7830,23 +7018,8 @@ export class FolderBoardView extends ItemView {
       await this.plugin.setFlowWindowSizeSpecsBatch(
         entry.entries.map((it) => ({ key: it.key, spec: it.prevSpec }))
       );
-      if (this.plugin.settings.gridCols === "flow") {
-        this.renderGrid(this.renderedCards);
-        this.syncFocusAndSelectionDOM();
-      }
-      new Notice(i18n.undidCardSize(entry.entries.length));
-      return;
-    }
-
-    if (entry.kind === "grid-size") {
-      await this.plugin.setCardRowUnitsBatch(
-        entry.mode,
-        entry.entries.map((it) => ({ key: it.key, units: it.prevUnits }))
-      );
-      if (this.plugin.settings.gridCols === entry.mode) {
-        this.syncCardRowSpansInPlace();
-        this.scheduleFlowColResizersSync();
-      }
+      this.renderGrid(this.renderedCards);
+      this.syncFocusAndSelectionDOM();
       new Notice(i18n.undidCardSize(entry.entries.length));
       return;
     }
@@ -7906,47 +7079,11 @@ export class FolderBoardView extends ItemView {
     return this.app.workspace.getActiveViewOfType(FolderBoardView) === this;
   }
 
-  // [ID 6.5.24] Vertical · Horizontal · Flow 모드에서 동일 열의 바로 위·아래 카드/섹션 탐색
-  // -> getBoundingClientRect() 화면 좌표를 사용해 세로·가로 스크롤 그리드 양쪽에서 동일 열 카드만 정확히 매칭함.
+  // [ID 6.5.24] Flow 연속 다단 모드에서 바로 위·아래 폴더 섹션 탐색
   private findVerticalNeighborCard(cardIdx: number, direction: "up" | "down"): number {
     if (this.plugin.settings.verticalEdgeBehavior !== "adaptive") return -1;
-
-    // Flow 연속 다단 모드에서는 폴더들이 끊김 없이 순차적으로 이어지므로 바로 다음/이전 폴더로 자연스럽게 연결
-    if (this.plugin.settings.gridCols === "flow") {
-      const next = cardIdx + (direction === "down" ? 1 : -1);
-      return next >= 0 && next < this.renderedCards.length ? next : -1;
-    }
-
-    const cardEls = Array.from(this.gridEl.querySelectorAll<HTMLElement>(".fb-card"));
-    const curEl = cardEls.find((el) => Number(el.dataset.cardIndex) === cardIdx);
-    if (!curEl) return -1;
-
-    const curRect = curEl.getBoundingClientRect();
-    const threshold = 8;
-    const sameColTolerance = 28;
-
-    let bestIdx = -1;
-    let bestRowDist = Infinity;
-
-    for (const el of cardEls) {
-      const idx = Number(el.dataset.cardIndex);
-      if (idx === cardIdx) continue;
-      const r = el.getBoundingClientRect();
-      const dy = r.top - curRect.top;
-      if (direction === "down" && dy <= threshold) continue;
-      if (direction === "up" && dy >= -threshold) continue;
-
-      const colDist = Math.abs(r.left - curRect.left);
-      if (colDist > sameColTolerance) continue;
-
-      const rowDist = Math.abs(dy);
-      if (rowDist < bestRowDist) {
-        bestRowDist = rowDist;
-        bestIdx = idx;
-      }
-    }
-
-    return bestIdx;
+    const next = cardIdx + (direction === "down" ? 1 : -1);
+    return next >= 0 && next < this.renderedCards.length ? next : -1;
   }
 
   // [ID 6.5.65] Vertical/Horizontal 다단 카드 모드 공간 좌표 기반 좌/우 인접 카드 탐색
@@ -8361,7 +7498,7 @@ export class FolderBoardView extends ItemView {
 
     // [ID 6.5.111] L: Flow 모드 포커스 카드 높이 강제 고정(자물쇠) 토글
     if (!meta && !e.shiftKey && !e.altKey && code === "KeyL") {
-      if (this.plugin.settings.gridCols === "flow" && this.renderedCards[this.focusedCardIndex]) {
+      if (this.renderedCards[this.focusedCardIndex]) {
         e.preventDefault();
         e.stopPropagation();
         void this.toggleFlowCardHeightLock(this.focusedCardIndex);
@@ -8493,45 +7630,34 @@ export class FolderBoardView extends ItemView {
       return;
     }
 
-    // [ID 6.5.76] 좌/우 방향키: Flow는 인접 열 공간 탐색 유지, Vertical·Horizontal은 카드 순서(1→2→3…) 순차 이동
-    // -> Vertical/Horizontal 그리드에서 행·열 배치에 막히지 않고 아래줄·오른쪽 끝 카드까지 좌우 키만으로 자연스럽게 순회함.
+    // [ID 6.5.76 / 6.5.100] 좌/우 방향키: 인접 열 공간 탐색 + 좌/우 경계 정지
     if (!meta && !e.altKey && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
       e.preventDefault();
       e.stopPropagation();
       const dir = e.key === "ArrowRight" ? "right" : "left";
-      if (this.plugin.settings.gridCols === "flow") {
-        const spatial = this.findFlowHorizontalNavTarget(dir);
-        if (spatial) {
-          const targetCard = this.renderedCards[spatial.cardIdx];
-          if (targetCard) {
-            if (spatial.itemKey === CARD_HEADER_KEY) {
-              if (!targetCard.isRootCard) {
-                this.focusCardHeader(spatial.cardIdx);
-              } else {
-                this.focusCardItem(spatial.cardIdx, 0, { clearSelection: true, updatePreview: true });
-              }
-              return;
+      const spatial = this.findFlowHorizontalNavTarget(dir);
+      if (spatial) {
+        const targetCard = this.renderedCards[spatial.cardIdx];
+        if (targetCard) {
+          if (spatial.itemKey === CARD_HEADER_KEY) {
+            if (!targetCard.isRootCard) {
+              this.focusCardHeader(spatial.cardIdx);
+            } else {
+              this.focusCardItem(spatial.cardIdx, 0, { clearSelection: true, updatePreview: true });
             }
-            const itemIdx = targetCard.items.findIndex((it) => it.key === spatial.itemKey);
-            this.focusCardItem(spatial.cardIdx, itemIdx >= 0 ? itemIdx : 0, {
-              clearSelection: true,
-              updatePreview: true
-            });
             return;
           }
+          const itemIdx = targetCard.items.findIndex((it) => it.key === spatial.itemKey);
+          this.focusCardItem(spatial.cardIdx, itemIdx >= 0 ? itemIdx : 0, {
+            clearSelection: true,
+            updatePreview: true
+          });
+          return;
         }
-        // [ID 6.5.100] Flow 모드 좌/우 경계 정지 -> 더 이상 인접 열/카드가 없으면 순환하지 않고 딱 멈춤
-        const spatialCardIdx = this.findCardHorizontalNeighbor(this.focusedCardIndex, dir);
-        if (spatialCardIdx >= 0) {
-          this.jumpToCardByIndex(spatialCardIdx);
-        }
-        return;
       }
-
-      if (this.renderedCards.length > 0) {
-        const delta = dir === "right" ? 1 : -1;
-        const nextIdx = (this.focusedCardIndex + delta + this.renderedCards.length) % this.renderedCards.length;
-        this.jumpToCardByIndex(nextIdx);
+      const spatialCardIdx = this.findCardHorizontalNeighbor(this.focusedCardIndex, dir);
+      if (spatialCardIdx >= 0) {
+        this.jumpToCardByIndex(spatialCardIdx);
       }
       return;
     }
@@ -8543,7 +7669,7 @@ export class FolderBoardView extends ItemView {
       const { card, itemIndex } = this.findFocusedCardAndIndex();
       if (!card) return;
 
-      const hasHeaderStop = !card.isRootCard || this.plugin.settings.gridCols !== "flow" || this.focusedCardIndex > 0;
+      const hasHeaderStop = !card.isRootCard || this.focusedCardIndex > 0;
       const onHeader = this.focusedItemKey === CARD_HEADER_KEY;
       const count = card.items.length;
       const shouldLoopAtEdge = this.plugin.settings.verticalEdgeBehavior === "loop";
@@ -8672,7 +7798,6 @@ export class FolderBoardView extends ItemView {
       e.stopPropagation();
       const { card, item } = this.findFocusedCardAndIndex();
       if (
-        this.plugin.settings.gridCols === "flow" &&
         this.focusedItemKey === CARD_HEADER_KEY &&
         card &&
         !card.isRootCard

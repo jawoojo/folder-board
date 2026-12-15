@@ -1,12 +1,11 @@
 // [ID 6.4] Folder Board 플러그인 설정 탭 (한/영 i18n 즉시 전환 지원)
-// -> 언어, 커맨드 별칭, 레이아웃(Flow/Vertical/Horizontal), 정렬, 열기 방식, 탭 고정, 좌측 패널 자동 접기, 단축키 안내를 관리함.
+// -> 언어, 커맨드 별칭, 정렬, 열기 방식, 탭 고정, 좌측 패널 자동 접기, 시작 페이지, 단축키 안내를 관리함.
 import { App, Command, FuzzySuggestModal, PluginSettingTab, Setting, TFile } from "obsidian";
 import { i18n } from "./i18n";
 import type FolderBoardPlugin from "./main";
 import { renderShortcutsGrid } from "./shortcuts";
 import type {
   LanguageMode,
-  LayoutColumns,
   OpenBehavior,
   SortMode,
   StartupPageMode,
@@ -114,22 +113,6 @@ export class FolderBoardSettingTab extends PluginSettingTab {
             this.plugin.settings.openCommandAlias = value;
             this.plugin.syncCommandNames();
             await this.plugin.saveSettings();
-          })
-      );
-
-    new Setting(containerEl)
-      .setName(i18n.settingLayoutName())
-      .setDesc(i18n.settingLayoutDesc())
-      .addDropdown((dd) =>
-        dd
-          .addOption("flow", i18n.settingLayoutFlow())
-          .addOption("horizontal", i18n.settingLayoutHorizontal())
-          .addOption("vertical", i18n.settingLayoutVertical())
-          .setValue(this.plugin.settings.gridCols)
-          .onChange(async (value) => {
-            this.plugin.settings.gridCols = value as LayoutColumns;
-            await this.plugin.saveSettings();
-            this.plugin.refreshOpenViews();
           })
       );
 

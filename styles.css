@@ -174,39 +174,8 @@
   font-size: var(--font-ui-small, 13px);
 }
 
-/* 레이아웃 세그먼트 (2 / 3 / 4 / 세로 펼침 가로 스크롤) */
-.fb-segmented {
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
-  padding: 2px;
-  border-radius: var(--radius-s, 6px);
-  background-color: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  margin-right: 2px;
-}
-.fb-seg-btn.clickable-icon {
-  min-width: 24px;
-  height: 22px;
-  padding: 0 5px;
-  font-size: var(--font-ui-smaller, 12px);
-  font-weight: 500;
-  color: var(--text-muted);
-  border-radius: calc(var(--radius-s, 6px) - 2px);
-}
-.fb-seg-btn.clickable-icon svg {
-  width: 13px;
-  height: 13px;
-}
-.fb-seg-btn.clickable-icon.is-active {
-  background-color: var(--background-primary);
-  color: var(--text-normal);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-}
-
 /* ==========================================================================
-   메인 바디 · 동적 2D 그리드 · 세로 펼침(가로 스크롤) 모드
+   메인 바디 · Flow 연속 다단 레이아웃
    ========================================================================== */
 .fb-body {
   flex: 1;
@@ -275,75 +244,6 @@ body .fb-shell .fb-canvas.is-horizontal-scroll.is-hscrolling::-webkit-scrollbar-
 body .fb-shell .fb-canvas.is-horizontal-scroll::-webkit-scrollbar-thumb:hover {
   background-color: color-mix(in srgb, var(--text-normal) 44%, transparent);
   box-shadow: none;
-}
-
-body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar {
-  width: 8px;
-  background-color: transparent;
-}
-body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-track {
-  background: transparent;
-  box-shadow: none;
-}
-body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb {
-  background-color: transparent;
-  box-shadow: none;
-  border-radius: 99px;
-  border: 1px solid transparent;
-  background-clip: padding-box;
-}
-body .fb-shell .fb-canvas:not(.is-horizontal-scroll):hover::-webkit-scrollbar-thumb,
-body .fb-shell .fb-canvas:not(.is-horizontal-scroll).is-vscrolling::-webkit-scrollbar-thumb {
-  background-color: color-mix(in srgb, var(--text-normal) 24%, transparent);
-  box-shadow: none;
-}
-body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:hover {
-  background-color: color-mix(in srgb, var(--text-normal) 44%, transparent);
-  box-shadow: none;
-}
-
-.fb-grid {
-  display: grid;
-  gap: 10px;
-  align-items: stretch;
-  flex: 1;
-  min-height: 100%;
-}
-
-/* [ID 6.7.3 / 6.7.25] Vertical 모드 (세로 스크롤 · 1~6열 드래그 분할 × 12단위 화면별 열 우선 순차 배치, 새치기 없음) */
-.fb-grid.fb-layout-vertical {
-  display: grid;
-  grid-auto-flow: row;
-  grid-template-columns: repeat(var(--fb-grid-cols, 3), minmax(0, 1fr));
-  grid-auto-rows: var(--fb-unit-row-h, 52px);
-  gap: 10px;
-  align-items: stretch;
-  flex: 0 0 auto;
-  min-height: 100%;
-  width: 100%;
-}
-
-/* [ID 6.7.4 / 6.7.25] Horizontal 모드 (가로 스크롤 · 열 우선 순차 배치, dense 제거로 후순위 카드 새치기 방지) */
-.fb-grid.fb-layout-horizontal {
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(12, var(--fb-unit-row-h, 52px));
-  grid-auto-columns: var(--fb-grid-col-w, 280px);
-  gap: 10px;
-  align-items: stretch;
-  height: 100%;
-  min-height: 100%;
-  width: max-content;
-  min-width: 100%;
-}
-
-.fb-grid.fb-layout-vertical .fb-card {
-  grid-column: var(--fb-card-col-start, auto);
-  grid-row: var(--fb-card-row-start, auto) / span var(--fb-card-row-span, 6);
-}
-
-.fb-grid.fb-layout-horizontal .fb-card {
-  grid-row: span var(--fb-card-row-span, 6);
 }
 
 /* [ID 6.7.9 / 6.7.37] Flow 모드(연속 다단 트리 + 양자화 열 높이 --fb-flow-h + 드래그 가변/분할 열 폭) */
@@ -688,10 +588,6 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
     transparent var(--nav-indentation-guide-width, 1px) 14px
   );
 }
-.fb-layout-horizontal .fb-row-guides,
-.fb-layout-vertical .fb-row-guides {
-  top: -1px;
-}
 .fb-shell.has-flow-subfolder-guides .fb-card:hover .fb-row-guides,
 .fb-shell.has-flow-subfolder-guides .fb-card.is-focused-card .fb-row-guides {
   opacity: 1;
@@ -887,41 +783,6 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 
-/* [ID 6.7.18] Vertical/Horizontal 카드 하단 세로 분할 드래그 리사이저 + 실시간 분할 배지 */
-.fb-card-resize-bottom {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 0;
-  height: 10px;
-  cursor: row-resize;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding-bottom: 2px;
-  z-index: 6;
-}
-.fb-card-resize-bottom::after {
-  content: "";
-  width: 34px;
-  height: 3px;
-  border-radius: 99px;
-  background-color: transparent;
-  transition: background-color 130ms ease, width 130ms ease;
-}
-.fb-card-resize-bottom:hover::after {
-  width: 48px;
-  background-color: color-mix(in srgb, var(--text-normal) 34%, transparent);
-}
-.fb-card-resize-bottom.is-dragging::after {
-  width: 64px;
-  background-color: var(--interactive-accent);
-}
-.fb-shell .fb-card.is-resizing,
-.fb-shell .fb-card.is-focused-card.is-resizing {
-  border-color: color-mix(in srgb, var(--interactive-accent) 65%, transparent);
-}
-
 .fb-resize-badge {
   position: fixed;
   z-index: 9999;
@@ -997,16 +858,6 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
   white-space: nowrap;
 }
 
-.fb-root-pill {
-  font-size: 10px;
-  font-weight: 500;
-  color: var(--text-muted);
-  background-color: var(--background-modifier-hover);
-  padding: 1px 6px;
-  border-radius: 99px;
-  flex-shrink: 0;
-}
-
 .fb-card-meta {
   display: flex;
   align-items: center;
@@ -1046,13 +897,7 @@ body .fb-shell .fb-canvas:not(.is-horizontal-scroll)::-webkit-scrollbar-thumb:ho
   flex-direction: column;
   gap: 1px;
 }
-/* [ID 6.7.34] Vertical·Horizontal 고정 스크롤 본문 페인트 격리 -> 호버·스크롤 시 바깥 보드 전체 재계산 차단 (Flow 다단은 제외) */
-.fb-layout-vertical .fb-card-body.nav-files-container,
-.fb-layout-horizontal .fb-card-body.nav-files-container {
-  contain: layout style paint;
-}
-/* [ID 6.7.29] Vertical·Horizontal 카드 내부 세로 스크롤바도 평소 숨김 · 호버 시 슬림 표시 (클릭 8px · 시각 6px)
-   -> Obsidian app.css의 box-shadow: inset 및 --scrollbar-thumb-bg 변수를 제거해 비호버 시 완전히 숨김. */
+/* [ID 6.7.29] 카드 내부 스크롤바 평소 숨김 · 호버 시 슬림 표시 */
 .fb-shell .fb-card-body.nav-files-container {
   --scrollbar-bg: transparent;
   --scrollbar-thumb-bg: transparent;

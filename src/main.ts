@@ -34,7 +34,6 @@ import {
   type FolderBoardSettings,
   type HighlightColor,
   type LanguageMode,
-  type LayoutColumns,
   type SortMode
 } from "./types";
 
@@ -939,113 +938,98 @@ export default class FolderBoardPlugin extends Plugin {
   }
 
   async loadSettings(): Promise<void> {
-    const saved = (await this.loadData()) as (Omit<Partial<FolderBoardSettings>, "gridCols"> & { gridCols?: unknown }) | null;
-    this.settings = Object.assign<FolderBoardSettings, FolderBoardSettings, typeof saved>(
+    interface LegacySettingsShape extends Omit<Partial<FolderBoardSettings>, "folderOrderByMode"> {
+      gridCols?: unknown;
+      verticalCols?: unknown;
+      horizontalCols?: unknown;
+      cardRowUnitsByMode?: {
+        vertical?: Record<string, number>;
+        horizontal?: Record<string, number>;
+      };
+      cardRowUnits?: Record<string, number>;
+      tallGridCards?: string[];
+      folderOrderByMode?: {
+        flow?: Record<string, string[]>;
+        vertical?: Record<string, string[]>;
+        horizontal?: Record<string, string[]>;
+      };
+      folderOrder?: Record<string, string[]>;
+    }
+    const saved = (await this.loadData()) as LegacySettingsShape | null;
+    this.settings = Object.assign<FolderBoardSettings, FolderBoardSettings, Partial<FolderBoardSettings> | null>(
       {} as FolderBoardSettings,
       DEFAULT_SETTINGS,
-      saved
+      saved as Partial<FolderBoardSettings> | null
     );
 
-    // [ID 6.6.14] 구버전 레이아웃 설정(2/3/4/auto/scroll) → Flow/Vertical/Horizontal 자동 마이그레이션
+    // [ID 6.6.31] Horizontal/Vertical 제거 → Flow 단일 보드 무손실 자동 이관
+    // -> 기존 사용 모드의 열 분할 수·폴더 순서·카드 높이를 flow 설정에 빈 슬롯 우선으로 이관하고 레거시 필드를 정리함.
+    let didMigrateLegacyLayout = false;
     const rawLayout: unknown = saved?.gridCols;
-    if (rawLayout === 2 || rawLayout === 3 || rawLayout === 4) {
-      this.settings.gridCols = "vertical";
-      if (typeof saved?.verticalCols !== "number") {
-        this.settings.verticalCols = rawLayout;
-      }
-    } else if (rawLayout === "auto") {
-      this.settings.gridCols = "vertical";
-    } else if (rawLayout === "scroll") {
-      this.settings.gridCols = "horizontal";
-    } else if (
-      this.settings.gridCols !== "flow" &&
-      this.settings.gridCols !== "vertical" &&
-      this.settings.gridCols !== "horizontal"
-    ) {
-      this.settings.gridCols = DEFAULT_SETTINGS.gridCols;
+    let prevLegacyMode: "flow" | "horizontal" | "vertical" = "flow";
+    if (rawLayout === "horizontal" || rawLayout === "scroll") {
+      prevLegacyMode = "horizontal";
+    } else if (rawLayout === "vertical" || rawLayout === "auto" || rawLayout === 2 || rawLayout === 3 || rawLayout === 4) {
+      prevLegacyMode = "vertical";
     }
 
-    if (typeof this.settings.verticalCols !== "number" || !Number.isFinite(this.settings.verticalCols)) {
-      this.settings.verticalCols = DEFAULT_SETTINGS.verticalCols;
-    } else {
-      this.settings.verticalCols = Math.max(1, Math.min(6, Math.round(this.settings.verticalCols)));
-    }
-    if (typeof this.settings.horizontalCols !== "number" || !Number.isFinite(this.settings.horizontalCols)) {
-      this.settings.horizontalCols = DEFAULT_SETTINGS.horizontalCols;
-    } else {
-      this.settings.horizontalCols = Math.max(1, Math.min(6, Math.round(this.settings.horizontalCols)));
-    }
-    // [ID 6.6.15] 모드별 독립 카드 높이(cardRowUnitsByMode) 및 독립 폴더 순서(folderOrderByMode) 초기화·마이그레이션
-    const savedUnitsByMode = saved?.cardRowUnitsByMode;
-    this.settings.cardRowUnitsByMode = {
-      vertical:
-        savedUnitsByMode?.vertical && typeof savedUnitsByMode.vertical === "object"
-          ? { ...savedUnitsByMode.vertical }
-          : {},
-      horizontal:
-        savedUnitsByMode?.horizontal && typeof savedUnitsByMode.horizontal === "object"
-          ? { ...savedUnitsByMode.horizontal }
-          : {}
-    };
-    if (saved?.cardRowUnits && typeof saved.cardRowUnits === "object") {
-      for (const [k, v] of Object.entries(saved.cardRowUnits)) {
-        if (typeof v === "number" && Number.isFinite(v) && !(k in this.settings.cardRowUnitsByMode.vertical)) {
-          this.settings.cardRowUnitsByMode.vertical[k] = v;
-        }
+    const legacyObj = this.settings as unknown as Record<string, unknown>;
+    for (const legacyKey of ["gridCols", "verticalCols", "horizontalCols", "cardRowUnitsByMode", "cardRowUnits", "tallGridCards", "folderOrder"]) {
+      if (legacyKey in legacyObj) {
+        delete legacyObj[legacyKey];
+        didMigrateLegacyLayout = true;
       }
-      delete this.settings.cardRowUnits;
-    }
-    if (Array.isArray(this.settings.tallGridCards) && this.settings.tallGridCards.length > 0) {
-      for (const k of this.settings.tallGridCards) {
-        if (!(k in this.settings.cardRowUnitsByMode.vertical)) {
-          this.settings.cardRowUnitsByMode.vertical[k] = 12;
-        }
-      }
-      delete this.settings.tallGridCards;
     }
 
     const savedOrderByMode = saved?.folderOrderByMode;
-    this.settings.folderOrderByMode = {
-      flow:
-        savedOrderByMode?.flow && typeof savedOrderByMode.flow === "object"
-          ? { ...savedOrderByMode.flow }
-          : {},
-      vertical:
-        savedOrderByMode?.vertical && typeof savedOrderByMode.vertical === "object"
-          ? { ...savedOrderByMode.vertical }
-          : {},
-      horizontal:
-        savedOrderByMode?.horizontal && typeof savedOrderByMode.horizontal === "object"
-          ? { ...savedOrderByMode.horizontal }
-          : {}
-    };
-    // 구버전 공용 folderOrder → 각 모드 초기값으로 1회 복제 후 이후부터 완전 독립 저장
-    if (saved?.folderOrder && typeof saved.folderOrder === "object") {
-      const legacyEntries = Object.entries(saved.folderOrder);
-      if (legacyEntries.length > 0) {
-        for (const mode of ["flow", "vertical", "horizontal"] as const) {
-          if (Object.keys(this.settings.folderOrderByMode[mode]).length === 0) {
-            for (const [parentKey, list] of legacyEntries) {
-              if (Array.isArray(list)) {
-                this.settings.folderOrderByMode[mode][parentKey] = [...list];
-              }
-            }
-          }
+    const flowOrders: Record<string, string[]> =
+      savedOrderByMode?.flow && typeof savedOrderByMode.flow === "object" ? { ...savedOrderByMode.flow } : {};
+
+    const orderPriority: Array<"horizontal" | "vertical"> =
+      prevLegacyMode === "vertical" ? ["vertical", "horizontal"] : ["horizontal", "vertical"];
+    for (const srcMode of orderPriority) {
+      const bucket = savedOrderByMode?.[srcMode];
+      if (!bucket || typeof bucket !== "object") continue;
+      for (const [parentKey, list] of Object.entries(bucket)) {
+        if (Array.isArray(list) && list.length > 0 && !(parentKey in flowOrders)) {
+          flowOrders[parentKey] = [...list];
+          didMigrateLegacyLayout = true;
         }
       }
-      delete this.settings.folderOrder;
     }
+    if (saved?.folderOrder && typeof saved.folderOrder === "object") {
+      for (const [parentKey, list] of Object.entries(saved.folderOrder)) {
+        if (Array.isArray(list) && list.length > 0 && !(parentKey in flowOrders)) {
+          flowOrders[parentKey] = [...list];
+          didMigrateLegacyLayout = true;
+        }
+      }
+    }
+    this.settings.folderOrderByMode = { flow: flowOrders };
+
     if (typeof this.settings.flowColumnWidth !== "number" || !Number.isFinite(this.settings.flowColumnWidth)) {
       this.settings.flowColumnWidth = DEFAULT_SETTINGS.flowColumnWidth;
     }
     if (typeof this.settings.flowSplitMode !== "boolean") {
       this.settings.flowSplitMode = DEFAULT_SETTINGS.flowSplitMode;
     }
-    // [ID 6.6.28] 초광폭 모니터 6분할 초과 지원 -> 상한을 6으로 자르지 않고 최소 1 이상의 정수로 보존함
-    if (typeof this.settings.flowCols !== "number" || !Number.isFinite(this.settings.flowCols)) {
-      this.settings.flowCols = DEFAULT_SETTINGS.flowCols;
+    // [ID 6.6.28 / 6.6.31] 기존 horizontal/vertical 사용자가 처음 Flow로 이관될 때 기존 열 분할 수를 승계
+    if (typeof saved?.flowCols !== "number" || !Number.isFinite(saved.flowCols)) {
+      let migratedCols: number | null = null;
+      if (prevLegacyMode === "horizontal" && typeof saved?.horizontalCols === "number" && Number.isFinite(saved.horizontalCols)) {
+        migratedCols = saved.horizontalCols;
+      } else if (prevLegacyMode === "vertical") {
+        if (typeof saved?.verticalCols === "number" && Number.isFinite(saved.verticalCols)) {
+          migratedCols = saved.verticalCols;
+        } else if (rawLayout === 2 || rawLayout === 3 || rawLayout === 4) {
+          migratedCols = rawLayout;
+        }
+      }
+      this.settings.flowCols =
+        migratedCols !== null ? Math.max(1, Math.round(migratedCols)) : DEFAULT_SETTINGS.flowCols;
+      if (migratedCols !== null) didMigrateLegacyLayout = true;
     } else {
-      this.settings.flowCols = Math.max(1, Math.round(this.settings.flowCols));
+      this.settings.flowCols = Math.max(1, Math.round(saved.flowCols));
     }
     if (
       typeof this.settings.quickLookSplitRatio !== "number" ||
@@ -1056,6 +1040,35 @@ export default class FolderBoardPlugin extends Plugin {
     if (!this.settings.flowWindowSizes || typeof this.settings.flowWindowSizes !== "object") {
       this.settings.flowWindowSizes = {};
     }
+
+    // 기존 Horizontal/Vertical 12분할 카드 높이 → Flow 상대 프리셋(1/3·1/2·1열 + 높이 고정) 자동 이관
+    const migrateUnitsToFlow = (units: number): FlowWindowSizeConfig => {
+      if (units <= 4) return { preset: "sm", locked: true };
+      if (units <= 6) return { preset: "md", locked: true };
+      return { preset: "lg", locked: true };
+    };
+    const unitsBuckets: Array<Record<string, number> | undefined> =
+      prevLegacyMode === "vertical"
+        ? [saved?.cardRowUnitsByMode?.vertical, saved?.cardRowUnitsByMode?.horizontal, saved?.cardRowUnits]
+        : [saved?.cardRowUnitsByMode?.horizontal, saved?.cardRowUnitsByMode?.vertical, saved?.cardRowUnits];
+    for (const bucket of unitsBuckets) {
+      if (!bucket || typeof bucket !== "object") continue;
+      for (const [k, v] of Object.entries(bucket)) {
+        if (typeof v === "number" && Number.isFinite(v) && !(k in this.settings.flowWindowSizes)) {
+          this.settings.flowWindowSizes[k] = migrateUnitsToFlow(v);
+          didMigrateLegacyLayout = true;
+        }
+      }
+    }
+    if (Array.isArray(saved?.tallGridCards)) {
+      for (const k of saved.tallGridCards) {
+        if (typeof k === "string" && !(k in this.settings.flowWindowSizes)) {
+          this.settings.flowWindowSizes[k] = { preset: "lg", locked: true };
+          didMigrateLegacyLayout = true;
+        }
+      }
+    }
+
     if (!this.settings.folderSortModes || typeof this.settings.folderSortModes !== "object") {
       this.settings.folderSortModes = {};
     } else {
@@ -1067,7 +1080,7 @@ export default class FolderBoardPlugin extends Plugin {
       }
       this.settings.folderSortModes = cleanSortModes;
     }
-    // 구버전 expandedFlowWindows 설정을 소/중/대 규격("lg")으로 자동 마이그레이션
+    // 구버전 expandedFlowWindows 설정을 1열 규격("lg")으로 자동 마이그레이션
     if (Array.isArray(this.settings.expandedFlowWindows) && this.settings.expandedFlowWindows.length > 0) {
       for (const k of this.settings.expandedFlowWindows) {
         if (!(k in this.settings.flowWindowSizes)) {
@@ -1075,6 +1088,7 @@ export default class FolderBoardPlugin extends Plugin {
         }
       }
       delete this.settings.expandedFlowWindows;
+      didMigrateLegacyLayout = true;
     }
     if (
       this.settings.languageMode !== "auto" &&
@@ -1179,6 +1193,9 @@ export default class FolderBoardPlugin extends Plugin {
     this.collapsedFlowSet = new Set(this.settings.collapsedFlowSections || []);
     this.boldSet = new Set(rawBold);
     this.rebuildPinnedIndex();
+    if (didMigrateLegacyLayout) {
+      await this.saveSettings();
+    }
   }
 
   async saveSettings(): Promise<void> {
@@ -1457,78 +1474,53 @@ export default class FolderBoardPlugin extends Plugin {
         changed = true;
       }
 
-      for (const cardMode of ["vertical", "horizontal"] as const) {
-        const prevBucket = this.settings.cardRowUnitsByMode[cardMode];
-        let bucketChanged = false;
-        const nextBucket: Record<string, number> = {};
-        for (const [k, v] of Object.entries(prevBucket)) {
-          if (VIRTUAL_CARD_KEYS.has(k)) {
-            nextBucket[k] = v;
-            continue;
-          }
-          const remapped = this.remapPathPrefix(k, cleanOld, cleanNew);
-          if (remapped !== null) {
-            nextBucket[remapped] = v;
-            bucketChanged = true;
-          } else {
-            nextBucket[k] = v;
-          }
-        }
-        if (bucketChanged) {
-          this.settings.cardRowUnitsByMode[cardMode] = nextBucket;
-          changed = true;
-        }
-      }
-
       // 같은 부모 내 이름 변경은 자리 유지, 다른 부모로 이동한 경우 옛 부모 목록에서 제거해 찌꺼기 방지
       const oldParent = this.getParentFolderPath(cleanOld);
       const newParent = this.getParentFolderPath(cleanNew);
       const sameParent = oldParent === newParent;
 
-      for (const layoutMode of ["flow", "vertical", "horizontal"] as const) {
-        const prevMap = this.settings.folderOrderByMode[layoutMode];
-        let modeChanged = false;
-        const nextOrder: Record<string, string[]> = {};
-        for (const [parentKey, list] of Object.entries(prevMap)) {
-          const remappedParent = VIRTUAL_CARD_KEYS.has(parentKey)
-            ? null
-            : this.remapPathPrefix(parentKey, cleanOld, cleanNew);
-          const updatedParent = remappedParent ?? parentKey;
-          if (remappedParent !== null) modeChanged = true;
+      const prevMap = this.settings.folderOrderByMode.flow;
+      let orderChanged = false;
+      const nextOrder: Record<string, string[]> = {};
+      for (const [parentKey, list] of Object.entries(prevMap)) {
+        const remappedParent = VIRTUAL_CARD_KEYS.has(parentKey)
+          ? null
+          : this.remapPathPrefix(parentKey, cleanOld, cleanNew);
+        const updatedParent = remappedParent ?? parentKey;
+        if (remappedParent !== null) orderChanged = true;
 
-          const updatedList: string[] = [];
-          const seenItem = new Set<string>();
-          for (const item of list) {
-            if (VIRTUAL_CARD_KEYS.has(item)) {
-              if (!seenItem.has(item)) {
-                seenItem.add(item);
-                updatedList.push(item);
-              }
-              continue;
+        const updatedList: string[] = [];
+        const seenItem = new Set<string>();
+        for (const item of list) {
+          if (VIRTUAL_CARD_KEYS.has(item)) {
+            if (!seenItem.has(item)) {
+              seenItem.add(item);
+              updatedList.push(item);
             }
-            if (item === cleanOld && parentKey === oldParent && !sameParent) {
-              modeChanged = true;
-              continue;
-            }
-            const remappedItem = this.remapPathPrefix(item, cleanOld, cleanNew);
-            const nextItem = remappedItem ?? item;
-            if (remappedItem !== null) modeChanged = true;
+            continue;
+          }
+          if (item === cleanOld && parentKey === oldParent && !sameParent) {
+            orderChanged = true;
+            continue;
+          }
+          const remappedItem = this.remapPathPrefix(item, cleanOld, cleanNew);
+          const nextItem = remappedItem ?? item;
+          if (remappedItem !== null) orderChanged = true;
             if (!seenItem.has(nextItem)) {
               seenItem.add(nextItem);
               updatedList.push(nextItem);
             }
           }
-          if (updatedList.length !== list.length) modeChanged = true;
+          if (updatedList.length !== list.length) orderChanged = true;
           if (updatedList.length > 0) {
             nextOrder[updatedParent] = updatedList;
           }
         }
-        if (modeChanged) {
-          this.settings.folderOrderByMode[layoutMode] = nextOrder;
+        if (orderChanged) {
+          this.settings.folderOrderByMode.flow = nextOrder;
           changed = true;
         }
       }
-    }
 
     // 4) 유예 GC 목록에 해당 경로가 있었다면 살아있는 경로이므로 즉시 해제
     if (this.settings.missingPaths) {
@@ -1627,35 +1619,23 @@ export default class FolderBoardPlugin extends Plugin {
       }
     }
 
-    for (const cardMode of ["vertical", "horizontal"] as const) {
-      const bucket = this.settings.cardRowUnitsByMode[cardMode];
-      for (const k of Object.keys(bucket)) {
-        if (!VIRTUAL_CARD_KEYS.has(k) && shouldRemove(k)) {
-          delete bucket[k];
-          changed = true;
-        }
+    const prevMap = this.settings.folderOrderByMode.flow;
+    let orderChanged = false;
+    const nextOrder: Record<string, string[]> = {};
+    for (const [parentKey, list] of Object.entries(prevMap)) {
+      if (!VIRTUAL_CARD_KEYS.has(parentKey) && shouldRemove(parentKey)) {
+        orderChanged = true;
+        continue;
+      }
+      const filtered = list.filter((item) => VIRTUAL_CARD_KEYS.has(item) || !shouldRemove(item));
+      if (filtered.length !== list.length) orderChanged = true;
+      if (filtered.length > 0) {
+        nextOrder[parentKey] = filtered;
       }
     }
-
-    for (const layoutMode of ["flow", "vertical", "horizontal"] as const) {
-      const prevMap = this.settings.folderOrderByMode[layoutMode];
-      let modeChanged = false;
-      const nextOrder: Record<string, string[]> = {};
-      for (const [parentKey, list] of Object.entries(prevMap)) {
-        if (!VIRTUAL_CARD_KEYS.has(parentKey) && shouldRemove(parentKey)) {
-          modeChanged = true;
-          continue;
-        }
-        const filtered = list.filter((item) => VIRTUAL_CARD_KEYS.has(item) || !shouldRemove(item));
-        if (filtered.length !== list.length) modeChanged = true;
-        if (filtered.length > 0) {
-          nextOrder[parentKey] = filtered;
-        }
-      }
-      if (modeChanged) {
-        this.settings.folderOrderByMode[layoutMode] = nextOrder;
-        changed = true;
-      }
+    if (orderChanged) {
+      this.settings.folderOrderByMode.flow = nextOrder;
+      changed = true;
     }
 
     if (this.settings.missingPaths) {
@@ -1714,16 +1694,9 @@ export default class FolderBoardPlugin extends Plugin {
     for (const k of this.collapsedFlowSet) addFolderCandidate(k);
     for (const k of Object.keys(this.settings.flowWindowSizes)) addFolderCandidate(k);
     for (const k of Object.keys(this.settings.folderSortModes)) addFolderCandidate(k);
-    for (const cardMode of ["vertical", "horizontal"] as const) {
-      for (const k of Object.keys(this.settings.cardRowUnitsByMode[cardMode])) {
-        addFolderCandidate(k);
-      }
-    }
-    for (const layoutMode of ["flow", "vertical", "horizontal"] as const) {
-      for (const [parentKey, list] of Object.entries(this.settings.folderOrderByMode[layoutMode])) {
-        addFolderCandidate(parentKey);
-        for (const item of list) addFolderCandidate(item);
-      }
+    for (const [parentKey, list] of Object.entries(this.settings.folderOrderByMode.flow)) {
+      addFolderCandidate(parentKey);
+      for (const item of list) addFolderCandidate(item);
     }
 
     for (const k of Object.keys(this.settings.itemHighlights)) addAnyCandidate(k);
@@ -1997,70 +1970,30 @@ export default class FolderBoardPlugin extends Plugin {
     await this.saveSettings();
   }
 
-  // [ID 6.6.10] Vertical/Horizontal 모드별 독립 12분할 카드 높이(3=1/4 .. 12=전체) 영속 관리
-  getCardRowUnits(mode: "vertical" | "horizontal", key: string): number | null {
-    const v = this.settings.cardRowUnitsByMode[mode]?.[key];
-    return typeof v === "number" && Number.isFinite(v) ? v : null;
-  }
-
-  async setCardRowUnits(mode: "vertical" | "horizontal", key: string, units: number | null): Promise<void> {
-    const bucket = this.settings.cardRowUnitsByMode[mode];
-    if (units === null) {
-      delete bucket[key];
-    } else {
-      bucket[key] = units;
-    }
-    await this.saveSettings();
-  }
-
-  // [ID 6.6.23] Vertical/Horizontal 카드 높이 일괄 변경 및 Cmd+Z 원복용 배치 저장
-  async setCardRowUnitsBatch(
-    mode: "vertical" | "horizontal",
-    entries: Array<{ key: string; units: number | null }>
-  ): Promise<void> {
-    const bucket = this.settings.cardRowUnitsByMode[mode];
-    let changed = false;
-    for (const { key, units } of entries) {
-      if (units === null) {
-        if (key in bucket) {
-          delete bucket[key];
-          changed = true;
-        }
-      } else if (bucket[key] !== units) {
-        bucket[key] = units;
-        changed = true;
-      }
-    }
-    if (changed) {
-      await this.saveSettings();
-    }
-  }
-
   async resetAllExpandedStates(): Promise<void> {
     this.expandedSet.clear();
     this.collapsedFlowSet.clear();
-    this.settings.cardRowUnitsByMode = { vertical: {}, horizontal: {} };
     this.settings.flowWindowSizes = {};
     this.settings.folderSortModes = {};
     await this.saveSettings();
   }
 
   async resetAllFolderOrders(): Promise<void> {
-    this.settings.folderOrderByMode = { flow: {}, vertical: {}, horizontal: {} };
+    this.settings.folderOrderByMode = { flow: {} };
     await this.saveSettings();
   }
 
-  getFolderOrder(mode: LayoutColumns, parentPath: string): string[] {
-    return this.settings.folderOrderByMode[mode]?.[parentPath] || [];
+  getFolderOrder(parentPath: string): string[] {
+    return this.settings.folderOrderByMode.flow?.[parentPath] || [];
   }
 
-  async setFolderOrder(mode: LayoutColumns, parentPath: string, orderedPaths: string[]): Promise<void> {
-    this.settings.folderOrderByMode[mode][parentPath] = orderedPaths;
+  async setFolderOrder(parentPath: string, orderedPaths: string[]): Promise<void> {
+    this.settings.folderOrderByMode.flow[parentPath] = orderedPaths;
     await this.saveSettings();
   }
 
-  async clearFolderOrder(mode: LayoutColumns, parentPath: string): Promise<void> {
-    delete this.settings.folderOrderByMode[mode][parentPath];
+  async clearFolderOrder(parentPath: string): Promise<void> {
+    delete this.settings.folderOrderByMode.flow[parentPath];
     await this.saveSettings();
   }
 }
