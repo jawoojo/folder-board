@@ -3170,7 +3170,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       return p === scopeFolderPath || p.startsWith(prefix);
     });
     if (matched.length === 0) return;
-    const indentPx = scopeDepth > 0 ? scopeDepth * 14 + 4 : 0;
+    const indentPx = scopeDepth > 0 ? scopeDepth * 14 + 10 : 0;
     const lastIdx = matched.length - 1;
     for (let i = 0; i < matched.length; i++) {
       const posCls = matched.length === 1 ? "is-sub-scope-single" : i === 0 ? "is-sub-scope-start" : i === lastIdx ? "is-sub-scope-end" : "is-sub-scope-mid";
@@ -4823,7 +4823,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         });
         row.style.paddingLeft = `${8 + item.depth * 14}px`;
         if (item.depth > 0) {
-          row.style.setProperty("--fb-row-indent", `${item.depth * 14 + 4}px`);
+          row.style.setProperty("--fb-row-indent", `${item.depth * 14 + 10}px`);
         }
         if (hasTreeGuides) {
           const guideEl = row.createSpan({ cls: "fb-row-guides", attr: { "aria-hidden": "true" } });
@@ -4909,7 +4909,7 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         });
         row.style.paddingLeft = `${10 + item.depth * 14}px`;
         if (item.depth > 0) {
-          row.style.setProperty("--fb-row-indent", `${item.depth * 14 + 4}px`);
+          row.style.setProperty("--fb-row-indent", `${item.depth * 14 + 10}px`);
         }
         if (hasTreeGuides) {
           const guideEl = row.createSpan({ cls: "fb-row-guides", attr: { "aria-hidden": "true" } });

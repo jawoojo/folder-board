@@ -1869,7 +1869,7 @@ export class FolderBoardView extends ItemView {
     });
     if (matched.length === 0) return;
 
-    const indentPx = scopeDepth > 0 ? scopeDepth * 14 + 4 : 0;
+    const indentPx = scopeDepth > 0 ? scopeDepth * 14 + 10 : 0;
     const lastIdx = matched.length - 1;
     for (let i = 0; i < matched.length; i++) {
       const posCls =
@@ -3869,7 +3869,7 @@ export class FolderBoardView extends ItemView {
         });
         row.style.paddingLeft = `${8 + item.depth * 14}px`;
         if (item.depth > 0) {
-          row.style.setProperty("--fb-row-indent", `${item.depth * 14 + 4}px`);
+          row.style.setProperty("--fb-row-indent", `${item.depth * 14 + 10}px`);
         }
         if (hasTreeGuides) {
           // [ID 6.5.101] .tree-item-self::before 충돌(옵시디언 app.css·아이콘 테마) 방지를 위해 전용 span 사용
@@ -3970,7 +3970,7 @@ export class FolderBoardView extends ItemView {
         });
         row.style.paddingLeft = `${10 + item.depth * 14}px`;
         if (item.depth > 0) {
-          row.style.setProperty("--fb-row-indent", `${item.depth * 14 + 4}px`);
+          row.style.setProperty("--fb-row-indent", `${item.depth * 14 + 10}px`);
         }
         if (hasTreeGuides) {
           const guideEl = row.createSpan({ cls: "fb-row-guides", attr: { "aria-hidden": "true" } });

@@ -572,11 +572,12 @@ body .fb-shell .fb-canvas.is-horizontal-scroll::-webkit-scrollbar-thumb:hover {
 .fb-row.has-tree-guides {
   position: relative;
 }
+/* [ID 6.7.31 / 6.7.41] 하위 폴더 세로 가이드선 -> app.css .tree-item-self::before flex gap(6px) 및 1px 선 두께 보정을 반영해 꺽쇠 정중앙(20px)에 정렬 */
 .fb-row-guides {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 15px;
+  left: 20px;
   width: calc(var(--fb-tree-depth, 1) * 14px);
   pointer-events: none;
   z-index: 0;
