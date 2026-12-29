@@ -1848,6 +1848,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     this.flowVertActiveCardIdx = null;
     this.flowVertLastColX = null;
     this.hScrollFadeTimer = null;
+    // [ID 6.5.114] 포커스 항목의 직속 부모 하위 폴더 감싸기 음영 DOM 추적 (동일 폴더 내 이동 시 0ms 캐시 스킵)
+    this.activeSubScopeRows = [];
+    this.activeSubScopeKey = null;
     // [ID 6.5.93] 네이티브 CSS Scroll Snap 보조: 마우스 세로 휠/Shift+휠 1열 단위 스텝 상태 + 창 폭 변경 정렬 타이머
     this.wheelColAccum = 0;
     this.wheelColResetTimer = null;
@@ -3108,7 +3111,79 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
         });
       }
     }
+    this.syncFocusedSubfolderScopeDOM(false);
     this.updateActionTooltipsOnly();
+  }
+  // [ID 6.5.114] 직속 부모 하위 폴더 영역 은은한 음영 감싸기 (A안: 테두리 없음, 동일 폴더 내 이동 시 O(1) 스킵)
+  clearFocusedSubfolderScopeDOM() {
+    for (const row of this.activeSubScopeRows) {
+      row.querySelector(".fb-sub-scope-bg")?.remove();
+    }
+    this.activeSubScopeRows = [];
+    this.activeSubScopeKey = null;
+  }
+  syncFocusedSubfolderScopeDOM(force = false) {
+    if (this.carryPaths.length > 0 || !this.focusedItemKey || this.focusedItemKey === CARD_HEADER_KEY) {
+      if (this.activeSubScopeRows.length > 0 || this.activeSubScopeKey !== null) {
+        this.clearFocusedSubfolderScopeDOM();
+      }
+      return;
+    }
+    const cardModel = this.renderedCards[this.focusedCardIndex];
+    if (!cardModel || cardModel.isCollapsedSection) {
+      this.clearFocusedSubfolderScopeDOM();
+      return;
+    }
+    const item = cardModel.items.find((it) => it.key === this.focusedItemKey);
+    if (!item) {
+      this.clearFocusedSubfolderScopeDOM();
+      return;
+    }
+    let scopeFolderPath = null;
+    let scopeDepth = 0;
+    if (item.type === "folder" && item.expanded) {
+      scopeFolderPath = item.path;
+      scopeDepth = item.depth;
+    } else if (item.depth >= 1) {
+      const lastSlash = item.path.lastIndexOf("/");
+      if (lastSlash > 0) {
+        scopeFolderPath = item.path.slice(0, lastSlash);
+        scopeDepth = item.depth - 1;
+      }
+    }
+    if (!scopeFolderPath) {
+      if (this.activeSubScopeRows.length > 0 || this.activeSubScopeKey !== null) {
+        this.clearFocusedSubfolderScopeDOM();
+      }
+      return;
+    }
+    const scopeKey = `${this.focusedCardIndex}::${scopeFolderPath}::${scopeDepth}`;
+    if (!force && this.activeSubScopeKey === scopeKey && this.activeSubScopeRows.length > 0 && this.activeSubScopeRows[0].isConnected) {
+      return;
+    }
+    this.clearFocusedSubfolderScopeDOM();
+    const cardEl = this.gridEl?.querySelector(`.fb-card[data-card-index="${this.focusedCardIndex}"]`);
+    if (!cardEl) return;
+    const prefix = `${scopeFolderPath}/`;
+    const matched = Array.from(cardEl.querySelectorAll(".fb-row")).filter((row) => {
+      const p = normalizeFolderStr(row.dataset.path);
+      return p === scopeFolderPath || p.startsWith(prefix);
+    });
+    if (matched.length === 0) return;
+    const indentPx = scopeDepth > 0 ? scopeDepth * 14 + 4 : 0;
+    const lastIdx = matched.length - 1;
+    for (let i = 0; i < matched.length; i++) {
+      const posCls = matched.length === 1 ? "is-sub-scope-single" : i === 0 ? "is-sub-scope-start" : i === lastIdx ? "is-sub-scope-end" : "is-sub-scope-mid";
+      const bgEl = matched[i].createSpan({
+        cls: `fb-sub-scope-bg ${posCls}`,
+        attr: { "aria-hidden": "true" }
+      });
+      if (indentPx > 0) {
+        bgEl.style.setProperty("--fb-scope-indent", `${indentPx}px`);
+      }
+    }
+    this.activeSubScopeRows = matched;
+    this.activeSubScopeKey = scopeKey;
   }
   updateActionTooltipsOnly() {
     const targetLabel = this.getFocusedFolderDisplayName();
@@ -3653,6 +3728,8 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
   renderGrid(cards) {
     invalidateNativeIconCache();
     this.hideFlowVertIndicator();
+    this.activeSubScopeRows = [];
+    this.activeSubScopeKey = null;
     this.measureFlowRowHeight();
     this.measureFlowHeaderHeight();
     this.gridEl.empty();
@@ -4161,6 +4238,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       const padPx = this.computeMultiColFooterPadPx(renderedRowsForPad, metrics);
       if (padPx > 0) footerEl.style.setProperty("--fb-footer-extra-gap", `${padPx}px`);
       else footerEl.style.removeProperty("--fb-footer-extra-gap");
+    }
+    if (cardIdx === this.focusedCardIndex) {
+      this.syncFocusedSubfolderScopeDOM(true);
     }
     if (isScrollable) {
       this.showFlowVertIndicator(cardIdx, true);
@@ -4742,6 +4822,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
           }
         });
         row.style.paddingLeft = `${8 + item.depth * 14}px`;
+        if (item.depth > 0) {
+          row.style.setProperty("--fb-row-indent", `${item.depth * 14 + 4}px`);
+        }
         if (hasTreeGuides) {
           const guideEl = row.createSpan({ cls: "fb-row-guides", attr: { "aria-hidden": "true" } });
           guideEl.style.setProperty("--fb-tree-depth", String(item.depth));
@@ -4825,6 +4908,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
           }
         });
         row.style.paddingLeft = `${10 + item.depth * 14}px`;
+        if (item.depth > 0) {
+          row.style.setProperty("--fb-row-indent", `${item.depth * 14 + 4}px`);
+        }
         if (hasTreeGuides) {
           const guideEl = row.createSpan({ cls: "fb-row-guides", attr: { "aria-hidden": "true" } });
           guideEl.style.setProperty("--fb-tree-depth", String(item.depth));
@@ -6366,6 +6452,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
     const cardModel = this.renderedCards[cardIdx];
     const cardEl = this.gridEl.querySelector(`.fb-card[data-card-index="${cardIdx}"]`);
     if (!cardModel || !cardEl) return false;
+    if (cardIdx === this.focusedCardIndex) {
+      this.activeSubScopeKey = null;
+    }
     const prevBody = cardEl.querySelector(".fb-card-body");
     if (!prevBody || typeof prevBody.animate !== "function") return false;
     const rows = Array.from(prevBody.querySelectorAll(".fb-row"));
@@ -6544,6 +6633,9 @@ var FolderBoardView = class _FolderBoardView extends import_obsidian7.ItemView {
       }
     }
     cardModel.items = nextItems;
+    if (cardIdx === this.focusedCardIndex) {
+      this.activeSubScopeKey = null;
+    }
     const prevBody = cardEl.querySelector(".fb-card-body");
     const prevScrollTop = prevBody ? prevBody.scrollTop : 0;
     prevBody?.remove();

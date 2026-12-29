@@ -579,6 +579,7 @@ body .fb-shell .fb-canvas.is-horizontal-scroll::-webkit-scrollbar-thumb:hover {
   left: 15px;
   width: calc(var(--fb-tree-depth, 1) * 14px);
   pointer-events: none;
+  z-index: 0;
   opacity: 0;
   transition: opacity 140ms ease;
   background-image: repeating-linear-gradient(
@@ -929,8 +930,11 @@ body .fb-shell .fb-card-body.nav-files-container::-webkit-scrollbar-thumb:hover 
   box-shadow: none;
 }
 
-/* [ID 6.7.34] 행 호버 0ms 즉각 반응 -> 70ms background/box-shadow CPU 리페인트 누적 제거(옵시디언 기본 탐색기와 동일) */
+/* [ID 6.7.34 / 6.7.40] 행 호버·포커스·선택을 들여쓰기 시작 지점(--fb-row-indent)부터 ::after로 그려 위계 인지력 극대화
+   -> .tree-item-self::before(아이콘 테마)와 충돌을 원천 차단하고, 전체 행 클릭 영역과 세로 가이드선을 100% 보존함. */
 .fb-row.tree-item-self {
+  position: relative;
+  z-index: 0;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -943,9 +947,52 @@ body .fb-shell .fb-card-body.nav-files-container::-webkit-scrollbar-thumb:hover 
   color: var(--nav-item-color, var(--text-muted));
 }
 
+.fb-shell .fb-card .fb-row.tree-item-self,
+.fb-shell .fb-card .fb-row.tree-item-self:hover {
+  background-color: transparent;
+}
+
+.fb-row.tree-item-self::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--fb-row-indent, 0px);
+  right: 0;
+  border-radius: var(--radius-s, 5px);
+  pointer-events: none;
+  z-index: -1;
+}
+
 .fb-row.tree-item-self:hover {
-  background-color: var(--background-modifier-hover);
   color: var(--text-normal);
+}
+.fb-row.tree-item-self:hover::after {
+  background-color: var(--background-modifier-hover);
+}
+
+/* [ID 6.7.40] 포커스 항목의 직속 부모 하위 폴더 감싸기 음영 (A안: 테두리 없는 은은한 음영, z-index -2로 포커스 박스 아래 배치) */
+.fb-sub-scope-bg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--fb-scope-indent, 0px);
+  right: 0;
+  background-color: color-mix(in srgb, var(--text-normal) 5%, transparent);
+  pointer-events: none;
+  z-index: -2;
+}
+.fb-sub-scope-bg.is-sub-scope-single {
+  border-radius: 6px;
+}
+.fb-sub-scope-bg.is-sub-scope-start {
+  border-radius: 6px 6px 0 0;
+}
+.fb-sub-scope-bg.is-sub-scope-mid {
+  border-radius: 0;
+}
+.fb-sub-scope-bg.is-sub-scope-end {
+  border-radius: 0 0 6px 6px;
 }
 
 .fb-row.nav-folder-title {
@@ -955,12 +1002,15 @@ body .fb-shell .fb-card-body.nav-files-container::-webkit-scrollbar-thumb:hover 
 
 .fb-row.nav-folder-title.is-drag-over,
 .fb-row.nav-folder-title.is-carry-target {
-  background-color: color-mix(in srgb, var(--text-normal) 14%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-normal) 50%, transparent);
   color: var(--text-normal);
 }
+.fb-row.nav-folder-title.is-drag-over::after,
+.fb-row.nav-folder-title.is-carry-target::after {
+  background-color: color-mix(in srgb, var(--text-normal) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-normal) 50%, transparent);
+}
 
-/* [ID 6.7.32] 드래그 하위 폴더 영역 통합 블록 테두리 강조 (0px 레이아웃 튐, Flow·Horizontal·Vertical 공용) */
+/* [ID 6.7.32] 드래그 하위 폴더 영역 통합 블록 테두리 강조 (0px 레이아웃 튐) */
 .fb-shell .fb-card .fb-row.is-drop-sub-single,
 .fb-shell .fb-card .fb-row.is-drop-sub-start,
 .fb-shell .fb-card .fb-row.is-drop-sub-mid,
@@ -996,17 +1046,21 @@ body .fb-shell .fb-card-body.nav-files-container::-webkit-scrollbar-thumb:hover 
 
 /* 다중 선택된 항목: 갈색 등 테마 강색 대신 차분한 중립 음영 */
 .fb-shell .fb-card .fb-row.tree-item-self.is-selected {
-  background-color: color-mix(in srgb, var(--text-normal) 11%, transparent);
   color: var(--text-normal);
+}
+.fb-shell .fb-card .fb-row.tree-item-self.is-selected::after {
+  background-color: color-mix(in srgb, var(--text-normal) 11%, transparent);
 }
 
 /* 예비 포커싱(커서): 네이티브 탐색기처럼 깔끔한 밝은 테두리 + 은은한 음영 */
 .fb-shell .fb-card .fb-row.tree-item-self.is-focused {
-  background-color: var(--background-modifier-hover);
   color: var(--text-normal);
+}
+.fb-shell .fb-card .fb-row.tree-item-self.is-focused::after {
+  background-color: var(--background-modifier-hover);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-normal) 38%, transparent);
 }
-.fb-shell .fb-card .fb-row.tree-item-self.is-selected.is-focused {
+.fb-shell .fb-card .fb-row.tree-item-self.is-selected.is-focused::after {
   background-color: color-mix(in srgb, var(--text-normal) 14%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-normal) 50%, transparent);
 }
